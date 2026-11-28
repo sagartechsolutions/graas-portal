@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import HostEvents from "@/components/events/HostEvents";
 import { Tags } from "@/components/member/CareerProfile";
 import ChangePassword from "@/components/member/ChangePassword";
-import { VerifyCard } from "@/components/member/Verify";
+import { SignupCodeCard, VerifyCard } from "@/components/member/Verify";
 import { browserClient, portal, signOutAndReset } from "@/lib/browser";
 import { inr } from "@/lib/money";
 
@@ -57,20 +57,61 @@ function SignUp({ onDone }: { onDone: (email: string, verify: boolean) => void }
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const bad = (k: string) => (err?.field === k ? { "aria-invalid": true as const } : {});
+  // Sign-up step 2: the details stay in this form (not saved anywhere) until the emailed code is entered.
+  const [pending, setPending] = useState<{ email: string; minutes: number } | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (f.password !== f.password2) return setErr({ field: "password2", error: "The two passwords do not match." });
     setBusy(true);
     setErr(null);
-    const r = await portal("expert_signup", { ...f, accept: !!f.accept });
-    if (!r.ok) {
+    // Step 1: check everything and email a code. No account exists yet.
+    const pre = await portal("signup_code", { kind: "expert", ...f, accept: !!f.accept });
+    if (!pre.ok) {
       setBusy(false);
-      return setErr({ field: r.field, error: r.error ?? "Could not create the account." });
+      return setErr({ field: pre.field, error: pre.error ?? "Could not send the code." });
+    }
+    if (pre.code) {
+      setBusy(false);
+      setPending({ email: String(f.email).trim().toLowerCase(), minutes: Number(pre.minutes) || 10 });
+      return;
+    }
+    await create();
+    setBusy(false);
+  }
+  /** Step 2: create the expert account (with the code when one was sent), then sign in. */
+  async function create(codeTyped?: string): Promise<{ ok: boolean; error?: string }> {
+    const r = await portal("expert_signup", { ...f, accept: !!f.accept, ...(codeTyped ? { code: codeTyped } : {}) });
+    if (!r.ok) {
+      if (!codeTyped || (r.field && r.field !== "code")) {
+        setPending(null);
+        setErr({ field: r.field, error: r.error ?? "Could not create the account." });
+        return { ok: false };
+      }
+      return { ok: false, error: r.error ?? "Could not check the code. Please try again." };
     }
     await sb().auth.signInWithPassword({ email: String(f.email).trim().toLowerCase(), password: f.password });
-    setBusy(false);
-    onDone(String(f.email).trim().toLowerCase(), r.verify === "email");
+    onDone(String(f.email).trim().toLowerCase(), false);
+    return { ok: true };
   }
+  if (pending)
+    return (
+      <SignupCodeCard
+        email={pending.email}
+        minutes={pending.minutes}
+        createLabel="Create my expert account"
+        create={(c) => create(c)}
+        resend={() => portal("signup_code", { kind: "expert", ...f, accept: !!f.accept })}
+        changeEmail={() => {
+          setPending(null);
+          window.setTimeout(() => {
+            const el = document.querySelector<HTMLInputElement>('main input[type="email"]');
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+            el?.focus();
+            el?.select();
+          }, 50);
+        }}
+      />
+    );
   return (
     <form onSubmit={submit} className="card grid gap-5 p-6 sm:p-8" noValidate>
       <div>

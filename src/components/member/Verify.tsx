@@ -2,7 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
-import { portal } from "@/lib/browser";
+import { browserClient, portal } from "@/lib/browser";
 
 const RESEND_AFTER = 45;
 
@@ -124,11 +124,161 @@ export function CodeForm({
   );
 }
 
+/**
+ * Sign-up, step 2 of 2: type the emailed code. The account is created only when the code is right, so a wrong
+ * or unreachable email never leaves a half-made account. "Change the email" goes back to the form, details kept.
+ */
+export function SignupCodeCard({
+  email,
+  minutes = 10,
+  create,
+  resend,
+  changeEmail,
+  createLabel = "Create my account",
+}: {
+  email: string;
+  minutes?: number;
+  create: (code: string) => Promise<{ ok: boolean; error?: string }>;
+  resend: () => Promise<{ ok: boolean; error?: string; wait?: number }>;
+  changeEmail: () => void;
+  createLabel?: string;
+}) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  const [left, setLeft] = useCountdown(RESEND_AFTER);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (code.length !== 6) return setErr("Enter the 6-digit code.");
+    setBusy(true);
+    setErr("");
+    setNote("");
+    const r = await create(code);
+    setBusy(false);
+    if (!r.ok && r.error) setErr(r.error);
+  }
+  async function again() {
+    setErr("");
+    setNote("");
+    setLeft(RESEND_AFTER);
+    const r = await resend();
+    if (!r.ok) {
+      setErr(r.error ?? "Could not send a new code. Please try again.");
+      if (!r.wait) setLeft(0);
+      return;
+    }
+    setCode("");
+    setNote("A new code is on its way. Codes sent earlier no longer work.");
+  }
+
+  return (
+    <div className="card grid gap-5 p-6 sm:p-8">
+      <div>
+        <p className="flex items-center gap-2 text-sm font-semibold text-go-deep">
+          <span className="dot" aria-hidden="true" />
+          Last step: confirm your email
+        </p>
+        <h2 className="h-card mt-2 !text-2xl">Check your email</h2>
+        <p className="mt-2 text-ink2">
+          We sent a 6-digit code to <strong className="break-all text-ink">{email}</strong>. It works for {minutes} minutes. If it is not in your inbox, look in Spam or
+          Promotions.
+        </p>
+      </div>
+      <Alert tone="info">Your account is created only after you enter this code. Nothing has been saved yet.</Alert>
+      <form onSubmit={submit} className="grid gap-3" noValidate>
+        <label className="grid gap-1.5 text-[0.95rem] font-medium">
+          6-digit code
+          <CodeInput value={code} onChange={setCode} invalid={!!err} autoFocus describedBy={err ? "signup-code-err" : undefined} />
+        </label>
+        {err && (
+          <span id="signup-code-err">
+            <Alert tone="bad">{err}</Alert>
+          </span>
+        )}
+        {note && <Alert tone="good">{note}</Alert>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? "Creating your account…" : createLabel}
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={again} disabled={left > 0 || busy}>
+            {left > 0 ? `Send a new code in ${left}s` : "Send a new code"}
+          </button>
+        </div>
+      </form>
+      <p className="border-t border-line pt-4 text-[0.95rem] text-ink2">
+        Wrong email, or cannot open it?{" "}
+        <button type="button" className="link font-semibold text-ink" onClick={changeEmail}>
+          Change the email
+        </button>{" "}
+        (your other details stay filled in).
+      </p>
+    </div>
+  );
+}
+
+/** Change the sign-in email: a code goes to the new address; once it is entered the email changes and counts as confirmed. */
+export function ChangeEmailBox({ onDone, onCancel, intro }: { onDone: (email: string) => void; onCancel: () => void; intro?: string }) {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    const r = await portal("send_code", { purpose: "change_email", email: email.trim() });
+    setBusy(false);
+    if (!r.ok && !r.wait) return setErr(r.error ?? "Could not send the code.");
+    setSent(true);
+  }
+  return (
+    <div className="grid gap-3 rounded-2xl bg-mist p-4 font-normal">
+      {!sent ? (
+        <form onSubmit={send} className="grid gap-3" noValidate>
+          {intro && <p className="text-[0.95rem] text-ink2">{intro}</p>}
+          <label className="grid gap-1.5 text-[0.95rem] font-medium">
+            New email address
+            <input className="field bg-white" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={160} autoFocus />
+          </label>
+          {err && <Alert tone="bad">{err}</Alert>}
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn btn-primary !min-h-10" disabled={busy}>
+              {busy ? "Sending…" : "Send code to new email"}
+            </button>
+            <button type="button" className="link text-sm" onClick={onCancel}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="text-[0.95rem]">
+            We sent a code to <strong className="break-all">{email.trim().toLowerCase()}</strong>. Your email changes once you enter it.
+          </p>
+          <CodeForm
+            purpose="change_email"
+            extra={{ email: email.trim() }}
+            submitLabel="Change email"
+            onCancel={onCancel}
+            onDone={async () => {
+              await browserClient().auth.refreshSession();
+              onDone(email.trim().toLowerCase());
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
 /** A card that asks the member to confirm their email or WhatsApp number. Sends the first code on request. */
 export function VerifyCard({ kind, target, required, onDone }: { kind: "email" | "phone"; target: string; required?: boolean; onDone: () => void }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [changing, setChanging] = useState(false);
   const purpose = kind === "email" ? "verify_email" : "verify_phone";
 
   async function send() {
@@ -162,6 +312,17 @@ export function VerifyCard({ kind, target, required, onDone }: { kind: "email" |
           {err && <Alert tone="bad">{err}</Alert>}
         </div>
       )}
+      {kind === "email" &&
+        (changing ? (
+          <ChangeEmailBox intro="Enter an email address you can open. We send a code there; once you type it, this becomes your sign-in email." onDone={() => onDone()} onCancel={() => setChanging(false)} />
+        ) : (
+          <p className="text-[0.95rem] text-ink2">
+            Wrong email, or cannot open it?{" "}
+            <button type="button" className="link font-semibold text-ink" onClick={() => setChanging(true)}>
+              Change the email
+            </button>
+          </p>
+        ))}
     </div>
   );
 }

@@ -176,6 +176,78 @@ const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 const weakPw = (e: any) => e?.code === "weak_password" || /weak|pwned|leak|compromised/i.test(String(e?.message ?? ""));
 const WEAK_PW = "This password is too easy to guess or has appeared in a data leak elsewhere. Choose a different one.";
 
+/* ---- Sign-up in two steps (28 Nov 2026) ---------------------------------------------------------------------------
+ * Step 1, "signup_code": check every detail and email a 6-digit code. Nothing is saved.
+ * Step 2, "signup" / "chapter_signup" / "expert_signup": check the code first, and only then create the account,
+ * already confirmed. A wrong or unreachable email therefore never leaves a half-made account behind. */
+const NOBODY = "00000000-0000-0000-0000-000000000000"; // svc_email_taken skips one id; this one matches no account
+const pwError = (b: any) => {
+  const pw = String(b.password ?? "");
+  return pw.length < 8 || pw.length > 72 ? fail("Choose a password of at least 8 characters.", { field: "password" }) : null;
+};
+const memberData = (b: any) => ({
+  plan_code: text(b.plan_code, 60),
+  full_name: text(b.full_name, 80),
+  email: text(b.email, 160).toLowerCase(),
+  phone: mobile(b.phone),
+  country: text(b.country, 60) || "India",
+  dob: text(b.dob, 10),
+  city: text(b.city, 80),
+  state: text(b.state, 60),
+  organisation: text(b.organisation, 120),
+  designation: text(b.designation, 120),
+  website: text(b.website, 160),
+  ref: text(b.ref, 12),
+  gender: text(b.gender, 40),
+  course: text(b.course, 80),
+  course_other: text(b.course_other, 80),
+  branch: text(b.branch, 80),
+  branch_other: text(b.branch_other, 80),
+  study_year: text(b.study_year, 40),
+  guardian_name: text(b.guardian_name, 80),
+  guardian_phone: mobile(b.guardian_phone),
+  guardian_agree: b.guardian_agree === true,
+  accept: b.accept === true,
+});
+const headData = (b: any) => ({
+  full_name: text(b.full_name, 80),
+  email: text(b.email, 160).toLowerCase(),
+  phone: mobile(b.phone),
+  designation: text(b.designation, 120),
+  organisation: text(b.organisation, 120),
+  city: text(b.city, 80),
+  accept: b.accept === true,
+});
+const expertData = (b: any) => ({
+  full_name: text(b.full_name, 80),
+  email: text(b.email, 160).toLowerCase(),
+  phone: mobile(b.phone),
+  headline: text(b.headline, 160),
+  bio: text(b.bio, 2000),
+  expertise: Array.isArray(b.expertise) ? b.expertise.map((x: unknown) => text(x, 40)).slice(0, 12) : [],
+  organisation: text(b.organisation, 120),
+  designation: text(b.designation, 120),
+  linkedin: text(b.linkedin, 200),
+  website: text(b.website, 200),
+  accept: b.accept === true,
+});
+
+/** Step 2 gate: while email sending is on, the code from step 1 must be right before any account is created. */
+async function signupGate(email: string, code: unknown): Promise<{ res?: Response; confirmed: boolean }> {
+  const m = await loadMessaging(admin);
+  if (!emailReady(m)) return { confirmed: false };
+  if (code === undefined || code === null || code === "")
+    return { res: fail("Please refresh this page and fill in the form again. We now email you a code before creating the account."), confirmed: false };
+  const c6 = String(code).replace(/\D/g, "").slice(0, 6);
+  if (c6.length !== 6) return { res: fail("Enter the 6-digit code from your email.", { field: "code" }), confirmed: false };
+  const c = await admin.rpc("svc_check_code", { p_purpose: "verify_email", p_target: email, p_code: c6 });
+  if (c.error) return { res: fail("Could not check the code. Please try again.", { field: "code" }), confirmed: false };
+  if (!c.data?.ok) return { res: out({ ...c.data, field: "code" }), confirmed: false };
+  // A code for an existing account (sent to confirm its email) cannot create a new one.
+  if (c.data.user_id) return { res: fail("This code was not sent for a new account. Ask for a new one.", { field: "code" }), confirmed: false };
+  return { confirmed: true };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return fail("Use POST.");
@@ -200,24 +272,63 @@ Deno.serve(async (req) => {
   const ipHash = () => sha(clientIp() + "|graas");
 
   switch (b?.action) {
+    case "signup_code": {
+      // Step 1 of every sign-up: check the details and email a code. Nothing is saved here.
+      if (b.website_hp) return fail("Could not send the code. Please try again.");
+      const pw = pwError(b);
+      if (pw) return pw;
+      const kind = String(b.kind ?? "member");
+      const ip = await ipHash();
+      let email = "";
+      let name = "";
+      let dupMsg = "An account with this email already exists. Sign in instead.";
+      if (kind === "member") {
+        const d = memberData(b);
+        const chk = await admin.rpc("svc_signup_check", { p_data: d, p_ip_hash: ip });
+        if (chk.error) return fail("Could not check the application. Please try again.");
+        if (!chk.data?.ok) return out(chk.data);
+        email = d.email;
+        name = d.full_name;
+      } else if (kind === "chapter") {
+        const d = headData(b);
+        const chk = await admin.rpc("svc_head_check", { p_data: d, p_ip_hash: ip });
+        if (chk.error) return fail("Could not check the details. Please try again.");
+        if (!chk.data?.ok) return out(chk.data);
+        email = d.email;
+        name = d.full_name;
+        dupMsg = "An account with this email already exists. Sign in, then open the chapter page.";
+      } else if (kind === "expert") {
+        const d = expertData(b);
+        const chk = await admin.rpc("svc_expert_check", { p: d });
+        if (chk.error) return fail("Could not check the details. Please try again.");
+        if (!chk.data?.ok) return out(chk.data);
+        email = d.email;
+        name = d.full_name;
+        dupMsg = "An account with this email already exists. Sign in, then open the Expert studio.";
+      } else return fail("Unknown request.");
+      if (!isEmail(email)) return fail("Enter a valid email address.", { field: "email" });
+      if ((await admin.rpc("svc_email_taken", { p_email: email, p_user: NOBODY })).data) return fail(dupMsg, { field: "email" });
+      const m = await loadMessaging(admin);
+      if (!emailReady(m)) return out({ ok: true, code: false });
+      const r = await sendCode(m, { purpose: "verify_email", channel: "email", target: email, user: null, ip, event: "code_verify_email", name: firstName(name) });
+      if (!r.ok) return out(r);
+      return out({ ok: true, code: true, sent_to: email, minutes: r.minutes ?? 10 });
+    }
+
     case "chapter_signup": {
       // A faculty member or teacher who wants to start a chapter. No membership is needed to lead one.
+      // Step 2 of the sign-up: the account is created only once the emailed code is right.
       if (b.website_hp) return fail("Could not create the account. Please try again.");
-      const d = {
-        full_name: text(b.full_name, 80),
-        email: text(b.email, 160).toLowerCase(),
-        phone: mobile(b.phone),
-        designation: text(b.designation, 120),
-        organisation: text(b.organisation, 120),
-        city: text(b.city, 80),
-        accept: b.accept === true,
-      };
-      const password = String(b.password ?? "");
-      if (password.length < 8 || password.length > 72) return fail("Choose a password of at least 8 characters.", { field: "password" });
+      const d = headData(b);
+      const pwBad = pwError(b);
+      if (pwBad) return pwBad;
+      const password = String(b.password);
       const ip = await ipHash();
       const chk = await admin.rpc("svc_head_check", { p_data: d, p_ip_hash: ip });
       if (chk.error) return fail("Could not check the details. Please try again.");
       if (!chk.data?.ok) return out(chk.data);
+      const gate = await signupGate(d.email, b.code);
+      if (gate.res) return gate.res;
       const made = await admin.auth.admin.createUser({
         email: d.email,
         password,
@@ -237,33 +348,23 @@ Deno.serve(async (req) => {
         await admin.auth.admin.deleteUser(id);
         return fail("Could not create the account. Please try again.");
       }
-      const m = await loadMessaging(admin);
-      if (!emailReady(m)) return out({ ok: true, verify: null });
-      const sent = await sendCode(m, { purpose: "verify_email", channel: "email", target: d.email, user: id, ip, event: "code_verify_email", name: firstName(d.full_name) });
-      return out({ ok: true, verify: "email", sent: sent.ok, sent_to: d.email, minutes: sent.minutes ?? 10 });
+      if (gate.confirmed) await admin.rpc("svc_mark_verified", { p_user: id, p_kind: "email" });
+      return out({ ok: true, verify: null, confirmed: gate.confirmed });
     }
 
     case "expert_signup": {
       // An industry leader or trainer who wants to host sessions. A GRAAS membership is not needed to be an expert.
+      // Step 2 of the sign-up: the account is created only once the emailed code is right.
       if (b.website_hp) return fail("Could not create the account. Please try again.");
-      const d = {
-        full_name: text(b.full_name, 80),
-        email: text(b.email, 160).toLowerCase(),
-        phone: mobile(b.phone),
-        headline: text(b.headline, 160),
-        bio: text(b.bio, 2000),
-        expertise: Array.isArray(b.expertise) ? b.expertise.map((x: unknown) => text(x, 40)).slice(0, 12) : [],
-        organisation: text(b.organisation, 120),
-        designation: text(b.designation, 120),
-        linkedin: text(b.linkedin, 200),
-        website: text(b.website, 200),
-        accept: b.accept === true,
-      };
-      const password = String(b.password ?? "");
-      if (password.length < 8 || password.length > 72) return fail("Choose a password of at least 8 characters.", { field: "password" });
+      const d = expertData(b);
+      const pwBad = pwError(b);
+      if (pwBad) return pwBad;
+      const password = String(b.password);
       const chk = await admin.rpc("svc_expert_check", { p: d });
       if (chk.error) return fail("Could not check the details. Please try again.");
       if (!chk.data?.ok) return out(chk.data);
+      const gate = await signupGate(d.email, b.code);
+      if (gate.res) return gate.res;
       const made = await admin.auth.admin.createUser({
         email: d.email,
         password,
@@ -283,10 +384,8 @@ Deno.serve(async (req) => {
         await admin.auth.admin.deleteUser(id);
         return fail("Could not create the account. Please try again.");
       }
-      const m = await loadMessaging(admin);
-      if (!emailReady(m)) return out({ ok: true, verify: null });
-      const sent = await sendCode(m, { purpose: "verify_email", channel: "email", target: d.email, user: id, ip: await ipHash(), event: "code_verify_email", name: firstName(d.full_name) });
-      return out({ ok: true, verify: "email", sent: sent.ok, sent_to: d.email, minutes: sent.minutes ?? 10 });
+      if (gate.confirmed) await admin.rpc("svc_mark_verified", { p_user: id, p_kind: "email" });
+      return out({ ok: true, verify: null, confirmed: gate.confirmed });
     }
 
     case "admin_member_create": {
@@ -443,36 +542,17 @@ Deno.serve(async (req) => {
 
     case "signup": {
       if (b.website_hp) return fail("Could not create the account. Please try again.");
-      const d = {
-        plan_code: text(b.plan_code, 60),
-        full_name: text(b.full_name, 80),
-        email: text(b.email, 160).toLowerCase(),
-        phone: mobile(b.phone),
-        country: text(b.country, 60) || "India",
-        dob: text(b.dob, 10),
-        city: text(b.city, 80),
-        state: text(b.state, 60),
-        organisation: text(b.organisation, 120),
-        designation: text(b.designation, 120),
-        website: text(b.website, 160),
-        ref: text(b.ref, 12),
-        gender: text(b.gender, 40),
-        course: text(b.course, 80),
-        course_other: text(b.course_other, 80),
-        branch: text(b.branch, 80),
-        branch_other: text(b.branch_other, 80),
-        study_year: text(b.study_year, 40),
-        guardian_name: text(b.guardian_name, 80),
-        guardian_phone: mobile(b.guardian_phone),
-        guardian_agree: b.guardian_agree === true,
-        accept: b.accept === true,
-      };
-      const password = String(b.password ?? "");
-      if (password.length < 8 || password.length > 72) return fail("Choose a password of at least 8 characters.", { field: "password" });
+      // Step 2 of the sign-up: the account is created only once the emailed code is right.
+      const d = memberData(b);
+      const pwBad = pwError(b);
+      if (pwBad) return pwBad;
+      const password = String(b.password);
       const ip = await ipHash();
       const chk = await admin.rpc("svc_signup_check", { p_data: d, p_ip_hash: ip });
       if (chk.error) return fail("Could not check the application. Please try again.");
       if (!chk.data?.ok) return out(chk.data);
+      const gate = await signupGate(d.email, b.code);
+      if (gate.res) return gate.res;
       const made = await admin.auth.admin.createUser({
         email: d.email,
         password,
@@ -497,11 +577,10 @@ Deno.serve(async (req) => {
       if (/^[A-Za-z][A-Za-z .,'()&-]{1,59}$/.test(d.country)) await admin.from("profiles").update({ country: d.country }).eq("id", id);
       // The member pledge, ticked on the sign-up form (the website asks for it; members can also take it later).
       if (b.pledge === true) await admin.rpc("svc_mark_pledged", { p_user: id });
-      // Email confirmation: the code goes out now, and the member types it on the next screen.
-      const m = await loadMessaging(admin);
-      if (!emailReady(m)) return out({ ok: true, verify: null });
-      const sent = await sendCode(m, { purpose: "verify_email", channel: "email", target: d.email, user: id, ip, event: "code_verify_email", name: firstName(d.full_name) });
-      return out({ ok: true, verify: "email", sent: sent.ok, sent_to: d.email, minutes: sent.minutes ?? 10 });
+      // The email was confirmed with the code before the account existed: record it (this also sends the welcome
+      // email, and the "Ready for payment" email follows from the database, see migration 0025).
+      if (gate.confirmed) await admin.rpc("svc_mark_verified", { p_user: id, p_kind: "email" });
+      return out({ ok: true, verify: null, confirmed: gate.confirmed });
     }
 
     case "create_order": {

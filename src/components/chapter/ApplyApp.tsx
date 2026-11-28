@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Alert, CodeForm } from "@/components/member/Verify";
+import { Alert, SignupCodeCard } from "@/components/member/Verify";
 import Icon, { IconTile } from "@/components/ui/Icon";
 import { browserClient, portal } from "@/lib/browser";
 
@@ -16,7 +16,8 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
   const [kind, setKind] = useState<"college" | "school">(params.get("kind") === "school" ? "school" : "college");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ field?: string; error: string } | null>(null);
-  const [verify, setVerify] = useState<{ email: string; sent: boolean } | null>(null);
+  // Sign-up step 2: the details are kept here (not saved anywhere) until the emailed code is entered.
+  const [pending, setPending] = useState<{ body: Record<string, unknown>; email: string; password: string; minutes: number } | null>(null);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -38,59 +39,81 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
     if (v("password") !== v("password2")) return setErr({ field: "password2", error: "The two passwords do not match." });
     if (f.get("accept") !== "on") return setErr({ field: "accept", error: "Please accept the rules and policies to continue." });
     setBusy(true);
-    const r = await portal("chapter_signup", {
+    const password = String(f.get("password") ?? "");
+    const body: Record<string, unknown> = {
       full_name: v("full_name"),
       email: v("email"),
       phone: v("phone"),
       designation: v("designation"),
       organisation: v("organisation"),
       city: v("city"),
-      password: String(f.get("password") ?? ""),
+      password,
       accept: true,
       website_hp: v("website"),
-    });
-    if (!r.ok) {
-      setErr({ field: r.field, error: r.error ?? "Could not create the account." });
+    };
+    // Step 1: check everything and email a code. No account exists yet.
+    const pre = await portal("signup_code", { kind: "chapter", ...body });
+    if (!pre.ok) {
+      setErr({ field: pre.field, error: pre.error ?? "Could not send the code." });
       return setBusy(false);
     }
-    const s = await browserClient().auth.signInWithPassword({ email: v("email"), password: String(f.get("password") ?? "") });
-    if (s.error) return router.push("/signin");
-    if (r.verify === "email") {
-      setVerify({ email: v("email").toLowerCase(), sent: r.sent !== false });
+    if (pre.code) {
+      setPending({ body, email: v("email").toLowerCase(), password, minutes: Number(pre.minutes) || 10 });
       setBusy(false);
       window.scrollTo({ top: 0 });
       return;
     }
-    router.push(`/chapter?kind=${kind}`);
+    await create(body, password);
+    setBusy(false);
+  }
+
+  /** Step 2: create the coordinator account (with the code when one was sent), then sign in. */
+  async function create(body: Record<string, unknown>, password: string, codeTyped?: string): Promise<{ ok: boolean; error?: string }> {
+    const r = await portal("chapter_signup", codeTyped ? { ...body, code: codeTyped } : body);
+    if (!r.ok) {
+      if (!codeTyped || (r.field && r.field !== "code")) {
+        setPending(null);
+        setErr({ field: r.field, error: r.error ?? "Could not create the account." });
+        window.scrollTo({ top: 0 });
+        return { ok: false };
+      }
+      return { ok: false, error: r.error ?? "Could not check the code. Please try again." };
+    }
+    const s = await browserClient().auth.signInWithPassword({ email: String(body.email), password });
+    router.push(s.error ? "/signin" : `/chapter?kind=${kind}`);
+    return { ok: true };
+  }
+
+  function changeEmail() {
+    setPending(null);
+    setErr(null);
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLInputElement>('main input[name="email"]');
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus();
+      el?.select();
+    }, 50);
   }
 
   if (checking) return <div className="shell py-16 text-ink2">Loading…</div>;
 
-  if (verify)
-    return (
-      <section className="bg-mist">
-        <div className="mx-auto w-full max-w-xl px-5 py-10 sm:py-12">
-          <p className="text-sm font-semibold text-go-deep">Coordinator account created</p>
-          <h1 className="h-section mt-2">Check your email</h1>
-          <p className="lede mt-3">
-            We sent a 6-digit code to <strong className="break-all text-ink">{verify.email}</strong>. Type it below to confirm your email, then set up the chapter.
-          </p>
-          <div className="card mt-8 grid gap-5 p-6 shadow-[var(--shadow-card)] sm:p-8">
-            {!verify.sent && <Alert tone="info">The first email could not be sent. Press Send a new code.</Alert>}
-            <CodeForm purpose="verify_email" sent={verify.sent} submitLabel="Confirm email" onDone={() => router.push(`/chapter?kind=${kind}`)} />
-          </div>
-          <p className="mt-6 text-[0.95rem] text-ink2">
-            You can also confirm later from the chapter console.{" "}
-            <Link href={`/chapter?kind=${kind}`} className="font-semibold underline decoration-go decoration-2 underline-offset-4">
-              Go to the chapter console
-            </Link>
-          </p>
-        </div>
-      </section>
-    );
-
   return (
-    <section className="bg-mist">
+    <>
+      {pending && (
+        <section className="bg-mist">
+          <div className="mx-auto w-full max-w-xl px-5 py-10 sm:py-12">
+            <SignupCodeCard
+              email={pending.email}
+              minutes={pending.minutes}
+              createLabel="Create my coordinator account"
+              create={(c) => create(pending.body, pending.password, c)}
+              resend={() => portal("signup_code", { kind: "chapter", ...pending.body })}
+              changeEmail={changeEmail}
+            />
+          </div>
+        </section>
+      )}
+    <section className="bg-mist" hidden={!!pending}>
       <div className="shell grid gap-8 pb-12 pt-7 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:gap-10 lg:pb-16 lg:pt-10">
         <div>
           <p className="text-sm font-semibold text-go-deep">Step 1 of 3</p>
@@ -234,5 +257,6 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
         </aside>
       </div>
     </section>
+    </>
   );
 }

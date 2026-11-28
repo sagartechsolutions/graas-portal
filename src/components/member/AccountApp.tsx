@@ -24,7 +24,7 @@ import ProfileHome from "./ProfileHome";
 import MemberOpps from "@/components/opps/MemberOpps";
 import OrgOpps from "@/components/opps/OrgOpps";
 import MemberEvents from "@/components/events/MemberEvents";
-import { Alert, CodeForm, VerifyCard } from "./Verify";
+import { ChangeEmailBox, VerifyCard } from "./Verify";
 import { LockedPage, UnlockCard, UnpaidBar } from "./Unlock";
 import DeviceSetting from "./DeviceSetting";
 
@@ -782,10 +782,6 @@ function Verified({ on, label }: { on: boolean; label?: string }) {
 /* Change the sign-in email: a code goes to the new address, and the old address gets a notice. */
 function ChangeEmail({ a, done }: { a: Account; done: (msg: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
   if (!a.channels?.email) return <span className="text-sm font-normal text-ink2">You sign in with this email. To change it, write to us from the Help tab.</span>;
   if (!open)
     return (
@@ -793,50 +789,9 @@ function ChangeEmail({ a, done }: { a: Account; done: (msg: string) => void }) {
         Change email
       </button>
     );
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr("");
-    const r = await portal("send_code", { purpose: "change_email", email: email.trim() });
-    setBusy(false);
-    if (!r.ok && !r.wait) return setErr(r.error ?? "Could not send the code.");
-    setSent(true);
-  }
   return (
-    <div className="mt-2 grid gap-3 rounded-2xl bg-mist p-4 font-normal">
-      {!sent ? (
-        <form onSubmit={send} className="grid gap-3" noValidate>
-          <label className={lbl}>
-            New email address
-            <input className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={160} />
-          </label>
-          {err && <Alert tone="bad">{err}</Alert>}
-          <div className="flex flex-wrap items-center gap-3">
-            <button className="btn btn-primary !min-h-10" disabled={busy}>
-              {busy ? "Sending…" : "Send code to new email"}
-            </button>
-            <button type="button" className="link text-sm" onClick={() => setOpen(false)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <p className="text-[0.95rem]">
-            We sent a code to <strong className="break-all">{email.trim().toLowerCase()}</strong>. Your email changes once you enter it.
-          </p>
-          <CodeForm
-            purpose="change_email"
-            extra={{ email: email.trim() }}
-            submitLabel="Change email"
-            onCancel={() => setOpen(false)}
-            onDone={async () => {
-              await sb().auth.refreshSession();
-              done("Your email is changed. Sign in with the new address from now on.");
-            }}
-          />
-        </>
-      )}
+    <div className="mt-2">
+      <ChangeEmailBox onCancel={() => setOpen(false)} onDone={() => done("Your email is changed. Sign in with the new address from now on.")} />
     </div>
   );
 }

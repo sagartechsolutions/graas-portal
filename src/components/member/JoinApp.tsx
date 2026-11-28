@@ -9,7 +9,7 @@ import { inr } from "@/lib/money";
 import CountryState, { PHONE_HINT } from "./Region";
 import type { Plan } from "@/lib/site";
 import { GuardianFields, ORG_LABEL, PersonFields, ROLE_HINT, ROLE_LABEL, isMinor, type ProfileOptions } from "./Details";
-import { Alert, CodeForm } from "./Verify";
+import { SignupCodeCard } from "./Verify";
 const term = (m: number | null) => (m === null ? "one time" : m === 12 ? "per year" : m % 12 === 0 ? `for ${m / 12} years` : `for ${m} months`);
 
 export function planFee(p: Plan) {
@@ -27,7 +27,8 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ field?: string; error: string } | null>(null);
-  const [verify, setVerify] = useState<{ email: string; sent: boolean } | null>(null);
+  // Sign-up step 2: the details are kept here (not saved anywhere) until the emailed code is entered.
+  const [pending, setPending] = useState<{ body: Record<string, unknown>; email: string; password: string; minutes: number } | null>(null);
   const [dob, setDob] = useState("");
   const plan = useMemo(() => plans.find((p) => p.code === code) ?? plans[0], [plans, code]);
   const individual = plan?.audience === "student" || plan?.audience === "professional";
@@ -64,7 +65,8 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
       setErr({ field: "password2", error: "The two passwords do not match." });
       return setBusy(false);
     }
-    const res = await portal("signup", {
+    const password = String(f.get("password") ?? "");
+    const body: Record<string, unknown> = {
       plan_code: code,
       full_name: v("full_name"),
       email: v("email"),
@@ -79,25 +81,56 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
       guardian_name: v("guardian_name"),
       guardian_phone: v("guardian_phone"),
       guardian_agree: f.get("guardian_agree") === "on",
-      password: String(f.get("password") ?? ""),
+      password,
       ref: params.get("ref") ?? "",
       accept: true,
       pledge: true,
       website_hp: v("website"),
-    });
-    if (!res.ok) {
-      setErr({ field: res.field, error: res.error ?? "Could not create the account. Please try again." });
+    };
+    // Step 1: check everything and email a code. No account exists yet.
+    const pre = await portal("signup_code", { kind: "member", ...body });
+    if (!pre.ok) {
+      setErr({ field: pre.field, error: pre.error ?? "Could not send the code. Please try again." });
       return setBusy(false);
     }
-    const { error } = await sb.auth.signInWithPassword({ email: v("email"), password: String(f.get("password") ?? "") });
-    if (error) return router.push("/signin");
-    if (res.verify === "email") {
-      setVerify({ email: v("email").toLowerCase(), sent: res.sent !== false });
+    if (pre.code) {
+      setPending({ body, email: v("email").toLowerCase(), password, minutes: Number(pre.minutes) || 10 });
       setBusy(false);
       window.scrollTo({ top: 0 });
       return;
     }
-    router.push("/account?welcome=1");
+    // Email confirmation is switched off in Admin: create the account straight away.
+    await create(body, password);
+    setBusy(false);
+  }
+
+  /** Step 2: create the account (with the code when one was sent), then sign in. */
+  async function create(body: Record<string, unknown>, password: string, codeTyped?: string): Promise<{ ok: boolean; error?: string }> {
+    const res = await portal("signup", codeTyped ? { ...body, code: codeTyped } : body);
+    if (!res.ok) {
+      // A problem with the details themselves (not the code): back to the form, everything still filled in.
+      if (!codeTyped || (res.field && res.field !== "code")) {
+        setPending(null);
+        setErr({ field: res.field, error: res.error ?? "Could not create the account. Please try again." });
+        window.scrollTo({ top: 0 });
+        return { ok: false };
+      }
+      return { ok: false, error: res.error ?? "Could not check the code. Please try again." };
+    }
+    const { error } = await browserClient().auth.signInWithPassword({ email: String(body.email), password });
+    router.push(error ? "/signin" : "/account?welcome=1");
+    return { ok: true };
+  }
+
+  function changeEmail() {
+    setPending(null);
+    setErr(null);
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLInputElement>('main input[name="email"]');
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus();
+      el?.select();
+    }, 50);
   }
 
   const lbl = "grid gap-1.5 text-[0.95rem] font-medium";
@@ -109,32 +142,22 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
       </section>
     );
 
-  if (verify)
-    return (
-      <section className="bg-mist">
-        <div className="mx-auto w-full max-w-xl px-5 py-10 sm:py-12">
-          <p className="text-sm font-semibold text-go-deep">Account created, application saved</p>
-          <h1 className="h-section mt-2">Check your email</h1>
-          <p className="lede mt-3">
-            We sent a 6-digit code to <strong className="break-all text-ink">{verify.email}</strong>. Type it below to confirm your email address. If it is not in your inbox, look in Spam or Promotions.
-          </p>
-          <div className="card mt-8 grid gap-5 p-6 shadow-[var(--shadow-card)] sm:p-8">
-            {!verify.sent && <Alert tone="info">The first email could not be sent. Press Send a new code.</Alert>}
-            <CodeForm purpose="verify_email" sent={verify.sent} submitLabel="Confirm email" onDone={() => router.push("/account?welcome=1")} />
-          </div>
-          <p className="mt-6 text-[0.95rem] text-ink2">
-            Typed the wrong email?{" "}
-            <Link href="/account" className="font-semibold underline decoration-go decoration-2 underline-offset-4">
-              Go to your account
-            </Link>{" "}
-            and change it under Profile. You can also confirm later, but you need a confirmed email before paying.
-          </p>
-        </div>
-      </section>
-    );
-
   return (
-    <section className="bg-mist">
+    <>
+      {pending && (
+        <section className="bg-mist">
+          <div className="mx-auto w-full max-w-xl px-5 py-10 sm:py-12">
+            <SignupCodeCard
+              email={pending.email}
+              minutes={pending.minutes}
+              create={(c) => create(pending.body, pending.password, c)}
+              resend={() => portal("signup_code", { kind: "member", ...pending.body })}
+              changeEmail={changeEmail}
+            />
+          </div>
+        </section>
+      )}
+    <section className="bg-mist" hidden={!!pending}>
       <div className="shell grid gap-7 pb-12 pt-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-10 lg:pb-16 lg:pt-10">
         <div>
           <h1 className="h-display !text-[clamp(2.3rem,1.5rem+3.2vw,3.8rem)]">Become a member</h1>
@@ -322,5 +345,6 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
         </aside>
       </div>
     </section>
+    </>
   );
 }
