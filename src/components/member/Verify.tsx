@@ -71,6 +71,8 @@ export function CodeForm({
 
   async function confirm(e: React.FormEvent) {
     e.preventDefault();
+    // This form can sit inside a bigger form (the profile); its submit must not reach that one.
+    e.stopPropagation();
     if (code.length !== 6) return setErr("Enter the 6-digit code.");
     setBusy(true);
     setErr("");
@@ -151,6 +153,7 @@ export function SignupCodeCard({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    e.stopPropagation();
     if (code.length !== 6) return setErr("Enter the 6-digit code.");
     setBusy(true);
     setErr("");
@@ -226,6 +229,8 @@ export function ChangeEmailBox({ onDone, onCancel, intro }: { onDone: (email: st
   const [err, setErr] = useState("");
   async function send(e: React.FormEvent) {
     e.preventDefault();
+    // Shown inside the profile form in Account: keep this submit from also saving the profile.
+    e.stopPropagation();
     setBusy(true);
     setErr("");
     const r = await portal("send_code", { purpose: "change_email", email: email.trim() });
@@ -260,7 +265,7 @@ export function ChangeEmailBox({ onDone, onCancel, intro }: { onDone: (email: st
           <CodeForm
             purpose="change_email"
             extra={{ email: email.trim() }}
-            submitLabel="Change email"
+            submitLabel="Confirm code"
             onCancel={onCancel}
             onDone={async () => {
               await browserClient().auth.refreshSession();

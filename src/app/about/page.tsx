@@ -41,18 +41,19 @@ export default async function Page() {
 
       <section className="section bg-mist">
         <div className="shell grid gap-8 lg:grid-cols-2 lg:gap-12">
+          {/* Vision first: left on wide screens, on top on phones. */}
           <Reveal>
-            <div className="card h-full p-7 sm:p-9">
-              <p className="text-sm font-semibold text-go-deep">Our mission</p>
-              <h2 className="h-section mt-3 !text-[clamp(1.7rem,1.2rem+1.6vw,2.6rem)]">{MISSION.title}</h2>
-              <p className="mt-4 text-ink2">{MISSION.text.join(" ")}</p>
-            </div>
-          </Reveal>
-          <Reveal delay={0.08}>
             <div className="card h-full bg-ink p-7 text-white sm:p-9">
               <p className="text-sm font-semibold text-go">Our vision</p>
               <h2 className="h-section mt-3 !text-[clamp(1.7rem,1.2rem+1.6vw,2.6rem)]">{VISION.title}</h2>
               <p className="mt-4 text-white/75">{VISION.text}</p>
+            </div>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <div className="card h-full p-7 sm:p-9">
+              <p className="text-sm font-semibold text-go-deep">Our mission</p>
+              <h2 className="h-section mt-3 !text-[clamp(1.7rem,1.2rem+1.6vw,2.6rem)]">{MISSION.title}</h2>
+              <p className="mt-4 text-ink2">{MISSION.text.join(" ")}</p>
             </div>
           </Reveal>
         </div>

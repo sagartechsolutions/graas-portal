@@ -210,9 +210,11 @@ export default function StudioApp() {
   const [d, setD] = useState<any>(null);
   const [verify, setVerify] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
+  const [staffLogin, setStaffLogin] = useState(false);
   const load = useCallback(async () => {
-    const { data } = await sb().rpc("my_expert");
-    setD(data ?? {});
+    const [ex, acc] = await Promise.all([sb().rpc("my_expert"), sb().rpc("my_account")]);
+    setStaffLogin(!!(acc.data as { is_staff?: boolean } | null)?.is_staff);
+    setD(ex.data ?? {});
   }, []);
   useEffect(() => {
     sb()
@@ -267,8 +269,11 @@ export default function StudioApp() {
             {verify && (
               <VerifyCard kind="email" target={verify} required onDone={() => setVerify(null)} />
             )}
-            {!d.expert || d.expert.status === "rejected" || edit ? (
+            {!d.expert && staffLogin ? (
+              <SwitchLogin email={session.user.email ?? ""} staff />
+            ) : !d.expert || d.expert.status === "rejected" || edit ? (
               <>
+                {!d.expert && <SwitchLogin email={session.user.email ?? ""} />}
                 {d.expert?.status === "rejected" && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 text-[#8f1a11]"><b>GRAAS:</b> {d.expert.staff_note ?? "The application was not approved."} You can update it and apply again.</p>}
                 <Apply d={d} reload={() => { setEdit(false); load(); }} />
               </>
@@ -314,5 +319,40 @@ export default function StudioApp() {
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * Who is signed in, and a way to switch. Email links about a session open the Expert studio for whoever is signed in
+ * on that browser; a staff login (or another account) has no expert profile, so say so plainly instead of showing an
+ * empty application form.
+ */
+function SwitchLogin({ email, staff = false }: { email: string; staff?: boolean }) {
+  const again = () => signOutAndReset("/signin?next=/studio");
+  if (!staff)
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-white px-4 py-3 text-[0.95rem] text-ink2 shadow-[var(--shadow-card)]">
+        Signed in as <strong className="break-all text-ink">{email}</strong>. Host your sessions with a different GRAAS login?
+        <button type="button" className="link font-semibold text-ink" onClick={again}>
+          Switch account
+        </button>
+      </p>
+    );
+  return (
+    <div className="card grid max-w-2xl gap-4 p-6 sm:p-8">
+      <h2 className="h-card !text-2xl">This is a GRAAS staff login</h2>
+      <p className="text-ink2">
+        You are signed in as <strong className="break-all text-ink">{email}</strong>, which works in GRAAS admin. Sessions belong to the host&apos;s own login, such as a member
+        account. If you opened this from an email about your own session, sign in with the email address that received it.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="btn btn-primary" onClick={again}>
+          Sign out and switch account
+        </button>
+        <Link href="/admin?tab=events" className="btn btn-ghost">
+          Review sessions in admin
+        </Link>
+      </div>
+    </div>
   );
 }

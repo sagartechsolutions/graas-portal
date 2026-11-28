@@ -960,6 +960,15 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div className="grid content-start gap-5">
       <PhotoCard a={a} reload={reload} />
+      {/* The sign-in email has its own card: changing it uses its own small forms, and a form inside the details
+          form would submit (and reload) the details form instead. */}
+      <div className="card grid content-start gap-3 p-6 sm:p-8">
+        <h2 className="h-card flex flex-wrap items-center gap-2 !text-2xl">
+          Sign-in email {a.channels?.email && <Verified on={!!p.email_verified_at} />}
+        </h2>
+        <input className="field bg-mist" value={p.email ?? ""} readOnly aria-label="Sign-in email" />
+        <ChangeEmail a={a} done={(t) => reload(t)} />
+      </div>
       <form onSubmit={save} className="card grid content-start gap-4 p-6 sm:p-8" noValidate>
         <h2 className="h-card !text-2xl">Your details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -975,13 +984,6 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
             <span className="text-xs font-normal text-ink2">{PHONE_HINT}</span>
             {p.phone_verified_at && <span className="text-sm font-normal text-ink2">If you change it, you confirm the new number again.</span>}
           </label>
-          <div className={`${lbl} sm:col-span-2`}>
-            <span className="flex flex-wrap items-center gap-2">
-              Email {a.channels?.email && <Verified on={!!p.email_verified_at} />}
-            </span>
-            <input className="field bg-mist" value={p.email ?? ""} readOnly aria-label="Email" />
-            <ChangeEmail a={a} done={(t) => reload(t)} />
-          </div>
           <label className={lbl}>
             City
             <input name="city" className="field" defaultValue={p.city ?? ""} maxLength={80} />
@@ -1188,14 +1190,21 @@ function OtherLogin({ kind, email }: { kind: "staff" | "chapter"; email: string 
         <p className="lede mt-4">
           {email} {kind === "staff" ? "works in GRAAS admin. Staff logins do not hold a membership." : "runs a GRAAS chapter. Chapter logins belong to the chapter, so they can be handed over when the coordinator changes."}
         </p>
-        <p className="mt-3 text-ink2">To be a member yourself, sign out and join with your personal email.</p>
+        <p className="mt-3 text-ink2">
+          Opened a link from an email, such as a receipt? It belongs to the account that received the email: switch to that login and you come straight back
+          to this page. To be a member yourself, join with your personal email.
+        </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href={kind === "staff" ? "/admin" : "/chapter"} className="btn btn-primary">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => signOutAndReset(`/signin?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)}
+          >
+            Sign out and switch account
+          </button>
+          <Link href={kind === "staff" ? "/admin" : "/chapter"} className="btn btn-ghost">
             {kind === "staff" ? "Open admin" : "Open the chapter console"}
           </Link>
-          <button type="button" className="btn btn-ghost" onClick={() => signOutAndReset("/")}>
-            Sign out
-          </button>
         </div>
       </div>
     </section>

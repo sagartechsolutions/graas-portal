@@ -46,13 +46,13 @@ function Orbit() {
   );
 }
 
-/** Home: the society's official mission and vision, side by side. */
+/** Home: the society's official vision and mission, side by side (vision first). */
 export default function MissionVision() {
   return (
     <section id="mission" className="section">
       <div className="shell">
         <SectionHead
-          kicker="Mission and vision"
+          kicker="Vision and mission"
           title="Why GRAAS exists."
           action={
             <Link href="/about" className="btn btn-ghost">
@@ -61,7 +61,25 @@ export default function MissionVision() {
           }
         />
         <div className="mt-7 grid overflow-hidden rounded-[28px] border border-line lg:grid-cols-2 lg:rounded-[40px]">
+          {/* Vision first: left on wide screens, on top on phones. */}
           <Reveal className="h-full">
+            <article className="relative flex h-full flex-col overflow-hidden bg-ink p-7 text-white sm:p-10 lg:p-14">
+              <div aria-hidden="true" className="grid-faint pointer-events-none absolute inset-0 opacity-[0.08] invert" />
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -right-16 h-64 w-64 opacity-90 sm:h-72 sm:w-72 lg:-bottom-10 lg:-right-10">
+                <Orbit />
+              </div>
+              <div className="relative">
+                <p className="flex items-center gap-2 text-sm font-semibold text-go">
+                  <span className="dot" aria-hidden="true" />
+                  Our vision
+                </p>
+                <h3 className="h-section mt-3 !text-[clamp(1.7rem,1.2rem+1.6vw,2.6rem)]">{VISION.title}</h3>
+                <p className="mt-6 max-w-[34rem] text-[1.15rem] leading-relaxed text-white/80 sm:text-[1.25rem]">{VISION.text}</p>
+              </div>
+              <div className="h-40 sm:h-32 lg:h-24" aria-hidden="true" />
+            </article>
+          </Reveal>
+          <Reveal delay={0.08} className="h-full">
             <article className="relative flex h-full flex-col bg-white p-7 sm:p-10 lg:p-14">
               <div className="flex items-start justify-between gap-6">
                 <p className="flex items-center gap-2 text-sm font-semibold text-go-deep">
@@ -79,23 +97,6 @@ export default function MissionVision() {
                   </li>
                 ))}
               </ol>
-            </article>
-          </Reveal>
-          <Reveal delay={0.08} className="h-full">
-            <article className="relative flex h-full flex-col overflow-hidden bg-ink p-7 text-white sm:p-10 lg:p-14">
-              <div aria-hidden="true" className="grid-faint pointer-events-none absolute inset-0 opacity-[0.08] invert" />
-              <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -right-16 h-64 w-64 opacity-90 sm:h-72 sm:w-72 lg:-bottom-10 lg:-right-10">
-                <Orbit />
-              </div>
-              <div className="relative">
-                <p className="flex items-center gap-2 text-sm font-semibold text-go">
-                  <span className="dot" aria-hidden="true" />
-                  Our vision
-                </p>
-                <h3 className="h-section mt-3 !text-[clamp(1.7rem,1.2rem+1.6vw,2.6rem)]">{VISION.title}</h3>
-                <p className="mt-6 max-w-[34rem] text-[1.15rem] leading-relaxed text-white/80 sm:text-[1.25rem]">{VISION.text}</p>
-              </div>
-              <div className="h-40 sm:h-32 lg:h-24" aria-hidden="true" />
             </article>
           </Reveal>
         </div>
