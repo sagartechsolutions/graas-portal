@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { portal } from "@/lib/browser";
 import { inr, shortDate } from "@/lib/money";
 import { PinInput, PinNote, PinSetup, usePinStatus } from "./Pin";
-import { Badge, Msg, Stat, type Tone, downloadCsv, lbl, refreshSite, sb, small } from "./shared";
+import { Badge, Msg, Stat, type Tone, downloadCsv, lbl, navParams, refreshSite, sb, small } from "./shared";
 
 const ORDER_TONE: Record<string, Tone> = { paid: "good", created: "plain", failed: "bad", refunded: "plain", cancelled: "plain" };
 const ORDER_LABEL: Record<string, string> = { paid: "Paid", created: "Started, not paid", failed: "Failed", refunded: "Refunded", cancelled: "Replaced" };
@@ -17,8 +17,9 @@ const WEBHOOK_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/razorp
 export function Payments({ role }: { role: string }) {
   const [orders, setOrders] = useState<any[]>([]);
   const [refunds, setRefunds] = useState<any[]>([]);
-  const [status, setStatus] = useState("paid");
-  const [q, setQ] = useState("");
+  const [init] = useState(() => navParams("payments"));
+  const [status, setStatus] = useState(init.status ?? "paid");
+  const [q, setQ] = useState(init.q ?? "");
   const [openId, setOpenId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -40,7 +41,7 @@ export function Payments({ role }: { role: string }) {
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return orders.filter((o) => (status === "all" || (status === "review" ? o.needs_review : o.status === status)) && (!s || [o.payer_name, o.payer_email, o.payer_phone, o.receipt_no, o.rzp_order_id, o.rzp_payment_id].some((v) => String(v ?? "").toLowerCase().includes(s))));
+    return orders.filter((o) => (status === "all" || (status === "review" ? o.needs_review : o.status === status)) && (!s || [o.payer_name, o.payer_email, o.payer_phone, o.receipt_no, o.rzp_order_id, o.rzp_payment_id, o.plan_name, o.term_label].some((v) => String(v ?? "").toLowerCase().includes(s))));
   }, [orders, status, q]);
   const paid = orders.filter((o) => o.status === "paid" || o.status === "refunded");
   const collected = paid.reduce((n, o) => n + o.total_paise - o.refunded_paise, 0);

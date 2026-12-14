@@ -6,7 +6,8 @@ import { browserClient, markActive, setOwnDevice, signOutAndReset } from "@/lib/
 import { OwnDeviceBox } from "@/components/member/SignInForm";
 import { LEAD_KINDS } from "@/lib/site";
 import { Gallery, Updates } from "./Content";
-import { Activity, Dashboard, Helpdesk, Policies, Staff } from "./Desk";
+import { Dashboard } from "./Dashboard";
+import { Activity, Helpdesk, Policies, Staff } from "./Desk";
 import { Changes } from "./Changes";
 import { Chapters } from "./Chapters";
 import { Members } from "./Members";
@@ -578,12 +579,28 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
 export default function AdminApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [role, setRole] = useState<string | null | undefined>(undefined);
-  const [tab, setTab] = useState("dashboard");
+  const [tab, setTabState] = useState("dashboard");
+  const [navKey, setNavKey] = useState(0);
   const [prefill, setPrefill] = useState<{ subject: string; body: string } | null>(null);
 
+  // Every move between sections goes through the address (/admin?tab=members&status=active), so dashboard cards can
+  // open a list already filtered, the browser's back button works, and a filtered view can be bookmarked.
+  const setTab = useCallback((t: string, params?: Record<string, string>) => {
+    const u = new URLSearchParams({ tab: t, ...(params ?? {}) });
+    window.history.pushState(null, "", `/admin?${u.toString()}`);
+    setTabState(t);
+    setNavKey((k) => k + 1);
+    window.scrollTo({ top: 0 });
+  }, []);
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (t && /^[a-z_]{2,30}$/.test(t)) setTab(t);
+    const read = () => {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      setTabState(t && /^[a-z_]{2,30}$/.test(t) ? t : "dashboard");
+      setNavKey((k) => k + 1);
+    };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
   }, []);
   useEffect(() => {
     sb().auth.getSession().then(({ data }) => setSession(data.session));
@@ -701,8 +718,8 @@ export default function AdminApp() {
             ))}
           </div>
         </nav>
-        <div className="min-w-0">
-          {current === "dashboard" && <Dashboard go={setTab} />}
+        <div className="min-w-0" key={navKey}>
+          {current === "dashboard" && <Dashboard go={setTab} can={(t) => !!allowed[t]} role={role} />}
           {current === "members" && <Members role={role} />}
           {current === "people" && <People role={role} />}
           {current === "documents" && <Documents />}

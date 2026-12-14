@@ -33,6 +33,19 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
   );
 }
 
+/** Filters handed to a section by a dashboard link (/admin?tab=members&status=active). Read once when the section opens;
+ *  only the address's own tab gets them, so a filter never leaks into another section. */
+export function navParams(tab: string): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  const u = new URLSearchParams(window.location.search);
+  if (u.get("tab") !== tab) return {};
+  const out: Record<string, string> = {};
+  u.forEach((v, k) => {
+    if (k !== "tab" && /^[a-z_]{1,20}$/.test(k)) out[k] = v.slice(0, 120);
+  });
+  return out;
+}
+
 export const STATUS_TONE: Record<string, Tone> = { pending_approval: "warn", pending_payment: "warn", active: "good", expired: "bad", suspended: "bad", rejected: "plain", cancelled: "plain" };
 
 export function downloadCsv(name: string, rows: (string | number | null | undefined)[][]) {

@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { STATUS_LABEL, effectiveStatus, inr, shortDate } from "@/lib/money";
 import { usePhoto } from "@/components/member/Details";
-import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, sb } from "./shared";
+import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, navParams, sb } from "./shared";
 import { AddMember } from "./Manage";
 import { FULL_RECORD_ROLES, MembershipPanel, UserRecord } from "./Record";
 
@@ -102,13 +102,14 @@ export function Members({ role }: { role: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [aud, setAud] = useState("");
-  const [course, setCourse] = useState("");
-  const [branch, setBranch] = useState("");
-  const [year, setYear] = useState("");
-  const [gender, setGender] = useState("");
-  const [q, setQ] = useState("");
+  const [init] = useState(() => navParams("members"));
+  const [filter, setFilter] = useState(init.status ?? "all");
+  const [aud, setAud] = useState(init.aud ?? "");
+  const [course, setCourse] = useState(init.course ?? "");
+  const [branch, setBranch] = useState(init.branch ?? "");
+  const [year, setYear] = useState(init.year ?? "");
+  const [gender, setGender] = useState(init.gender ?? "");
+  const [q, setQ] = useState(init.q ?? "");
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState("");
@@ -140,7 +141,7 @@ export function Members({ role }: { role: string }) {
   );
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return rows.filter((r) => match(r, filter) && (!aud || r.plan?.audience === aud) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.phone, r.member_no, r.organisation, r.profile?.city].some((v) => String(v ?? "").toLowerCase().includes(s))));
+    return rows.filter((r) => match(r, filter) && (!aud || (aud === "school" ? r.plan?.code === "school-student" : r.plan?.audience === aud)) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.phone, r.member_no, r.organisation, r.profile?.city, r.profile?.state, r.profile?.country].some((v) => String(v ?? "").toLowerCase().includes(s))));
   }, [rows, filter, aud, course, branch, year, gender, q, match]);
   const values = (k: string) => [...new Set(rows.map((r) => r.profile?.[k]).filter(Boolean))].sort() as string[];
   const tally = (k: string) => {
@@ -202,6 +203,7 @@ export function Members({ role }: { role: string }) {
             <option value="professional">Professional</option>
             <option value="institution">Institution</option>
             <option value="industry">Industry</option>
+            <option value="school">School students (chapter)</option>
           </select>
         </label>
         {[

@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import { shortDate } from "@/lib/money";
-import { Badge, Msg, lbl, sb, small, type Tone } from "./shared";
+import { Badge, Msg, lbl, navParams, sb, small, type Tone } from "./shared";
 
 /* Documents members upload: certificates waiting for a GRAAS check, and every member's files for the
    membership desk. Verifying gives the certificate a "Verified by GRAAS" badge on the member's profile,
@@ -120,8 +120,9 @@ export function DocRow({ d, onDone, hidePerson = false }: { d: any; onDone: (t: 
 }
 
 export function Documents() {
-  const [status, setStatus] = useState("requested");
-  const [q, setQ] = useState("");
+  const [init] = useState(() => navParams("documents"));
+  const [status, setStatus] = useState(init.status ?? "requested");
+  const [q, setQ] = useState(init.q ?? "");
   const [data, setData] = useState<any>(null);
   const [msg, setMsg] = useState("");
   const load = useCallback(async () => {

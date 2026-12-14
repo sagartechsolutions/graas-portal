@@ -11,7 +11,7 @@ import { usePledge } from "@/components/member/Pledge";
 import ProfileView, { strength } from "@/components/member/ProfileView";
 import Resume from "@/components/member/Resume";
 import { Receipt, missingForCertificate } from "@/components/member/AccountApp";
-import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, sb, small, type Tone } from "./shared";
+import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, navParams, sb, small, type Tone } from "./shared";
 import { EditMember } from "./Manage";
 import { DocRow } from "./Documents";
 
@@ -1132,9 +1132,10 @@ const KINDS: [string, string][] = [
 export function People({ role }: { role: string }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [err, setErr] = useState("");
-  const [q, setQ] = useState("");
-  const [kind, setKind] = useState("all");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [init] = useState(() => navParams("people"));
+  const [q, setQ] = useState(init.q ?? "");
+  const [kind, setKind] = useState(init.kind ?? "all");
+  const [openId, setOpenId] = useState<string | null>(/^[0-9a-f-]{36}$/.test(init.open ?? "") ? init.open : null);
   const today = useMemo(() => istToday(), []);
   const load = useCallback(async () => {
     const { data, error } = await sb().rpc("staff_people", { p_search: null });
