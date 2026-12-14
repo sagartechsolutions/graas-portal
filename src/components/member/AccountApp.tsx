@@ -31,7 +31,7 @@ import DeviceSetting from "./DeviceSetting";
 type Channels = { email: boolean; whatsapp: boolean; email_required: boolean; phone_required: boolean };
 type Account = { profile: any; membership: any | null; orders: any[]; tickets: any[]; referrals: number; pay_online: boolean; is_staff: boolean; today: string; channels?: Channels; options?: ProfileOptions; my_chapter?: any; chapter_member?: any };
 const sb = () => browserClient();
-const lbl = "grid gap-1.5 text-[0.95rem] font-medium";
+const lbl = "grid content-start gap-1.5 text-[0.95rem] font-medium";
 
 function loadRazorpay(): Promise<boolean> {
   return new Promise((res) => {
@@ -956,6 +956,15 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
     setPw({ tone: "good", text: "Password changed. We have sent you a note about it." });
   }
   const kind = a.membership?.plan?.audience ?? p.kind ?? "";
+  const schoolPlan = a.membership?.plan?.code === "school-student";
+  // Date of birth: entered once by the member (when GRAAS added them without it); after that only GRAAS corrects it.
+  const [dob, setDob] = useState<string>(p.dob ?? "");
+  const minor = isIndividual(kind) && isMinor(p.dob || dob, a.today);
+  const latestDob = (() => {
+    const t = new Date(`${a.today ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    t.setUTCFullYear(t.getUTCFullYear() - 5);
+    return t.toISOString().slice(0, 10);
+  })();
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div className="grid content-start gap-5">
@@ -990,7 +999,7 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
           </label>
           <CountryState country={p.country} state={p.state} lbl={lbl} />
           <label className={lbl}>
-            {a.membership?.plan?.code === "school-student" ? "School" : (ORG_LABEL[kind] ?? "Organisation")}
+            {schoolPlan ? "School" : kind === "student" ? "School, college or institute" : (ORG_LABEL[kind] ?? "Organisation")}
             <input name="organisation" className="field" defaultValue={p.organisation ?? ""} maxLength={120} />
           </label>
           {kind !== "student" && (
@@ -999,8 +1008,24 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
               <input name="designation" className="field" defaultValue={p.designation ?? ""} maxLength={120} placeholder={ROLE_HINT[kind]} />
             </label>
           )}
-          {isIndividual(kind) && <PersonFields audience={kind} options={a.options ?? EMPTY_OPTIONS} initial={p} lbl={lbl} school={a.membership?.plan?.code === "school-student"} />}
-          {isIndividual(kind) && isMinor(p.dob, a.today) && <GuardianFields initial={p} lbl={lbl} />}
+          {isIndividual(kind) && (
+            <label className={lbl}>
+              Date of birth
+              {p.dob ? (
+                <>
+                  <input className="field bg-mist" value={shortDate(p.dob)} readOnly aria-label="Date of birth" />
+                  <span className="text-xs font-normal text-ink2">To correct it, write to connect@graas.org.in. GRAAS changes it after checking.</span>
+                </>
+              ) : (
+                <>
+                  <input name="dob" type="date" className="field" autoComplete="bday" value={dob} min="1920-01-01" max={latestDob} onChange={(e) => setDob(e.target.value)} required />
+                  <span className="text-xs font-normal text-ink2">Needed for your member ID and certificate. Check it before saving: after that, only GRAAS can change it.</span>
+                </>
+              )}
+            </label>
+          )}
+          {isIndividual(kind) && <PersonFields audience={kind} options={a.options ?? EMPTY_OPTIONS} initial={p} lbl={lbl} school={schoolPlan} allowSchool={!schoolPlan && kind === "student"} />}
+          {minor && <GuardianFields initial={p} lbl={lbl} withAgree={!p.guardian_consent_at && !schoolPlan} />}
           <label className={`${lbl} sm:col-span-2`}>
             <span>
               Website <span className="font-normal text-ink2">(optional)</span>

@@ -36,12 +36,14 @@ type Bad = (f: string) => Record<string, unknown>;
  */
 export const isSchoolCourse = (name?: string | null) => typeof name === "string" && /^school/i.test(name);
 
-export function PersonFields({ audience, options, initial = {}, bad = () => ({}), lbl, school = false }: { audience: string; options: ProfileOptions; initial?: Record<string, any>; bad?: Bad; lbl: string; school?: boolean }) {
+export function PersonFields({ audience, options, initial = {}, bad = () => ({}), lbl, school = false, allowSchool = false }: { audience: string; options: ProfileOptions; initial?: Record<string, any>; bad?: Bad; lbl: string; school?: boolean; allowSchool?: boolean }) {
   const [course, setCourse] = useState<string>(initial.course ?? "");
   const [branch, setBranch] = useState<string>(initial.branch ?? "");
-  // School classes are only for students their school adds; everyone else chooses a college course.
-  const courses = options.courses.filter((x) => (school ? isSchoolCourse(x.name) : !isSchoolCourse(x.name)));
+  // School classes: students their school adds see only those; existing Student members may also choose one in their
+  // Account (allowSchool); new sign-ups choose a college course (school students join free through a school chapter).
+  const courses = options.courses.filter((x) => (school ? isSchoolCourse(x.name) : allowSchool || !isSchoolCourse(x.name)));
   const c = courses.find((x) => x.name === course);
+  const classes = school || isSchoolCourse(c?.name);
   if (!isIndividual(audience)) return null;
   return (
     <>
@@ -80,17 +82,17 @@ export function PersonFields({ audience, options, initial = {}, bad = () => ({})
             </label>
           )}
           <label className={lbl}>
-            {school ? "Class" : "Year of study"}
+            {classes ? "Class" : "Year of study"}
             <select key={`y-${course}`} name="study_year" className="field" defaultValue={(school ? courses[0] : c)?.years.includes(initial.study_year) ? initial.study_year : ""} required disabled={!(school ? courses[0] : c)} {...bad("study_year")}>
               <option value="" disabled>
-                {school ? "Choose the class" : c ? "Choose your year" : "Choose the course first"}
+                {classes ? "Choose the class" : c ? "Choose your year" : "Choose the course first"}
               </option>
               {((school ? courses[0] : c)?.years ?? []).map((y) => (
                 <option key={y}>{y}</option>
               ))}
             </select>
           </label>
-          {!school && c?.branches && (
+          {!classes && c?.branches && (
             <label className={lbl}>
               Branch
               <select key={`b-${course}`} name="branch" className="field" value={options.branches.includes(branch) ? branch : ""} onChange={(e) => setBranch(e.target.value)} required {...bad("branch")}>
@@ -103,7 +105,7 @@ export function PersonFields({ audience, options, initial = {}, bad = () => ({})
               </select>
             </label>
           )}
-          {!school && c?.branches && branch === "Other" && (
+          {!classes && c?.branches && branch === "Other" && (
             <label className={lbl}>
               Name of your branch
               <input name="branch_other" className="field" defaultValue={initial.branch_other ?? ""} maxLength={80} placeholder="For example Mining engineering" required autoFocus={!initial.branch_other} {...bad("branch_other")} />
