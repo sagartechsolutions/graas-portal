@@ -20,7 +20,7 @@ const TONE: Record<string, Tone> = { requested: "warn", verified: "good", reject
 const TEXT: Record<string, string> = { requested: "Waiting", verified: "Verified", rejected: "Sent back", none: "Not asked" };
 const size = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-function Row({ d, onDone }: { d: any; onDone: (t: string) => void }) {
+export function DocRow({ d, onDone, hidePerson = false }: { d: any; onDone: (t: string) => void; hidePerson?: boolean }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -33,6 +33,11 @@ function Row({ d, onDone }: { d: any; onDone: (t: string) => void }) {
     if (error || !data?.ok) return setErr(data?.error ?? error?.message ?? "That did not work.");
     onDone(action === "verify" ? `${d.title} is verified. ${d.name} gets an email.` : action === "reject" ? `${d.title} sent back to ${d.name} with your note.` : "Check cleared.");
   }
+  async function download() {
+    const { data } = await sb().storage.from("member-docs").createSignedUrl(d.path, 600, { download: d.file_name || true });
+    if (!data?.signedUrl) return setErr("The file could not be downloaded.");
+    window.location.assign(data.signedUrl);
+  }
   async function view(inline: boolean) {
     const { data } = await sb().storage.from("member-docs").createSignedUrl(d.path, 600);
     if (!data?.signedUrl) return setErr("The file could not be opened.");
@@ -40,12 +45,12 @@ function Row({ d, onDone }: { d: any; onDone: (t: string) => void }) {
     else window.open(data.signedUrl, "_blank", "noopener");
   }
   return (
-    <li className="plate grid gap-4 p-5">
+    <li className="plate grid content-start gap-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-lg font-semibold">{d.title}</p>
           <p className="text-sm text-ink2">{[d.kind === "resume" ? "Resume" : d.kind === "other" ? "Other document" : "Certificate", d.issuer ? `issued by ${d.issuer}` : "issuer not given", d.issued_on ? shortDate(d.issued_on) : null, size(d.size_bytes)].filter(Boolean).join(" · ")}</p>
-          <p className="mt-1 text-sm">
+          <p className={`mt-1 text-sm ${hidePerson ? "hidden" : ""}`}>
             <span className="font-semibold">{d.name}</span>
             {d.member_no && (
               <>
@@ -66,6 +71,9 @@ function Row({ d, onDone }: { d: any; onDone: (t: string) => void }) {
         </button>
         <button type="button" className={small} onClick={() => view(false)}>
           Open in a new tab
+        </button>
+        <button type="button" className={small} onClick={download}>
+          Download
         </button>
         {d.show_public && <Badge tone="plain">Shown on public profile</Badge>}
         {d.share_with_companies && <Badge tone="plain">Shared with companies</Badge>}
@@ -152,7 +160,7 @@ export function Documents() {
       ) : (
         <ul className="grid gap-4 xl:grid-cols-2">
           {data.items.map((d: any) => (
-            <Row
+            <DocRow
               key={d.id + d.verify_status}
               d={d}
               onDone={(t) => {

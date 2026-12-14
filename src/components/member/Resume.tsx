@@ -617,7 +617,9 @@ function usePages(c: C | null, tpl: Tpl, accent: string, prefs: ResumePrefs, pho
   return { blocks, plan, measure };
 }
 
-export default function Resume({ a, goDocuments }: { a: any; goDocuments?: () => void }) {
+/** `staff` shows a member's resume inside Admin: the data comes from the staff record, and design changes made there
+ *  are only for that preview and print, never saved over the member's own choices. */
+export default function Resume({ a, goDocuments, staff }: { a: any; goDocuments?: () => void; staff?: { mp: any; prefs?: any; docs: any[] } }) {
   const [mp, setMp] = useState<any>(null);
   const [docs, setDocs] = useState<any[]>([]);
   const [prefs, setPrefs] = useState<ResumePrefs>(DEFAULT_PREFS);
@@ -628,15 +630,25 @@ export default function Resume({ a, goDocuments }: { a: any; goDocuments?: () =>
   const photo = usePhoto(p.id, p.photo_updated_at);
   useEffect(() => {
     setMounted(true);
-    const sb = browserClient();
-    Promise.all([sb.rpc("my_profile"), sb.rpc("my_public"), sb.rpc("my_documents")]).then(([pr, pub, d]) => {
-      setMp(pr.data ?? {});
-      if (pub.data?.resume_prefs) setPrefs({ ...DEFAULT_PREFS, ...pub.data.resume_prefs });
-      setDocs(Array.isArray(d.data) ? d.data : []);
-      loaded.current = true;
-    });
+    if (staff) {
+      // Staff view: nothing is loaded for the signed-in user and nothing is saved (loaded stays false).
+      Promise.resolve().then(() => {
+        setMp(staff.mp ?? {});
+        if (staff.prefs) setPrefs({ ...DEFAULT_PREFS, ...staff.prefs });
+        setDocs(Array.isArray(staff.docs) ? staff.docs : []);
+      });
+    } else {
+      const sb = browserClient();
+      Promise.all([sb.rpc("my_profile"), sb.rpc("my_public"), sb.rpc("my_documents")]).then(([pr, pub, d]) => {
+        setMp(pr.data ?? {});
+        if (pub.data?.resume_prefs) setPrefs({ ...DEFAULT_PREFS, ...pub.data.resume_prefs });
+        setDocs(Array.isArray(d.data) ? d.data : []);
+        loaded.current = true;
+      });
+    }
     document.documentElement.classList.add("print-flow");
     return () => document.documentElement.classList.remove("print-flow");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Save the choices a moment after the member stops changing them.
   useEffect(() => {
@@ -674,7 +686,7 @@ export default function Resume({ a, goDocuments }: { a: any; goDocuments?: () =>
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="h-card">Resume</h2>
-              <p className="text-sm text-ink2">Built from your career profile. Change the profile and the resume follows.</p>
+              <p className="text-sm text-ink2">{staff ? "Built from the member's career profile, with the design they chose. Changes here are only for this preview and print; the member's own choices are not changed." : "Built from your career profile. Change the profile and the resume follows."}</p>
             </div>
             <span className="readout shrink-0 rounded-full bg-mist px-2.5 py-1 text-xs font-semibold text-ink2">
               {total} {total === 1 ? "page" : "pages"}
@@ -763,7 +775,7 @@ export default function Resume({ a, goDocuments }: { a: any; goDocuments?: () =>
                   : `Your resume runs to ${total} pages. Recruiters usually read two; consider hiding older items.`}
           </div>
         )}
-        <div className="card grid gap-2 p-5 text-sm">
+        <div className={`card grid gap-2 p-5 text-sm ${staff ? "hidden" : ""}`}>
           <p className="font-semibold">
             Uploading your own resume <span className="ml-1 rounded-full bg-[#fff6e5] px-2 py-0.5 text-xs font-semibold text-[#7a4b00]">Not recommended</span>
           </p>

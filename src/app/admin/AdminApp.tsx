@@ -17,6 +17,7 @@ import { MyLogin, PledgeEditor } from "./Platform";
 import { Opportunities } from "./Opportunities";
 import { Events } from "./Events";
 import { Documents } from "./Documents";
+import { People } from "./Record";
 
 type PlanRow = {
   id: string;
@@ -566,7 +567,7 @@ function Settings({ session }: { session: Session }) {
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   { title: "Overview", items: [["dashboard", "Dashboard"]] },
-  { title: "Membership", items: [["members", "Members"], ["documents", "Documents and checks"], ["chapters", "Chapters"], ["changes", "Type changes"], ["payments", "Payments and refunds"], ["plans", "Plans and fees"], ["coupons", "Coupons"], ["gateway", "Payment gateway"]] },
+  { title: "Membership", items: [["members", "Members"], ["people", "All users"], ["documents", "Documents and checks"], ["chapters", "Chapters"], ["changes", "Type changes"], ["payments", "Payments and refunds"], ["plans", "Plans and fees"], ["coupons", "Coupons"], ["gateway", "Payment gateway"]] },
   { title: "Website", items: [["updates", "Updates"], ["gallery", "Gallery"], ["policies", "Rules and policies"], ["pledge", "Member pledge"]] },
   { title: "Platform", items: [["events", "Events and experts"], ["opportunities", "Opportunities"]] },
   { title: "People", items: [["leads", "Enquiries"], ["helpdesk", "Help requests"]] },
@@ -622,6 +623,7 @@ export default function AdminApp() {
   const allowed: Record<string, boolean> = {
     dashboard: true,
     members: true,
+    people: is("membership_desk"),
     documents: is("membership_desk"),
     changes: is("membership_desk", "finance"),
     chapters: is("chapter_manager", "membership_desk"),
@@ -702,6 +704,7 @@ export default function AdminApp() {
         <div className="min-w-0">
           {current === "dashboard" && <Dashboard go={setTab} />}
           {current === "members" && <Members role={role} />}
+          {current === "people" && <People role={role} />}
           {current === "documents" && <Documents />}
           {current === "changes" && <Changes role={role} />}
           {current === "chapters" && <Chapters />}

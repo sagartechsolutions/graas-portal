@@ -2,11 +2,11 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { portal } from "@/lib/browser";
 import { STATUS_LABEL, effectiveStatus, inr, shortDate } from "@/lib/money";
 import { usePhoto } from "@/components/member/Details";
-import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, sb, small } from "./shared";
-import { AddMember, EditMember } from "./Manage";
+import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, sb } from "./shared";
+import { AddMember } from "./Manage";
+import { FULL_RECORD_ROLES, MembershipPanel, UserRecord } from "./Record";
 
 type Row = { id: string; user_id: string; status: string; member_no: string | null; organisation: string | null; applied_at: string; approved_at: string | null; activated_at: string | null; starts_on: string | null; ends_on: string | null; is_complimentary: boolean; staff_note: string | null; decision_reason: string | null; profile: any; plan: any };
 
@@ -22,28 +22,11 @@ const FILTERS = [
   ["cancelled", "Closed"],
 ] as const;
 
-const ACTIONS: Record<string, { label: string; needs: "none" | "note" | "months"; hint: string; superOnly?: boolean; when: string[] }> = {
-  approve: { label: "Approve application", needs: "none", hint: "The applicant can then pay.", when: ["pending_approval"] },
-  reject: { label: "Reject application", needs: "note", hint: "Reason, shown to the applicant", when: ["pending_approval", "pending_payment"] },
-  complimentary: { label: "Activate without payment", needs: "note", hint: "Why this membership is free of charge (kept on record)", superOnly: true, when: ["pending_approval", "pending_payment"] },
-  suspend: { label: "Suspend", needs: "note", hint: "Reason, shown to the member", when: ["active"] },
-  reinstate: { label: "Reinstate", needs: "none", hint: "The membership becomes active again.", when: ["suspended"] },
-  extend: { label: "Extend validity", needs: "months", hint: "Why it is being extended (kept on record)", when: ["active", "suspended"] },
-  cancel: { label: "Close membership", needs: "note", hint: "Reason, shown to the member", when: ["pending_approval", "pending_payment", "active", "suspended"] },
-};
-
+/** Short view for staff roles without the full record (finance, support and others): details, membership and payments. */
 function Detail({ row, role, today, onBack, onChanged }: { row: Row; role: string; today: string; onBack: () => void; onChanged: () => void }) {
   const p = row.profile ?? {};
   const state = effectiveStatus(row, today);
   const [orders, setOrders] = useState<any[]>([]);
-  const [act, setAct] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [months, setMonths] = useState("12");
-  const [staffNote, setStaffNote] = useState(row.staff_note ?? "");
-  const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
-  const [pw, setPw] = useState("");
-  const [askDelete, setAskDelete] = useState(false);
-  const canAct = role === "super_admin" || role === "membership_desk";
 
   useEffect(() => {
     sb()
@@ -54,28 +37,6 @@ function Detail({ row, role, today, onBack, onChanged }: { row: Row; role: strin
       .then(({ data }) => setOrders(data ?? []));
   }, [row.user_id]);
 
-  async function run(action: string, n: string | null = null, m: number | null = null) {
-    setMsg(null);
-    const { data, error } = await sb().rpc("staff_membership_action", { p_id: row.id, p_action: action, p_note: n, p_months: m });
-    if (error || !data?.ok) return setMsg({ tone: "bad", text: data?.error ?? error?.message ?? "That did not work." });
-    setAct(null);
-    setNote("");
-    setMsg({ tone: "good", text: action === "note" ? "Note saved." : "Done." });
-    onChanged();
-  }
-  async function setPassword() {
-    setMsg(null);
-    const r = await portal("set_password", { user_id: row.user_id, password: pw });
-    setPw("");
-    setMsg(r.ok ? { tone: "good", text: "Temporary password set. Tell the member by phone, and ask them to change it after signing in." } : { tone: "bad", text: r.error ?? "Could not set the password." });
-  }
-  async function remove() {
-    const r = await portal("delete_member", { user_id: row.user_id });
-    if (!r.ok) return setMsg({ tone: "bad", text: r.error ?? "Could not delete the account." });
-    onChanged();
-    onBack();
-  }
-
   const item = (k: string, v: React.ReactNode) => (
     <div>
       <dt className="text-xs text-ink2">{k}</dt>
@@ -83,7 +44,6 @@ function Detail({ row, role, today, onBack, onChanged }: { row: Row; role: strin
     </div>
   );
   const photo = usePhoto(row.user_id, p.photo_updated_at);
-  const available = Object.entries(ACTIONS).filter(([, a]) => a.when.includes(row.status) && (!a.superOnly || role === "super_admin"));
 
   return (
     <div className="grid gap-5">
@@ -103,129 +63,18 @@ function Detail({ row, role, today, onBack, onChanged }: { row: Row; role: strin
         <Badge tone={STATUS_TONE[state]}>{STATUS_LABEL[state]}</Badge>
         {row.is_complimentary && <Badge>No fee charged</Badge>}
       </div>
-      {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
-      <EditMember userId={row.user_id} p={p} onDone={(t) => { setMsg({ tone: "good", text: t }); onChanged(); }} />
-      <div className="grid gap-5 xl:grid-cols-2">
-        <div className="plate p-5">
-          <h4 className="font-semibold">Person</h4>
-          <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 text-[0.95rem]">
-            {item("Email", p.email)}
-            {item(
-              "Mobile",
-              p.phone && (
-                <a className="underline" href={`https://wa.me/91${p.phone}`} target="_blank" rel="noopener noreferrer">
-                  {p.phone}
-                </a>
-              ),
-            )}
-            {item("Date of birth", shortDate(p.dob))}
-            {item("City and state", [p.city, p.state].filter(Boolean).join(", "))}
-            {item("Gender", p.gender)}
-            {item("School, college, institution or company", p.organisation ?? row.organisation)}
-            {row.plan?.audience === "student" ? item("Course", p.course) : item("Designation", p.designation)}
-            {row.plan?.audience === "student" && item("Branch", p.branch)}
-            {row.plan?.audience === "student" && item("Year of study", p.study_year)}
-            {p.guardian_name && item("Parent or guardian", `${p.guardian_name}, ${p.guardian_phone ?? ""}${p.guardian_consent_at ? ` (agreed ${shortDate(p.guardian_consent_at)})` : ""}`)}
-            {item("Website", p.website)}
-            {item("Account created", shortDate(p.created_at))}
-            {item("Invite code", p.referral_code)}
-            {item("Invited by code", p.referred_by)}
-          </dl>
-        </div>
-        <div className="plate p-5">
-          <h4 className="font-semibold">Membership</h4>
-          <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 text-[0.95rem]">
-            {item("Plan", row.plan?.name)}
-            {item(
-              "Member number",
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="readout">{row.member_no}</span>
-                {row.member_no && (
-                  <a className="text-sm font-semibold underline" href={`/m/${row.member_no}`} target="_blank" rel="noreferrer">
-                    GRAAS page
-                  </a>
-                )}
-              </span>,
-            )}
-            {item("Applied", shortDate(row.applied_at))}
-            {item("Verified", shortDate(row.approved_at))}
-            {item("Active from", shortDate(row.starts_on))}
-            {item("Valid until", row.status === "active" && !row.ends_on ? "No end date" : shortDate(row.ends_on))}
-            {item("Reason on record", row.decision_reason)}
-          </dl>
-          <label className={`${lbl} mt-4`}>
-            Staff note (not shown to the member)
-            <textarea className="field min-h-20" value={staffNote} onChange={(e) => setStaffNote(e.target.value)} disabled={!canAct} />
-          </label>
-          {canAct && (
-            <button type="button" className={`${small} mt-2`} onClick={() => run("note", staffNote)}>
-              Save note
-            </button>
-          )}
-        </div>
+      <div className="plate p-5">
+        <h4 className="font-semibold">Person</h4>
+        <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 text-[0.95rem] lg:grid-cols-3">
+          {item("Email", p.email)}
+          {item("Mobile", p.phone)}
+          {item("City and state", [p.city, p.state].filter(Boolean).join(", "))}
+          {item("School, college, institution or company", p.organisation ?? row.organisation)}
+          {row.plan?.audience === "student" ? item("Course", p.course) : item("Designation", p.designation)}
+          {item("Account created", shortDate(p.created_at))}
+        </dl>
       </div>
-
-      {canAct && (
-        <div className="plate grid gap-4 p-5">
-          <h4 className="font-semibold">Actions</h4>
-          <div className="flex flex-wrap gap-2">
-            {available.map(([k, a]) => (
-              <button key={k} type="button" className={`${small} ${act === k ? "!border-ink" : ""}`} onClick={() => (a.needs === "none" ? run(k) : setAct(act === k ? null : k))}>
-                {a.label}
-              </button>
-            ))}
-            {available.length === 0 && <p className="text-sm text-ink2">This membership is closed. The person can apply again from their account.</p>}
-          </div>
-          {act && ACTIONS[act].needs !== "none" && (
-            <div className="grid gap-3 rounded-2xl bg-cobalt-soft p-4 sm:grid-cols-[1fr_auto] sm:items-end">
-              <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
-                {ACTIONS[act].needs === "months" && (
-                  <label className={lbl}>
-                    Months to add
-                    <input className="field !min-h-10 w-28" type="number" min={1} max={60} value={months} onChange={(e) => setMonths(e.target.value)} />
-                  </label>
-                )}
-                <label className={`${lbl} ${ACTIONS[act].needs === "months" ? "" : "sm:col-span-2"}`}>
-                  {ACTIONS[act].hint}
-                  <input className="field !min-h-10" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-                </label>
-              </div>
-              <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => run(act, note, ACTIONS[act].needs === "months" ? Number(months) : null)}>
-                {ACTIONS[act].label}
-              </button>
-            </div>
-          )}
-          <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_auto] sm:items-end">
-            <label className={lbl}>
-              Set a temporary password (when a member cannot sign in, after you have checked who they are)
-              <input className="field !min-h-10 max-w-sm" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" />
-            </label>
-            <button type="button" className={small} onClick={setPassword} disabled={pw.length < 8}>
-              Set password
-            </button>
-          </div>
-          {role === "super_admin" && (
-            <div className="border-t border-line pt-4">
-              {askDelete ? (
-                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  Delete this account and its membership for good? Payment records are kept.
-                  <button type="button" className={small} onClick={remove}>
-                    Yes, delete
-                  </button>
-                  <button type="button" className={small} onClick={() => setAskDelete(false)}>
-                    Keep
-                  </button>
-                </p>
-              ) : (
-                <button type="button" className={small} onClick={() => setAskDelete(true)}>
-                  Delete account
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
+      <MembershipPanel row={row} role={role} onChanged={onChanged} />
       <div className="plate p-5">
         <h4 className="font-semibold">Payments by this person</h4>
         {orders.length === 0 && <p className="mt-2 text-sm text-ink2">None yet.</p>}
@@ -301,7 +150,12 @@ export function Members({ role }: { role: string }) {
   };
 
   const open = rows.find((r) => r.id === openId);
-  if (open) return <Detail key={open.id} row={open} role={role} today={today} onBack={() => setOpenId(null)} onChanged={load} />;
+  if (open)
+    return FULL_RECORD_ROLES.includes(role) ? (
+      <UserRecord key={open.user_id} userId={open.user_id} role={role} onBack={() => setOpenId(null)} onChanged={load} backLabel="Back to members" />
+    ) : (
+      <Detail key={open.id} row={open} role={role} today={today} onBack={() => setOpenId(null)} onChanged={load} />
+    );
   if (adding)
     return (
       <AddMember
