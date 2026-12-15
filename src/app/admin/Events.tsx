@@ -9,6 +9,7 @@ import EventForm from "@/components/events/EventForm";
 import { Registrations } from "@/components/events/HostEvents";
 import { inr } from "@/lib/money";
 import { Badge, Msg, refreshSite, sb, small, type Tone } from "./shared";
+import Loader from "@/components/site/Loader";
 
 const TONE: Record<string, Tone> = { pending: "warn", awaiting_fee: "warn", approved: "good", rejected: "bad", paused: "plain", cancelled: "bad", completed: "plain", removed: "bad", draft: "plain" };
 const HOST: Record<string, string> = { graas: "GRAAS", chapter: "Chapter", expert: "Expert" };
@@ -97,14 +98,14 @@ export function Events({ session, role }: { session: Session; role: string }) {
           ))}
         </div>
         {isEvents && view === "events" && (
-          <button type="button" className="btn-go" onClick={() => setForm("new")}>
+          <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => setForm("new")}>
             Create a GRAAS event
           </button>
         )}
       </div>
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
       {!d ? (
-        <p className="text-ink2">Loading…</p>
+        <Loader size="card" />
       ) : view === "events" ? (
         <>
           <div className="flex flex-wrap gap-1.5">
@@ -203,22 +204,22 @@ export function Events({ session, role }: { session: Session; role: string }) {
                   {isEvents && (
                     <div className="flex flex-wrap gap-2">
                       {x.status !== "approved" && (
-                        <button type="button" className="btn-go" onClick={() => expert(x, "approve")}>
+                        <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => expert(x, "approve")}>
                           Approve
                         </button>
                       )}
                       {["pending", "approved", "paused"].includes(x.status) && (
-                        <button type="button" className="btn-quiet" onClick={() => expert(x, "reject")}>
+                        <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => expert(x, "reject")}>
                           Decline
                         </button>
                       )}
                       {x.status === "approved" && (
-                        <button type="button" className="btn-quiet" onClick={() => expert(x, "pause")}>
+                        <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => expert(x, "pause")}>
                           Pause
                         </button>
                       )}
                       {x.status === "paused" && (
-                        <button type="button" className="btn-quiet" onClick={() => expert(x, "resume")}>
+                        <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => expert(x, "resume")}>
                           Resume
                         </button>
                       )}
@@ -281,48 +282,48 @@ export function Events({ session, role }: { session: Session; role: string }) {
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {["pending", "rejected", "paused", "draft", "awaiting_fee"].includes(open.status) && (
-                    <button type="button" className="btn-go" onClick={() => act(open, "approve")}>
+                    <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => act(open, "approve")}>
                       Approve{open.status === "paused" ? "" : " and publish"}
                     </button>
                   )}
                   {["pending", "approved", "paused", "awaiting_fee"].includes(open.status) && (
-                    <button type="button" className="btn-quiet" onClick={() => act(open, "reject")}>
+                    <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "reject")}>
                       Send back
                     </button>
                   )}
                   {open.status === "approved" && (
-                    <button type="button" className="btn-quiet" onClick={() => act(open, "pause")}>
+                    <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "pause")}>
                       Pause registrations
                     </button>
                   )}
                   {open.status === "paused" && (
-                    <button type="button" className="btn-quiet" onClick={() => act(open, "resume")}>
+                    <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "resume")}>
                       Resume
                     </button>
                   )}
                   {["approved", "paused"].includes(open.status) && (
-                    <button type="button" className="btn-quiet" onClick={() => act(open, "complete")}>
+                    <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "complete")}>
                       Mark completed
                     </button>
                   )}
                   {["approved", "paused", "awaiting_fee", "pending"].includes(open.status) && (
-                    <button type="button" className="btn-quiet !text-[#8f1a11]" onClick={() => confirm("Cancel this event? Everyone registered is told, and paid tickets are flagged for refund.") && act(open, "cancel")}>
+                    <button type="button" className="btn btn-quiet !min-h-10 !py-2 !text-[#8f1a11]" onClick={() => confirm("Cancel this event? Everyone registered is told, and paid tickets are flagged for refund.") && act(open, "cancel")}>
                       Cancel event
                     </button>
                   )}
                   {open.status !== "removed" ? (
-                    <button type="button" className="btn-quiet" onClick={() => confirm("Remove this event from every list?") && act(open, "remove")}>
+                    <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => confirm("Remove this event from every list?") && act(open, "remove")}>
                       Remove
                     </button>
                   ) : (
-                    <button type="button" className="btn-quiet" onClick={() => act(open, "restore")}>
+                    <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "restore")}>
                       Restore for checking
                     </button>
                   )}
-                  <button type="button" className="btn-quiet" onClick={() => { setForm(open); setOpen(null); }}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => { setForm(open); setOpen(null); }}>
                     Edit
                   </button>
-                  <button type="button" className="btn-quiet" onClick={() => setRegs(open)}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => setRegs(open)}>
                     Registrations ({open.registered})
                   </button>
                 </div>
@@ -366,7 +367,7 @@ function PayoutRow({ e, canPay, onPay }: { e: any; canPay: boolean; onPay: (e: a
         <span className="flex flex-wrap items-center gap-2">
           <input className="field !min-h-10 w-44 !py-1.5 text-sm" placeholder="Bank or UPI reference" value={ref} onChange={(x) => setRef(x.target.value)} />
           <input className="field !min-h-10 w-40 !py-1.5 text-sm" type="date" value={on} onChange={(x) => setOn(x.target.value)} />
-          <button type="button" className="btn-go" disabled={!ref.trim()} onClick={() => onPay(e, ref, on)}>
+          <button type="button" className="btn btn-go !min-h-10 !py-2" disabled={!ref.trim()} onClick={() => onPay(e, ref, on)}>
             Record payout
           </button>
         </span>

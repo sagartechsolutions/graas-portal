@@ -8,6 +8,7 @@ import AuthWatch from "@/components/site/AuthWatch";
 import Footer from "@/components/site/Footer";
 import Header from "@/components/site/Header";
 import IdleGuard from "@/components/site/IdleGuard";
+import RouteLoader from "@/components/site/RouteLoader";
 import ScrollReset from "@/components/site/ScrollReset";
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             QR page opened for the first time) stream the header in instead of failing. */}
         <Suspense fallback={null}>
           <ScrollReset />
+          <RouteLoader />
         </Suspense>
         <Suspense fallback={<div className="sticky top-0 z-50 h-[4.25rem] border-b border-line bg-white/90" aria-hidden="true" />}>
           <Header />

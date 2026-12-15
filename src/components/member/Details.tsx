@@ -35,6 +35,8 @@ type Bad = (f: string) => Record<string, unknown>;
  * and the branch appears only for courses that have branches. Field names match the database.
  */
 export const isSchoolCourse = (name?: string | null) => typeof name === "string" && /^school/i.test(name);
+/** A school student: the School Student membership, or a Student whose saved class is a school class. */
+export const isSchoolStudent = (m?: any, p?: any) => m?.plan?.code === "school-student" || (m?.plan?.audience === "student" && isSchoolCourse(p?.course));
 
 export function PersonFields({ audience, options, initial = {}, bad = () => ({}), lbl, school = false, allowSchool = false }: { audience: string; options: ProfileOptions; initial?: Record<string, any>; bad?: Bad; lbl: string; school?: boolean; allowSchool?: boolean }) {
   const [course, setCourse] = useState<string>(initial.course ?? "");

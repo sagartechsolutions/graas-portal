@@ -64,7 +64,7 @@ export function PledgeEditor() {
           <span className="text-sm font-normal text-ink2">The first word of each line prints in bold. Up to 15 lines.</span>
         </label>
         {msg && <p className={`text-sm font-semibold ${msg.ok ? "text-go-deep" : "text-[#8f1a11]"}`}>{msg.text}</p>}
-        <button type="button" className="btn-go justify-self-start" disabled={busy || !changed} onClick={save}>
+        <button type="button" className="btn btn-go !min-h-10 !py-2 justify-self-start" disabled={busy || !changed} onClick={save}>
           {busy ? "Saving…" : "Save new version"}
         </button>
       </div>

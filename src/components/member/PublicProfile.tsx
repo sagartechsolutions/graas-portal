@@ -8,6 +8,7 @@ import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import ProfileView from "./ProfileView";
 import Qr from "./Qr";
+import Loader from "@/components/site/Loader";
 
 /* The page behind every GRAAS QR code: graas.org.in/m/<member or chapter number>.
    It always shows whether the membership is genuine and current, straight from GRAAS records. The career
@@ -95,7 +96,7 @@ export default function PublicProfile({ no }: { no: string }) {
     return (
       <section className="bg-mist">
         <div className="shell py-12">
-          <div className="h-56 animate-pulse rounded-[24px] bg-white" />
+          <Loader label="Checking the membership" className="rounded-[24px] bg-white" />
         </div>
       </section>
     );

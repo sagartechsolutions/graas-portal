@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { APP_STATUS, KINDS, MODE_LABEL, OppBody, OppCard, OrgLogo } from "./OppBits";
+import Loader from "@/components/site/Loader";
 
 /* Opportunities for members: matched feed, saved posts, applications and invitations. */
 
@@ -120,7 +121,7 @@ export default function MemberOpps({ a, goProfile }: { a: any; goProfile: () => 
     load();
   }
 
-  if (!feed) return <div className="card p-8 text-ink2">Loading opportunities…</div>;
+  if (!feed) return <Loader size="card" label="Loading opportunities" />;
   if (!feed.audience)
     return (
       <div className="card p-8">

@@ -6,7 +6,7 @@ import { browserClient } from "@/lib/browser";
 /* Live member numbers, counted from GRAAS records when the page opens. Shown only when staff switch them on
    in Admin, Settings, Membership. */
 
-type Stats = { show: boolean; students?: number; school_students?: number; professionals?: number; institutions?: number; industries?: number; chapters?: number; as_of?: string };
+type Stats = { show: boolean; students?: number; professionals?: number; institutions?: number; industries?: number; chapters?: number; as_of?: string };
 
 function Count({ to }: { to: number }) {
   const [n, setN] = useState(0);
@@ -47,7 +47,6 @@ export default function LiveNumbers() {
   if (!s?.show) return null;
   const tiles: [string, number][] = [
     ["Students", s.students ?? 0],
-    ["School students", s.school_students ?? 0],
     ["Professionals", s.professionals ?? 0],
     ["Institutions", s.institutions ?? 0],
     ["Industries", s.industries ?? 0],
@@ -65,7 +64,7 @@ export default function LiveNumbers() {
           </div>
           <p className="text-sm text-white/60">Active members and approved chapters, counted as this page opened.</p>
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {tiles.map(([label, v]) => (
             <div key={label} className="rounded-2xl border border-white/10 bg-white/5 p-5">
               <dd className="readout text-[clamp(1.8rem,1.4rem+1.2vw,2.6rem)] font-medium tracking-tight">

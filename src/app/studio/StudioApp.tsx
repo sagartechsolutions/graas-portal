@@ -11,6 +11,7 @@ import ChangePassword from "@/components/member/ChangePassword";
 import { SignupCodeCard, VerifyCard } from "@/components/member/Verify";
 import { browserClient, portal, signOutAndReset } from "@/lib/browser";
 import { inr } from "@/lib/money";
+import Loader from "@/components/site/Loader";
 
 /* The Expert studio: industry leaders and trainers apply to host, then create sessions, see registrations,
    mark attendance, pay listing fees and follow their ticket-share earnings. */
@@ -240,7 +241,7 @@ export default function StudioApp() {
       )}
     </div>
   );
-  if (session === undefined) return <div className="shell py-16 text-ink2">Loading…</div>;
+  if (session === undefined) return <Loader />;
   return (
     <section className="min-h-[70vh] bg-mist">
       <div className="shell grid gap-6 py-8 lg:py-9">
@@ -263,7 +264,7 @@ export default function StudioApp() {
             </aside>
           </div>
         ) : !d ? (
-          <p className="text-ink2">Loading…</p>
+          <Loader size="card" />
         ) : (
           <>
             {verify && (

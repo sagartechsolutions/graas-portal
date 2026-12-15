@@ -6,6 +6,7 @@ import { portal, waAdmin } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { PinInput, PinNote, PinSetup, usePinStatus } from "./Pin";
 import { Badge, Msg, Stat, lbl, sb, small, type Tone } from "./shared";
+import Loader from "@/components/site/Loader";
 
 type Template = {
   event: string;
@@ -593,7 +594,7 @@ function Wording({ canEdit }: { canEdit: boolean }) {
     load();
   }
 
-  if (!rows) return <p className="text-ink2">Loading…</p>;
+  if (!rows) return <Loader size="card" />;
   const section = (aud: "member" | "staff") => events.filter(([, e]) => (e.email ?? e.whatsapp)!.audience === aud);
   const chip = (t: Template | undefined, ch: "email" | "whatsapp") => {
     if (!t) return <span className="text-sm text-slate5">Not used</span>;
@@ -769,7 +770,7 @@ function Log() {
       </div>
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
       {rows === null ? (
-        <p className="text-ink2">Loading…</p>
+        <Loader size="card" />
       ) : shown.length === 0 ? (
         <p className="plate p-5 text-ink2">No messages yet. They appear here as members sign up, pay and get updates.</p>
       ) : (
@@ -857,7 +858,7 @@ function Inbox({ onRead }: { onRead: () => void }) {
       <p className="text-sm text-ink2">Messages people send to the GRAAS WhatsApp number. You can reply with any text within 24 hours of their last message; after that WhatsApp allows only approved templates, so email them instead. Each number gets 1,000 free replies a month, then about ₹0.12 each.</p>
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
       {threads === null ? (
-        <p className="text-ink2">Loading…</p>
+        <Loader size="card" />
       ) : threads.length === 0 ? (
         <p className="plate p-5 text-ink2">No WhatsApp messages yet. They appear here once the number is live and someone writes to it.</p>
       ) : (
@@ -953,7 +954,7 @@ export function Messages({ role }: { role: string }) {
           </button>
         ))}
       </div>
-      {view === "settings" && (s ? <Settings key={JSON.stringify(s)} s={s} reload={load} /> : <p className="text-ink2">Loading…</p>)}
+      {view === "settings" && (s ? <Settings key={JSON.stringify(s)} s={s} reload={load} /> : <Loader size="card" />)}
       {view === "inbox" && <Inbox onRead={load} />}
       {view === "wording" && <Wording canEdit={canWord} />}
       {view === "log" && <Log />}

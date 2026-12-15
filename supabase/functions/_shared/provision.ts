@@ -1,5 +1,8 @@
 // Creates GRAAS logins for chapter students that GRAAS has approved (or a chapter has paid for), and emails each
 // student their login ID and a first password. The password is never stored or logged: the message log keeps "******".
+// School students (a row with a login_id) sign in with a simple user ID instead of an email. Their login goes to the
+// contact email if there is one: one email per address, listing every student who shares it. Without an email the
+// coordinator prints login slips from the chapter console.
 // Used by `notify` (woken by the database, and every two minutes) and by `portal` right after approval or payment.
 // deno-lint-ignore-file no-explicit-any
 import { deliver, type Messaging, SITE } from "./messaging.ts";
@@ -50,11 +53,49 @@ export async function sendLogin(admin: any, m: Messaging, userId: string, email:
   return sent;
 }
 
+type SchoolLogin = { row?: string; user: string; name: string; login_id: string; password: string; study_year?: string | null; member_no?: string; chapter: string; plan: string };
+
+/** Emails school logins to a contact email: the usual login email for one student, or one list for several. */
+export async function sendSchoolLogins(admin: any, m: Messaging, to: string, list: SchoolLogin[]) {
+  if (list.length === 1) {
+    const x = list[0];
+    const vars = {
+      name: first(x.name),
+      chapter: x.chapter,
+      plan: x.plan,
+      member_no: x.member_no || "shown in your account",
+      login: x.login_id,
+      password: x.password,
+      next_step: `This login is for **${x.name}**. The membership is already active. There is nothing to pay.`,
+      link: `${SITE}/signin`,
+    };
+    return await sendLogin(admin, m, x.user, to, vars);
+  }
+  const line = (x: SchoolLogin, pw: string) => `${x.name}${x.study_year ? ` (${x.study_year})` : ""}: user ID ${x.login_id}, first password ${pw}`;
+  const vars = { chapter: list[0].chapter, count: String(list.length), link: `${SITE}/signin`, list: list.map((x) => line(x, x.password)).join("\n") };
+  const sent = await deliver(m, "school_logins", "email", to, vars);
+  await admin.rpc("svc_log_message", {
+    p_user: null,
+    p_event: "school_logins",
+    p_channel: "email",
+    p_to: to,
+    p_vars: { ...vars, list: list.map((x) => line(x, "******")).join("\n") },
+    p_ok: sent.ok,
+    p_provider_id: sent.id ?? null,
+    p_error: sent.ok ? null : sent.error ?? "Not sent.",
+    p_subject: sent.subject ?? null,
+    p_actor: null,
+  });
+  return sent;
+}
+
 /** Sets up waiting students, oldest first, until `deadline` (ms since epoch). Safe to run in parallel: rows are claimed. */
 export async function provisionRows(admin: any, m: Messaging, opts: { chapter?: string | null; deadline: number; batch?: number }) {
   let made = 0;
   let failed = 0;
   let emailed = 0;
+  let slips = 0; // school students without an email: the coordinator prints their login slips
+  const shared = new Map<string, SchoolLogin[]>();
   while (Date.now() < opts.deadline) {
     const claimed: any[] = (await admin.rpc("svc_roster_claim", { p_chapter: opts.chapter ?? null, p_limit: opts.batch ?? 10 })).data ?? [];
     if (!claimed.length) break;
@@ -85,11 +126,28 @@ export async function provisionRows(admin: any, m: Messaging, opts: { chapter?: 
         continue;
       }
       made++;
+      if (r.login_id) {
+        // No email: the first password made here is never used; the coordinator prints a slip with a new one.
+        if (!r.contact_email) slips++;
+        else {
+          const to = String(r.contact_email).toLowerCase();
+          shared.set(to, [...(shared.get(to) ?? []), { row: r.id, user: id, name: r.full_name, login_id: r.login_id, password, study_year: r.study_year, member_no: act.data.member_no, chapter: act.data.chapter, plan: act.data.plan }]);
+        }
+        continue;
+      }
       const vars = loginVars({ full_name: r.full_name, email: r.email, ...act.data }, password);
       const sent = await sendLogin(admin, m, id, r.email, vars);
       await admin.rpc("svc_roster_sent", { p_row: r.id, p_ok: sent.ok, p_error: sent.ok ? null : sent.error ?? "Not sent." });
       if (sent.ok) emailed++;
     }
   }
-  return { made, failed, emailed };
+  for (const [to, all] of shared) {
+    for (let i = 0; i < all.length; i += 60) {
+      const part = all.slice(i, i + 60);
+      const sent = await sendSchoolLogins(admin, m, to, part);
+      for (const x of part) await admin.rpc("svc_roster_sent", { p_row: x.row, p_ok: sent.ok, p_error: sent.ok ? null : sent.error ?? "Not sent." });
+      if (sent.ok) emailed += part.length;
+    }
+  }
+  return { made, failed, emailed, slips };
 }

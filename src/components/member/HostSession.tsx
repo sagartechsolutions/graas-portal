@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExpertFields } from "@/app/studio/StudioApp";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
+import Loader from "@/components/site/Loader";
 
 /* Host a session, from any member login: a request to become a GRAAS host (webinars, lectures, workshops,
    live sessions). GRAAS approves the host first, then each session. Approved hosts run their sessions from
@@ -45,7 +46,7 @@ export default function HostSession({ a, school }: { a: any; school?: boolean })
         <p className="mt-2 text-ink2">School students take part through their school chapter. Ask your chapter coordinator to propose a competition, workshop or talk; GRAAS approves it and it appears on the Events page.</p>
       </div>
     );
-  if (!d) return <div className="card p-8 text-ink2">Loading…</div>;
+  if (!d) return <Loader size="card" />;
   const x = d.expert;
   const st = x ? (STATUS[x.status] ?? STATUS.pending) : null;
   const events: any[] = d.events ?? [];

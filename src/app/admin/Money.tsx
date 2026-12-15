@@ -7,6 +7,7 @@ import { portal } from "@/lib/browser";
 import { inr, shortDate } from "@/lib/money";
 import { PinInput, PinNote, PinSetup, usePinStatus } from "./Pin";
 import { Badge, Msg, Stat, type Tone, downloadCsv, lbl, navParams, refreshSite, sb, small } from "./shared";
+import Loader from "@/components/site/Loader";
 
 const ORDER_TONE: Record<string, Tone> = { paid: "good", created: "plain", failed: "bad", refunded: "plain", cancelled: "plain" };
 const ORDER_LABEL: Record<string, string> = { paid: "Paid", created: "Started, not paid", failed: "Failed", refunded: "Refunded", cancelled: "Replaced" };
@@ -398,7 +399,7 @@ export function Gateway({ session }: { session: Session }) {
     load();
   }
 
-  if (!g) return <p className="text-ink2">Loading…</p>;
+  if (!g) return <Loader size="card" />;
   const live = g.enabled && g.has_secret && g.key_id;
   return (
     <div className="grid max-w-5xl gap-6">

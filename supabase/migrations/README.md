@@ -25,6 +25,7 @@ Applied to the `graas-portal` Supabase project, in order:
 | `resume_brand_skills_public_stats` | `0022_resume_brand_skills_public_stats.sql` | 26 Nov: GRAAS mark on resumes (on by default), resume skills limited to 12, live member numbers for About (off by default) |
 | `international_members` | `0023_international_members.sql` | 26 Nov: country on profiles; mobile numbers from any country (10 digits for India, otherwise country code + number); WhatsApp adds 91 only to Indian mobiles |
 | `security_hardening` | `0024_security_hardening.sql` | 26 Nov: lookup limits per connection (150 an hour, 600 a day); initials only for young members in public verification; visitors can call only the public lookups and read only public tables; direct writes only where admin screens edit rows; .doc uploads removed |
+| `school_student_logins` | `0031_school_student_logins.sql` | 16 Dec: school students sign in with a simple user ID (`aarav.patil`, stored as `<id>@student.graas.org.in`, an address that never receives mail); optional contact email that many students may share (`contact_email`); login slips for coordinators and staff; staff add school students directly; school students counted as students; free Student members in school moved to School Student with their numbers unchanged |
 
 Rows marked "recorded in Supabase" or "(note)" were applied through the Supabase connector (24 and 25 Nov 2026). Their full SQL is stored in the project's
 migration history (`supabase_migrations.schema_migrations`). To copy them into this folder, run

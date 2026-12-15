@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { STATUS_LABEL } from "@/lib/money";
 import { sb } from "./shared";
 import { BarList, CountUp, Delta, Funnel, Ring, SERIES, SegmentedBar, Sparkline, TrendChart, num, pct, rupees, rupeesShort, type Point, type Row } from "./viz";
+import Loader from "@/components/site/Loader";
 
 /*
  * Admin dashboard (14 Dec 2026, Sagar: "make it interactive and creative with graphs and animation, so data can be
@@ -30,7 +31,6 @@ const TYPES: { key: string; label: string; color: string; aud: string }[] = [
   { key: "professional", label: "Professionals", color: SERIES.green, aud: "professional" },
   { key: "institution", label: "Institutions", color: SERIES.violet, aud: "institution" },
   { key: "industry", label: "Industry", color: SERIES.yellow, aud: "industry" },
-  { key: "school", label: "School students", color: SERIES.pink, aud: "school" },
 ];
 
 const METRICS: { key: string; label: string; field: string; kind: "bar" | "line"; money?: boolean; note: string }[] = [
@@ -233,7 +233,7 @@ export function Dashboard({ go, can, role }: { go: Go; can: (tab: string) => boo
     [series, monthly],
   );
 
-  if (!d && !x) return <p className="text-ink2">Loading the dashboard…</p>;
+  if (!d && !x) return <Loader size="card" label="Loading the dashboard" />;
 
   const t = x?.totals ?? {};
   const prev = x?.previous ?? null;

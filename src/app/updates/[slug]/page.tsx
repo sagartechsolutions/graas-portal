@@ -5,6 +5,7 @@ import JoinBand from "@/components/home/JoinBand";
 import Photo from "@/components/ui/Photo";
 import { getPost, getPosts } from "@/lib/data";
 import { longDate } from "@/lib/format";
+import Loader from "@/components/site/Loader";
 
 export async function generateStaticParams() {
   const posts = await getPosts(60);
@@ -71,7 +72,7 @@ export default function Page({ params }: PageProps<"/updates/[slug]">) {
             All updates
           </Link>
         </p>
-        <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-[24px] bg-mist" />}>
+        <Suspense fallback={<Loader />}>
           <Article params={params} />
         </Suspense>
       </section>

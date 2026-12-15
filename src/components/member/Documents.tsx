@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
+import Loader from "@/components/site/Loader";
 
 /* Documents: the member's own resume (PDF or Word) and other certificates (PDF or image).
    Files are stored privately at member-docs/<user id>/<file>. The member chooses what shows on their public
@@ -296,7 +297,7 @@ export default function Documents({ a, goPublic, goResume }: { a: any; goPublic?
     load();
   }, [load]);
   const say = (tone: "good" | "bad", text: string) => setMsg({ tone, text });
-  if (docs === null) return <div className="card p-8 text-ink2">Loading your documents…</div>;
+  if (docs === null) return <Loader size="card" label="Loading your documents" />;
   const verified = docs.filter((d) => d.verify_status === "verified").length;
   const checking = docs.filter((d) => d.verify_status === "requested").length;
   const resumes = docs.filter((d) => d.kind === "resume");

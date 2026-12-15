@@ -7,6 +7,7 @@ import { usePhoto } from "@/components/member/Details";
 import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, navParams, sb } from "./shared";
 import { AddMember } from "./Manage";
 import { FULL_RECORD_ROLES, MembershipPanel, UserRecord } from "./Record";
+import Loader from "@/components/site/Loader";
 
 type Row = { id: string; user_id: string; status: string; member_no: string | null; organisation: string | null; applied_at: string; approved_at: string | null; activated_at: string | null; starts_on: string | null; ends_on: string | null; is_complimentary: boolean; staff_note: string | null; decision_reason: string | null; profile: any; plan: any };
 
@@ -141,7 +142,7 @@ export function Members({ role }: { role: string }) {
   );
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return rows.filter((r) => match(r, filter) && (!aud || (aud === "school" ? r.plan?.code === "school-student" : r.plan?.audience === aud)) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.phone, r.member_no, r.organisation, r.profile?.city, r.profile?.state, r.profile?.country].some((v) => String(v ?? "").toLowerCase().includes(s))));
+    return rows.filter((r) => match(r, filter) && (!aud || (aud === "school" ? r.plan?.code === "school-student" : r.plan?.audience === aud)) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.login_id, r.profile?.contact_email, r.profile?.phone, r.member_no, r.organisation, r.profile?.city, r.profile?.state, r.profile?.country].some((v) => String(v ?? "").toLowerCase().includes(s))));
   }, [rows, filter, aud, course, branch, year, gender, q, match]);
   const values = (k: string) => [...new Set(rows.map((r) => r.profile?.[k]).filter(Boolean))].sort() as string[];
   const tally = (k: string) => {
@@ -175,7 +176,7 @@ export function Members({ role }: { role: string }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         {added ? <Msg tone="good">{added}</Msg> : <span />}
         {(role === "super_admin" || role === "membership_desk") && (
-          <button type="button" className="btn-go" onClick={() => setAdding(true)}>
+          <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => setAdding(true)}>
             Add a member
           </button>
         )}
@@ -199,11 +200,11 @@ export function Members({ role }: { role: string }) {
           Type
           <select className="field !min-h-10" value={aud} onChange={(e) => setAud(e.target.value)}>
             <option value="">All types</option>
-            <option value="student">Student</option>
+            <option value="student">Students (school and college)</option>
             <option value="professional">Professional</option>
             <option value="institution">Institution</option>
             <option value="industry">Industry</option>
-            <option value="school">School students (chapter)</option>
+            <option value="school">School students only</option>
           </select>
         </label>
         {[
@@ -227,8 +228,8 @@ export function Members({ role }: { role: string }) {
           className="btn btn-quiet !min-h-10 !py-2"
           onClick={() =>
             downloadCsv("graas-members", [
-              ["Member number", "Name", "Email", "Mobile", "Plan", "Status", "Gender", "Organisation", "Designation", "Course", "Branch", "Year of study", "Date of birth", "Parent or guardian", "Guardian mobile", "City", "State", "Applied", "Active from", "Valid until"],
-              ...shown.map((r) => [r.member_no, r.profile?.full_name, r.profile?.email, r.profile?.phone, r.plan?.name, STATUS_LABEL[effectiveStatus(r, today)], r.profile?.gender, r.profile?.organisation ?? r.organisation, r.profile?.designation, r.profile?.course, r.profile?.branch, r.profile?.study_year, r.profile?.dob, r.profile?.guardian_name, r.profile?.guardian_phone, r.profile?.city, r.profile?.state, shortDate(r.applied_at), shortDate(r.starts_on), shortDate(r.ends_on)]),
+              ["Member number", "Name", "Email or user ID", "Mobile", "Plan", "Status", "Gender", "Organisation", "Designation", "Course", "Branch", "Year of study", "Date of birth", "Parent or guardian", "Guardian mobile", "City", "State", "Applied", "Active from", "Valid until"],
+              ...shown.map((r) => [r.member_no, r.profile?.full_name, r.profile?.login_id ?? r.profile?.email, r.profile?.phone, r.plan?.name, STATUS_LABEL[effectiveStatus(r, today)], r.profile?.gender, r.profile?.organisation ?? r.organisation, r.profile?.designation, r.profile?.course, r.profile?.branch, r.profile?.study_year, r.profile?.dob, r.profile?.guardian_name, r.profile?.guardian_phone, r.profile?.city, r.profile?.state, shortDate(r.applied_at), shortDate(r.starts_on), shortDate(r.ends_on)]),
             ])
           }
         >
@@ -236,7 +237,7 @@ export function Members({ role }: { role: string }) {
         </button>
       </div>
       {err && <p role="alert" className="mt-3 font-semibold text-[#8f1a11]">{err}</p>}
-      <p className="mt-4 text-sm text-ink2">{loading ? "Loading…" : `Showing ${shown.length} of ${rows.length}`}</p>
+      <p className="mt-4 text-sm text-ink2">{loading ? <Loader size="line" label="Loading members" /> : `Showing ${shown.length} of ${rows.length}`}</p>
       {shown.some((r) => r.profile?.course) && (
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           {[
@@ -276,9 +277,9 @@ export function Members({ role }: { role: string }) {
                 <tr key={r.id} className="cursor-pointer border-b border-line last:border-0 hover:bg-cobalt-soft" onClick={() => setOpenId(r.id)}>
                   <td className="px-4 py-3">
                     <button type="button" className="text-left font-semibold underline decoration-line underline-offset-4" onClick={() => setOpenId(r.id)}>
-                      {r.profile?.full_name ?? r.profile?.email}
+                      {r.profile?.full_name ?? r.profile?.login_id ?? r.profile?.email}
                     </button>
-                    <span className="block text-sm text-ink2">{r.profile?.phone}</span>
+                    <span className="block text-sm text-ink2">{r.profile?.login_id ? <span className="readout">{r.profile.login_id}</span> : r.profile?.phone}</span>
                   </td>
                   <td className="px-4 py-3">{r.plan?.name}</td>
                   <td className="px-4 py-3">

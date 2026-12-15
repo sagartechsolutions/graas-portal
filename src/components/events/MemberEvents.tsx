@@ -3,12 +3,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { isSchoolStudent } from "@/components/member/Details";
 import { ParticipationCertificate } from "@/components/member/MemberDocs";
 import { Modal } from "@/components/opps/MemberOpps";
 import { browserClient } from "@/lib/browser";
 import { inr } from "@/lib/money";
 import { payOnline } from "@/lib/pay";
 import { EVENT_KINDS, EventBody, EventCard, REG_STATUS } from "./EvBits";
+import Loader from "@/components/site/Loader";
 
 /* Events in the account: what is coming up (with the member price), registration and payment, the joining link,
    and participation certificates afterwards. Also used by signed-in visitors who are not members (public price). */
@@ -63,7 +65,7 @@ export default function MemberEvents({ a }: { a: any }) {
     load();
   }
 
-  if (!d) return <div className="card p-8 text-ink2">Loading events…</div>;
+  if (!d) return <Loader size="card" label="Loading events" />;
   if (cert)
     return (
       <div className="grid gap-5">
@@ -75,7 +77,7 @@ export default function MemberEvents({ a }: { a: any }) {
             Print or save as PDF
           </button>
         </div>
-        <ParticipationCertificate name={a.profile.full_name} memberNo={a.membership?.status === "active" ? a.membership?.member_no : null} e={cert} regId={cert.registration.id} photo={a.profile.photo_updated_at ? { id: a.profile.id, stamp: a.profile.photo_updated_at } : undefined} />
+        <ParticipationCertificate name={a.profile.full_name} memberNo={a.membership?.status === "active" ? a.membership?.member_no : null} e={cert} regId={cert.registration.id} photo={a.profile.photo_updated_at ? { id: a.profile.id, stamp: a.profile.photo_updated_at } : undefined} school={isSchoolStudent(a.membership, a.profile) ? { study_year: a.profile.study_year, organisation: a.profile.organisation } : null} />
       </div>
     );
   const up = (d.upcoming as any[]).filter((e) => !kind || e.kind === kind);

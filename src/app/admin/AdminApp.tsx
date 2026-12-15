@@ -19,6 +19,7 @@ import { Opportunities } from "./Opportunities";
 import { Events } from "./Events";
 import { Documents } from "./Documents";
 import { People } from "./Record";
+import Loader from "@/components/site/Loader";
 
 type PlanRow = {
   id: string;
@@ -617,9 +618,9 @@ export default function AdminApp() {
       .then(({ data }) => setRole(data?.is_active ? data.role : null));
   }, [session]);
 
-  if (session === undefined) return <p className="px-5 py-20 text-center text-ink2">Loading…</p>;
+  if (session === undefined) return <Loader label="Opening GRAAS admin" />;
   if (!session) return <SignIn />;
-  if (role === undefined) return <p className="px-5 py-20 text-center text-ink2">Checking access…</p>;
+  if (role === undefined) return <Loader label="Opening GRAAS admin" />;
   if (role === null)
     return (
       <section className="mx-auto max-w-xl px-5 py-20">

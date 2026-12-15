@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { browserClient, markActive, setOwnDevice } from "@/lib/browser";
+import { toLogin } from "@/lib/login";
 
 export default function SignInForm() {
   const router = useRouter();
@@ -25,13 +26,13 @@ export default function SignInForm() {
     const f = new FormData(e.currentTarget);
     setBusy(true);
     setErr("");
-    const { data, error } = await browserClient().auth.signInWithPassword({ email: String(f.get("email")).trim(), password: String(f.get("password")) });
+    const { data, error } = await browserClient().auth.signInWithPassword({ email: toLogin(String(f.get("email"))), password: String(f.get("password")) });
     if (!error) {
       markActive();
       setOwnDevice(f.get("own_device") === "on" ? (data.user?.id ?? null) : null);
     }
     if (error) {
-      setErr("That email and password do not match an account.");
+      setErr(String(f.get("email")).includes("@") ? "That email and password do not match an account." : "That user ID and password do not match an account. Check the spelling on your login slip.");
       setBusy(false);
       return;
     }
@@ -42,7 +43,7 @@ export default function SignInForm() {
     <section className="bg-mist">
       <div className="mx-auto w-full max-w-md px-5 py-10 sm:py-16">
         <h1 className="h-section">Sign in</h1>
-        <p className="mt-3 text-ink2">For GRAAS members, applicants and chapter coordinators. Chapter students: use the login from your GRAAS email.</p>
+        <p className="mt-3 text-ink2">For GRAAS members, applicants and chapter coordinators. School students: use the user ID on your login slip.</p>
         {params.get("idle") && (
           <p role="status" className="mt-5 rounded-xl border border-[#f3d7a6] bg-[#fffaf0] px-4 py-3 text-[0.95rem] text-[#7a4b00]">
             You were signed out after 30 minutes without activity, to keep your account safe. Please sign in again.
@@ -50,8 +51,8 @@ export default function SignInForm() {
         )}
         <form onSubmit={submit} className="card mt-8 grid gap-4 p-6 shadow-[var(--shadow-card)] sm:p-8">
           <label className="grid gap-1.5 text-[0.95rem] font-medium">
-            Email
-            <input name="email" type="email" className="field" autoComplete="username" required />
+            Email or user ID
+            <input name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field" autoComplete="username" maxLength={160} required />
           </label>
           <label className="grid gap-1.5 text-[0.95rem] font-medium">
             Password

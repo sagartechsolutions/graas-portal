@@ -9,6 +9,7 @@ import OppForm from "@/components/opps/OppForm";
 import { PostDetail } from "@/components/opps/OrgOpps";
 import { shortDate } from "@/lib/money";
 import { Badge, downloadCsv, Msg, refreshSite, sb, small, type Tone } from "./shared";
+import Loader from "@/components/site/Loader";
 
 const TONE: Record<string, Tone> = { pending: "warn", approved: "good", rejected: "bad", paused: "plain", closed: "plain", removed: "bad", draft: "plain" };
 const TABS = [
@@ -66,12 +67,12 @@ export function Opportunities({ session }: { session: Session }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-3xl text-ink2">Industry and Institution members post jobs, internships, projects, problem statements, challenges and trainings. Check each one: clear work, fair pay or prize, no fees asked from students, no phone numbers in the text. Approved posts appear on the website and in members&apos; accounts.</p>
         <div className="flex gap-2">
-          <button type="button" className="btn-go" onClick={() => setForm("new")}>
+          <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => setForm("new")}>
             Post for GRAAS or a company
           </button>
           <button
             type="button"
-            className="btn-quiet"
+            className="btn btn-quiet !min-h-10 !py-2"
             onClick={() =>
               downloadCsv("graas-opportunities", [
                 ["Reference", "Status", "Type", "Title", "Organisation", "Posted by", "Email", "Applicants", "Apply by", "Created"],
@@ -95,7 +96,7 @@ export function Opportunities({ session }: { session: Session }) {
         })}
       </div>
       {!list ? (
-        <p className="text-ink2">Loading…</p>
+        <Loader size="card" />
       ) : shown.length === 0 ? (
         <p className="plate p-6 text-ink2">Nothing here.</p>
       ) : (
@@ -166,48 +167,48 @@ export function Opportunities({ session }: { session: Session }) {
               </label>
               <div className="flex flex-wrap gap-2">
                 {open.status !== "approved" && open.status !== "removed" && open.status !== "closed" && (
-                  <button type="button" className="btn-go" onClick={() => act(open, "approve")}>
+                  <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => act(open, "approve")}>
                     Approve and publish
                   </button>
                 )}
                 {["pending", "approved", "paused"].includes(open.status) && (
-                  <button type="button" className="btn-quiet" onClick={() => act(open, "reject")}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "reject")}>
                     Send back
                   </button>
                 )}
                 {open.status === "approved" && (
-                  <button type="button" className="btn-quiet" onClick={() => act(open, "pause")}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "pause")}>
                     Pause
                   </button>
                 )}
                 {open.status === "paused" && (
-                  <button type="button" className="btn-quiet" onClick={() => act(open, "resume")}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "resume")}>
                     Resume
                   </button>
                 )}
                 {["approved", "paused", "pending"].includes(open.status) && (
-                  <button type="button" className="btn-quiet" onClick={() => act(open, "close")}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "close")}>
                     Close
                   </button>
                 )}
                 {open.status === "closed" && (
-                  <button type="button" className="btn-quiet" onClick={() => act(open, "reopen")}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "reopen")}>
                     Reopen
                   </button>
                 )}
                 {open.status !== "removed" ? (
-                  <button type="button" className="btn-quiet !text-[#8f1a11]" onClick={() => confirm("Remove this opportunity from the website and from members' accounts?") && act(open, "remove")}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2 !text-[#8f1a11]" onClick={() => confirm("Remove this opportunity from the website and from members' accounts?") && act(open, "remove")}>
                     Remove
                   </button>
                 ) : (
-                  <button type="button" className="btn-quiet" onClick={() => act(open, "restore")}>
+                  <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => act(open, "restore")}>
                     Restore for checking
                   </button>
                 )}
-                <button type="button" className="btn-quiet" onClick={() => { setForm(open); setOpen(null); }}>
+                <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => { setForm(open); setOpen(null); }}>
                   Edit
                 </button>
-                <button type="button" className="btn-quiet" onClick={() => setPeople(open)}>
+                <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => setPeople(open)}>
                   Applicants and matches
                 </button>
               </div>

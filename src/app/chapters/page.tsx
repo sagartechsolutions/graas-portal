@@ -177,7 +177,7 @@ export default async function Page() {
                 { title: "Upload the principal's letter", text: "Use our template; upload a PDF or a photo of the signed letter." },
                 { title: "Add the students", text: `One by one or from our Excel sheet. At least ${s.min_members} for a college chapter.` },
                 { title: "GRAAS approves", text: "We check the letter and every student, and issue the chapter number." },
-                { title: "Logins go out", text: "Every student gets their own login by email, then completes their profile for the certificate." },
+                { title: "Logins go out", text: "College students get their login by email. School students get a simple user ID on a printed slip; no email is needed." },
               ]}
             />
           </div>
@@ -211,8 +211,8 @@ export default async function Page() {
               [`At least ${s.min_members} students`, "A college chapter is formed with at least this many students of the branch on its list."],
               ["The principal's letter", "Signed and stamped on the institution's letterhead. Our template has the wording."],
               [`${s.free_seats} free, then the Student fee`, "In a college chapter, more students pay online: the chapter in one payment, or each student."],
-              ["GRAAS approves every student", "No login is sent until GRAAS approves. School students can only be added by their school."],
-              ["Each student's own login", "Logins go to each student's email. Every email can be used once."],
+              ["GRAAS approves every student", "No login works until GRAAS approves. School students cannot sign up themselves; their school or GRAAS adds them."],
+              ["Each student's own login", "College logins go to each student's own email, used once. School students need no email: the school's email can be used for all of them."],
               ["Certificate after the profile", "A member's certificate is issued once their photo and details are complete."],
               ["A year at a time", `A chapter's membership runs for ${s.valid_months} months and is renewed with GRAAS.`],
               ["Online only", "Fees are paid only on this website. No one collects cash for GRAAS."],
@@ -315,11 +315,11 @@ export default async function Page() {
             items={[
               { q: "Who can lead a chapter?", a: "For a college chapter, a faculty member of the branch is preferred. For a school chapter, a teacher. The coordinator needs a GRAAS account, not a paid membership." },
               { q: "Our department has more than 15 students. What happens?", a: `The first ${s.free_seats} students are free. For the rest, the coordinator either pays in one online payment from the chapter console, or lets each student pay from their own account. Either way, each student is a full Student member.` },
-              { q: "Do students need to sign up themselves?", a: "No. The coordinator adds them, from a form or our Excel sheet. Once GRAAS approves, each student gets an email with their login ID and a first password, which they change when they sign in." },
+              { q: "Do students need to sign up themselves?", a: "No. The coordinator adds them, from a form or our Excel sheet. Once GRAAS approves, a college student gets an email with their login ID and a first password. A school student gets a printed slip with a simple user ID and a first password, so no email is needed. Both choose their own password when they sign in." },
               { q: "Can a school student join without the school?", a: "No. School students join only through their school's chapter, so every student is known to a teacher and approved by GRAAS." },
               { q: "When do students get their certificate?", a: "As soon as they complete their profile: a photo and every detail their membership needs. The coordinator can see who has finished." },
               { q: "What does the chapter itself get?", a: "A chapter number (for example GRAAS-CHAP-26-0001), a certificate of membership naming the institution, branch and coordinator, and a place on this page." },
-              { q: "What if a student did not get the email?", a: "The coordinator can send the login again from the console until the student signs in for the first time. After that, the student uses Forgot password." },
+              { q: "What if a student did not get the login, or forgot the password?", a: "For a college student, the coordinator can send the login again until the first sign-in; after that, the student uses Forgot password. For a school student, the coordinator prints a new login slip at any time." },
             ]}
           />
         </div>

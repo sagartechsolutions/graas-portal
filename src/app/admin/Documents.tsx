@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, lbl, navParams, sb, small, type Tone } from "./shared";
+import Loader from "@/components/site/Loader";
 
 /* Documents members upload: certificates waiting for a GRAAS check, and every member's files for the
    membership desk. Verifying gives the certificate a "Verified by GRAAS" badge on the member's profile,
@@ -153,7 +154,7 @@ export function Documents() {
       </div>
       {msg && <Msg tone="good">{msg}</Msg>}
       {!data ? (
-        <p className="text-ink2">Loading…</p>
+        <Loader size="card" />
       ) : !data.ok ? (
         <Msg tone="bad">{data.error ?? "Could not load documents."}</Msg>
       ) : data.items.length === 0 ? (

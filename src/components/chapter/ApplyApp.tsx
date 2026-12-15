@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Alert, SignupCodeCard } from "@/components/member/Verify";
 import Icon, { IconTile } from "@/components/ui/Icon";
 import { browserClient, portal } from "@/lib/browser";
+import Loader from "@/components/site/Loader";
 
 const lbl = "grid gap-1.5 text-[0.95rem] font-medium";
 
@@ -95,7 +96,7 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
     }, 50);
   }
 
-  if (checking) return <div className="shell py-16 text-ink2">Loading…</div>;
+  if (checking) return <Loader />;
 
   return (
     <>
@@ -240,7 +241,7 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
                 </li>
               ))}
             </ol>
-            <p className="mt-6 border-t border-white/15 pt-5 text-sm text-white/70">GRAAS then checks the letter and the students, approves the chapter, and emails every student their own login.</p>
+            <p className="mt-6 border-t border-white/15 pt-5 text-sm text-white/70">GRAAS then checks the letter and the students, approves the chapter, and sets up every student&apos;s login: by email for college students, on a printed slip for school students.</p>
           </div>
           <div className="card mt-5 grid gap-3 p-6">
             <p className="font-semibold">Before you start</p>

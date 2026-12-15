@@ -40,14 +40,14 @@ export const MEMBER_TYPES: MemberType[] = [
     groups: [
       { title: "Learn the basics, properly", icon: "learn", items: ["Free live sessions and workshops made for school students: sensors, motors, simple circuits and first programs", "Talks by engineers and industry leaders who build things for a living", "Step-by-step learning paths, from a blinking light to a moving robot"] },
       { title: "Build and compete", icon: "trophy", items: ["Robotics club activity in school, run by a teacher coordinator", "Workshops and inter-school robot challenges", "Show a project at GRAAS events and get feedback from engineers"] },
-      { title: "Recognised from day one", icon: "certificate", items: ["A verified member ID with a QR code", "A membership certificate in the student's name", "Participation certificates from GRAAS events, each with its own QR"] },
-      { title: "Safe and supervised", icon: "shield", items: ["Added only by the school, approved by GRAAS", "A parent's or guardian's name and mobile recorded for every student under 18", "A teacher coordinator who sees the whole group"] },
+      { title: "Recognised from day one", icon: "certificate", items: ["A verified member ID with a QR code", "A school student certificate in the student's own name, with class and school", "Participation certificates from GRAAS events, each with its own QR"] },
+      { title: "Safe and supervised", icon: "shield", items: ["Added only by the school or by GRAAS, never by self sign-up", "A parent's or guardian's name and mobile recorded for every student under 18", "A teacher coordinator who sees the whole group"] },
       { title: "A head start for college", icon: "sparkle", items: ["Move to Student membership on joining college", "The member number stays the same, so the record keeps growing", "A portfolio of certificates before the first year of engineering"] },
     ],
-    needs: ["A teacher who agrees to coordinate the school chapter", "A letter from the principal (template provided)", "Each student's name, class, date of birth and an email (their own or a parent's)"],
-    steps: ["A teacher registers the school chapter", "The teacher adds students, one by one or from Excel", "GRAAS checks the letter and approves each student", "Every student gets a login by email, free"],
+    needs: ["A teacher who agrees to coordinate the school chapter", "A letter from the principal (template provided)", "Each student's name, class, date of birth and a parent's mobile. No email is needed"],
+    steps: ["A teacher registers the school chapter", "The teacher adds students, one by one or from Excel", "GRAAS checks the letter and approves each student", "Every student gets a simple user ID on a printed login slip, free"],
     cta: { label: "Register your school", href: "/chapters/apply?kind=school" },
-    note: "School students cannot join on their own. Only a school's GRAAS chapter can add them, and GRAAS approves every student.",
+    note: "School students cannot sign up on their own. Their school's GRAAS chapter or GRAAS itself adds them, and GRAAS approves every student.",
   },
   {
     key: "student",
@@ -167,7 +167,7 @@ export const MATRIX: { label: string; cells: (boolean | string)[] }[] = [
   // School, Student, Professional, Institution, Industry
   { label: "Verified member ID with QR", cells: [true, true, true, true, true] },
   { label: "Membership certificate and pledge certificate", cells: [true, true, true, true, true] },
-  { label: "Career profile and one-click resume", cells: ["Portfolio", true, true, "Institution page", "Company page"] },
+  { label: "Career profile and one-click resume", cells: [false, true, true, "Institution page", "Company page"] },
   { label: "Live sessions and webinars", cells: ["Free, school level", "Free or member price", "Free or member price", "For its students", "Member price"] },
   { label: "Industry-leader lectures", cells: [true, true, true, true, true] },
   { label: "Participation certificate for each event", cells: [true, true, true, true, true] },
@@ -194,7 +194,7 @@ export const CHAPTER_BENEFITS = {
   ],
   school: [
     { icon: "rupee", title: "Free for every student", text: "School chapter students up to Class 12 are GRAAS members free of charge, renewed each year while they are at school." },
-    { icon: "shield", title: "Approved and supervised", text: "Only the school can add its students, GRAAS approves each one, and a parent's or guardian's details are kept for every student under 18." },
+    { icon: "shield", title: "Approved and supervised", text: "Students cannot sign up themselves: the school adds them, GRAAS approves each one, and a parent's or guardian's details are kept for every student under 18." },
     { icon: "robot", title: "A real robotics club", text: "Sessions, kits-based activities and challenges designed for school students, led by the teacher coordinator." },
     { icon: "certificate", title: "Certificates for students and the school", text: "Every student gets a member ID and certificate; the school gets a chapter certificate with its own number." },
     { icon: "trophy", title: "Inter-school challenges", text: "School teams take part in GRAAS robot challenges and show their projects to engineers." },

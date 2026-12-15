@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { EventBody } from "@/components/events/EvBits";
 import RegisterCta from "@/components/events/RegisterCta";
 import { getEvent, getEvents } from "@/lib/data";
+import Loader from "@/components/site/Loader";
 
 export async function generateStaticParams() {
   const items = await getEvents();
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[ref]">): 
 
 export default function Page({ params }: PageProps<"/events/[ref]">) {
   return (
-    <Suspense fallback={<section className="bg-mist"><div className="shell py-14"><div className="h-[60vh] animate-pulse rounded-[24px] bg-white" /></div></section>}>
+    <Suspense fallback={<section className="bg-mist"><div className="shell py-14"><Loader label="Opening the event" className="rounded-[24px] bg-white" /></div></section>}>
       <Detail params={params} />
     </Suspense>
   );

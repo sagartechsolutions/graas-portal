@@ -5,6 +5,7 @@ import { LANGUAGES, PLACES, SKILLS } from "@/lib/suggest";
 import { useEffect, useState } from "react";
 import { browserClient } from "@/lib/browser";
 import ProfileView, { OPEN_TO, strength } from "./ProfileView";
+import Loader from "@/components/site/Loader";
 
 /* The career profile builder (LinkedIn-style) and, for Industry and Institution members, the company page.
    Everything is saved in one go through member_profile_save, which cleans and limits every field. */
@@ -236,7 +237,7 @@ export default function CareerProfile({ a, goDetails }: { a: any; goDetails: () 
         setSaved(JSON.stringify(data ?? {}));
       });
   }, []);
-  if (!mp) return <div className="card p-8 text-ink2">Loading your profile…</div>;
+  if (!mp) return <Loader size="card" label="Loading your profile" />;
 
   const set = (k: string, v: any) => setMp((x: any) => ({ ...x, [k]: v }));
   const dirty = JSON.stringify(mp) !== saved;

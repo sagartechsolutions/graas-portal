@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { portal } from "@/lib/browser";
 import { phoneHref, phoneText } from "@/lib/format";
 import { STATUS_LABEL, effectiveStatus, inr, shortDate } from "@/lib/money";
-import { isIndividual, isMinor, usePhoto } from "@/components/member/Details";
+import { isIndividual, isMinor, isSchoolStudent, usePhoto } from "@/components/member/Details";
+import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips";
 import { Certificate, ChapterCertificate, IdCards, ParticipationCertificate, PledgeCertificate } from "@/components/member/MemberDocs";
 import { usePledge } from "@/components/member/Pledge";
 import ProfileView, { strength } from "@/components/member/ProfileView";
@@ -14,6 +15,7 @@ import { Receipt, missingForCertificate } from "@/components/member/AccountApp";
 import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, navParams, sb, small, type Tone } from "./shared";
 import { EditMember } from "./Manage";
 import { DocRow } from "./Documents";
+import Loader from "@/components/site/Loader";
 
 /*
  * Full user record (14 Dec 2026, Sagar: "all details of all users should be accessible, from their documentation to
@@ -88,6 +90,14 @@ export function MembershipPanel({ row, role, onChanged }: { row: any; role: stri
     onChanged();
   }
 
+  async function makeSchool() {
+    setMsg(null);
+    const { data, error } = await sb().rpc("staff_make_school_student", { p_membership: row.id });
+    if (error || !data?.ok) return setMsg({ tone: "bad", text: data?.error ?? "That did not work." });
+    setMsg({ tone: "good", text: "Now a School Student. Check the class and school under Details." });
+    onChanged();
+  }
+
   return (
     <>
       <Plate title="Membership" note={row.plan?.name}>
@@ -134,6 +144,11 @@ export function MembershipPanel({ row, role, onChanged }: { row: any; role: stri
                 {a.label}
               </button>
             ))}
+            {row.plan?.code === "student-annual" && ["active", "pending_payment", "pending_approval"].includes(row.status) && (
+              <button type="button" className={small} onClick={makeSchool} title="For a school student who was added as a Student by mistake. Free; the member number stays the same.">
+                Change to School Student (free)
+              </button>
+            )}
             {available.length === 0 && <p className="text-sm text-ink2">This membership is closed. The person can apply again from their account.</p>}
           </div>
           {act && ACTIONS[act].needs !== "none" && (
@@ -259,11 +274,13 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
   const yes = (v: any, at?: string | null) => (v ? `Yes${at ? `, ${shortDate(at)}` : ""}` : "No");
   return (
     <div className="grid gap-5">
-      <EditMember key={p.updated_at ?? ""} userId={p.id} p={p} onDone={(t) => reload(t)} />
+      <EditMember key={p.updated_at ?? ""} userId={p.id} p={p} school={isSchoolStudent(m, p)} onDone={(t) => reload(t)} />
       <Plate title="Person">
         <Grid>
           <Item k="Full name" v={p.full_name} />
-          <Item k="Email" v={p.email && <a className="underline" href={`mailto:${p.email}`}>{p.email}</a>} />
+          {p.login_id && <Item k="User ID" v={<span className="readout">{p.login_id}</span>} />}
+          {p.login_id && <Item k="Contact email (may be shared)" v={p.contact_email && <a className="underline" href={`mailto:${p.contact_email}`}>{p.contact_email}</a>} />}
+          {!p.login_id && <Item k="Email" v={p.email && <a className="underline" href={`mailto:${p.email}`}>{p.email}</a>} />}
           <Item k="Mobile" v={p.phone && <a className="underline" href={phoneHref(p.phone)}>{phoneText(p.phone)}</a>} />
           <Item k="Date of birth" v={p.dob ? `${shortDate(p.dob)}${age ? ` (age ${age})` : ""}` : ""} />
           <Item k="Gender" v={p.gender} />
@@ -275,12 +292,12 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
       </Plate>
       <Plate title={aud === "student" ? "Study" : aud === "institution" || aud === "industry" ? "Organisation" : "Work and study"}>
         <Grid>
-          <Item k={aud === "student" ? "School or college" : "Organisation"} v={p.organisation} />
+          <Item k={isSchoolStudent(m, p) ? "School" : aud === "student" ? "School or college" : "Organisation"} v={p.organisation} />
           {aud !== "student" && <Item k="Designation" v={p.designation} />}
-          {(aud === "student" || p.course) && <Item k="Course" v={p.course === "Other" ? `Other: ${p.course_other ?? ""}` : p.course} />}
-          {(aud === "student" || p.branch) && <Item k="Branch" v={p.branch === "Other" ? `Other: ${p.branch_other ?? ""}` : p.branch} />}
-          {(aud === "student" || p.study_year) && <Item k="Year or class" v={p.study_year} />}
-          <Item k="Member type" v={AUD_NAME[aud] ?? (m?.plan?.name || p.kind)} />
+          {(aud === "student" || p.course) && !isSchoolStudent(m, p) && <Item k="Course" v={p.course === "Other" ? `Other: ${p.course_other ?? ""}` : p.course} />}
+          {(aud === "student" || p.branch) && !isSchoolStudent(m, p) && <Item k="Branch" v={p.branch === "Other" ? `Other: ${p.branch_other ?? ""}` : p.branch} />}
+          {(aud === "student" || p.study_year) && <Item k={isSchoolStudent(m, p) ? "Class" : "Year or class"} v={p.study_year} />}
+          <Item k="Member type" v={isSchoolStudent(m, p) ? "School Student" : (AUD_NAME[aud] ?? (m?.plan?.name || p.kind))} />
         </Grid>
       </Plate>
       {(p.guardian_name || p.guardian_phone || isMinor(p.dob)) && (
@@ -308,7 +325,7 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
         <Grid>
           <Item k="Account created" v={when(p.created_at)} />
           <Item k="Terms accepted" v={when(p.accepted_terms_at)} />
-          <Item k="Email confirmed" v={yes(p.email_verified_at, p.email_verified_at)} />
+          {!p.login_id && <Item k="Email confirmed" v={yes(p.email_verified_at, p.email_verified_at)} />}
           <Item k="Mobile confirmed" v={yes(p.phone_verified_at, p.phone_verified_at)} />
           <Item k="Pledge taken" v={p.pledged_at ? `${shortDate(p.pledged_at)}${p.pledge_version ? `, version ${p.pledge_version}` : ""}` : "No"} />
           <Item k="Photo or logo" v={p.photo_updated_at ? `Added ${shortDate(p.photo_updated_at)}` : "Not added"} />
@@ -387,8 +404,8 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
           )}
           {cur.id === "id" && a && <IdCards a={a} org={org} />}
           {cur.id === "membership" && live && <Certificate a={{ profile: p, membership: live }} org={org} />}
-          {cur.id === "pledge" && live && (pledge ? <PledgeCertificate a={{ profile: p, membership: live }} org={org} pledge={pledge} /> : <Empty>Loading…</Empty>)}
-          {ev && <ParticipationCertificate name={p.full_name} memberNo={live?.member_no ?? null} e={ev.event} regId={ev.registration.id} photo={photo} />}
+          {cur.id === "pledge" && live && (pledge ? <PledgeCertificate a={{ profile: p, membership: live }} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing the certificate" />)}
+          {ev && <ParticipationCertificate name={p.full_name} memberNo={live?.member_no ?? null} e={ev.event} regId={ev.registration.id} photo={photo} school={isSchoolStudent(live ?? idM, p) ? { study_year: p.study_year, organisation: p.organisation } : null} />}
           {ch && <ChapterCertificate c={ch} />}
         </div>
       )}
@@ -837,7 +854,7 @@ function Messages({ r }: { r: any }) {
 }
 
 const ENTITY: Record<string, string> = { profiles: "Account", memberships: "Membership", member_documents: "Document", plan_change_requests: "Type change", chapters: "Chapter", orders: "Payment" };
-const ACTION: Record<string, string> = { insert: "Created", update: "Changed", delete: "Removed", record_viewed: "Opened this record" };
+const ACTION: Record<string, string> = { insert: "Created", update: "Changed", delete: "Removed", record_viewed: "Opened this record", login_slip_made: "Login slip made", made_school_student: "Changed to School Student" };
 
 function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => void }) {
   const p = r.profile;
@@ -846,6 +863,7 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
   const [askDelete, setAskDelete] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [onlyViews, setOnlyViews] = useState(false);
+  const [slips, setSlips] = useState<Slip[]>([]);
   const hist = (r.history ?? []).filter((h: any) => (onlyViews ? h.action === "record_viewed" : true));
   async function setPassword() {
     setMsg(null);
@@ -863,10 +881,10 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
       <Plate title="Login">
         <Grid>
-          <Item k="Login email" v={lg.email ?? p.email} />
+          <Item k={p.login_id ? "User ID" : "Login email"} v={p.login_id ?? lg.email ?? p.email} />
           <Item k="Login created" v={when(lg.created_at ?? p.created_at)} />
           <Item k="Last sign-in" v={lg.last_sign_in_at ? when(lg.last_sign_in_at) : "Never signed in"} />
-          <Item k="Email confirmed" v={p.email_verified_at ? when(p.email_verified_at) : lg.email_confirmed_at ? `Login confirmed ${when(lg.email_confirmed_at)}` : "No"} />
+          <Item k="Email confirmed" v={p.login_id ? "Not needed (signs in with a user ID)" : p.email_verified_at ? when(p.email_verified_at) : lg.email_confirmed_at ? `Login confirmed ${when(lg.email_confirmed_at)}` : "No"} />
           <Item k="Mobile confirmed" v={p.phone_verified_at ? when(p.phone_verified_at) : "No"} />
           <Item k="First password still to change" v={p.must_change_password ? "Yes" : "No"} />
           <Item k="Staff role" v={r.staff ? `${ROLE_NAME[r.staff.role] ?? r.staff.role}${r.staff.is_active ? "" : " (paused)"}` : "None"} />
@@ -875,6 +893,24 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
       </Plate>
       <div className="plate grid gap-4 p-5">
         <h4 className="font-semibold">Help with signing in</h4>
+        {p.login_id && (
+          <div className="grid gap-3">
+            <p className="text-sm text-ink2">A school student gets a login slip with the user ID and a new first password. They choose their own password when they sign in.</p>
+            <button
+              type="button"
+              className={`${small} justify-self-start`}
+              onClick={async () => {
+                setMsg(null);
+                const res = await makeSlips([p.id]);
+                if (res.slips.length) setSlips(res.slips);
+                else setMsg({ tone: "bad", text: res.error ?? "Could not make the slip." });
+              }}
+            >
+              Make a new login slip
+            </button>
+            {slips.length > 0 && <LoginSlips slips={slips} onClose={() => setSlips([])} />}
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <label className={lbl}>
             Set a temporary password (when the person cannot sign in, after you have checked who they are)
@@ -1032,7 +1068,7 @@ export function UserRecord({ userId, role, onBack, onChanged, backLabel = "Back 
         {backLabel}
       </button>
       {!r ? (
-        <p className="text-ink2">Opening the record…</p>
+        <Loader size="card" label="Opening the record" />
       ) : !r.ok ? (
         <Msg tone="bad">{r.error ?? "The record could not be opened."}</Msg>
       ) : (
@@ -1047,9 +1083,9 @@ export function UserRecord({ userId, role, onBack, onChanged, backLabel = "Back 
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <h3 className="text-2xl font-semibold tracking-tight">{p.full_name || p.email}</h3>
+              <h3 className="text-2xl font-semibold tracking-tight">{p.full_name || p.login_id || p.email}</h3>
               <p className="text-[0.95rem] text-ink2">
-                {[p.email, p.phone ? phoneText(p.phone) : null, [p.city, p.state, p.country && p.country !== "India" ? p.country : null].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+                {[p.login_id ? `User ID ${p.login_id}` : p.email, p.phone ? phoneText(p.phone) : null, [p.city, p.state, p.country && p.country !== "India" ? p.country : null].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {m ? <Badge tone={STATUS_TONE[state]}>{`${m.plan?.name ?? "Member"}: ${STATUS_LABEL[state] ?? state}`}</Badge> : <Badge>No membership</Badge>}
@@ -1173,7 +1209,7 @@ export function People({ role }: { role: string }) {
   );
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (items ?? []).filter((x) => kindOf(x, kind) && (!s || [x.full_name, x.email, x.phone, x.organisation, x.city, x.membership?.member_no].some((v) => String(v ?? "").toLowerCase().includes(s))));
+    return (items ?? []).filter((x) => kindOf(x, kind) && (!s || [x.full_name, x.email, x.login_id, x.contact_email, x.phone, x.organisation, x.city, x.membership?.member_no].some((v) => String(v ?? "").toLowerCase().includes(s))));
   }, [items, q, kind, kindOf]);
 
   if (openId) return <UserRecord userId={openId} role={role} onBack={() => setOpenId(null)} onChanged={load} backLabel="Back to all users" />;
@@ -1198,8 +1234,8 @@ export function People({ role }: { role: string }) {
           className="btn btn-quiet !min-h-10 !py-2"
           onClick={() =>
             downloadCsv("graas-all-users", [
-              ["Name", "Email", "Mobile", "Organisation", "City", "State", "Country", "Plan", "Status", "Member number", "Valid until", "Staff role", "Chapter coordinator", "Chapter student", "Expert", "Documents", "Photo", "Account created", "Last sign-in"],
-              ...shown.map((x) => [x.full_name, x.email, x.phone, x.organisation, x.city, x.state, x.country, x.membership?.plan, x.membership ? STATUS_LABEL[effectiveStatus(x.membership, today)] : "No membership", x.membership?.member_no, x.membership?.ends_on, x.staff_role ? ROLE_NAME[x.staff_role] : "", x.coordinator?.label, x.chapter_student ? "Yes" : "", x.expert ?? "", x.docs, x.photo_updated_at ? "Yes" : "No", shortDate(x.created_at), when(x.last_sign_in_at)]),
+              ["Name", "Email or user ID", "Mobile", "Organisation", "City", "State", "Country", "Plan", "Status", "Member number", "Valid until", "Staff role", "Chapter coordinator", "Chapter student", "Expert", "Documents", "Photo", "Account created", "Last sign-in"],
+              ...shown.map((x) => [x.full_name, x.login_id ?? x.email, x.phone, x.organisation, x.city, x.state, x.country, x.membership?.plan, x.membership ? STATUS_LABEL[effectiveStatus(x.membership, today)] : "No membership", x.membership?.member_no, x.membership?.ends_on, x.staff_role ? ROLE_NAME[x.staff_role] : "", x.coordinator?.label, x.chapter_student ? "Yes" : "", x.expert ?? "", x.docs, x.photo_updated_at ? "Yes" : "No", shortDate(x.created_at), when(x.last_sign_in_at)]),
             ])
           }
         >
@@ -1207,7 +1243,7 @@ export function People({ role }: { role: string }) {
         </button>
       </div>
       {err && <p role="alert" className="mt-3 font-semibold text-[#8f1a11]">{err}</p>}
-      <p className="mt-4 text-sm text-ink2">{items === null ? "Loading…" : `Showing ${shown.length} of ${items.length}`}</p>
+      <p className="mt-4 text-sm text-ink2">{items === null ? <Loader size="line" label="Loading users" /> : `Showing ${shown.length} of ${items.length}`}</p>
       <div className="plate mt-2 overflow-x-auto">
         <table className="w-full min-w-[920px] text-left text-[0.95rem]">
           <thead className="border-b border-line text-sm text-ink2">
@@ -1226,9 +1262,9 @@ export function People({ role }: { role: string }) {
                 <tr key={x.id} className="cursor-pointer border-b border-line last:border-0 hover:bg-cobalt-soft" onClick={() => setOpenId(x.id)}>
                   <td className="px-4 py-3">
                     <button type="button" className="text-left font-semibold underline decoration-line underline-offset-4" onClick={() => setOpenId(x.id)}>
-                      {x.full_name || x.email}
+                      {x.full_name || x.login_id || x.email}
                     </button>
-                    <span className="block text-sm text-ink2">{[x.email, x.phone ? phoneText(x.phone) : null].filter(Boolean).join(" · ")}</span>
+                    <span className="block text-sm text-ink2">{[x.login_id ?? x.email, x.phone ? phoneText(x.phone) : null].filter(Boolean).join(" · ")}</span>
                   </td>
                   <td className="px-4 py-3">
                     <span className="flex flex-wrap gap-1">

@@ -9,6 +9,7 @@ import { shortDate } from "@/lib/money";
 import { Modal } from "./MemberOpps";
 import { APP_STATUS, OPP_STATUS, OppCard } from "./OppBits";
 import OppForm from "./OppForm";
+import Loader from "@/components/site/Loader";
 
 /* For Industry and Institution members (and GRAAS staff for its own posts): post opportunities, review
    applicants, see the top 5 matching members and invite them. Contact details appear only after both accept. */
@@ -141,7 +142,7 @@ export function PostDetail({ o, onClose }: { o: any; onClose: () => void }) {
       {msg && <p className="mt-4 rounded-xl bg-go-soft px-4 py-3 font-medium text-go-deep">{msg}</p>}
       {tab === "applicants" ? (
         !list ? (
-          <p className="mt-6 text-ink2">Loading…</p>
+          <Loader size="card" className="mt-6" />
         ) : list.length === 0 ? (
           <p className="mt-6 rounded-2xl bg-mist p-6 text-ink2">No applicants yet. Look at the top matches and invite the people you like.</p>
         ) : (
@@ -154,7 +155,7 @@ export function PostDetail({ o, onClose }: { o: any; onClose: () => void }) {
       ) : o.status !== "approved" ? (
         <p className="mt-6 rounded-2xl bg-mist p-6 text-ink2">Matches appear once the opportunity is live.</p>
       ) : !matches ? (
-        <p className="mt-6 text-ink2">Loading…</p>
+        <Loader size="card" className="mt-6" />
       ) : matches.length === 0 ? (
         <p className="mt-6 rounded-2xl bg-mist p-6 text-ink2">No member matches the skills on this post yet. Add more skills to the post, or check again in a few days.</p>
       ) : (
@@ -195,7 +196,7 @@ export default function OrgOpps() {
     setFlash(data?.ok ? "Updated." : data?.error ?? "Could not do that.");
     load();
   }
-  if (!d) return <div className="card p-8 text-ink2">Loading…</div>;
+  if (!d) return <Loader size="card" />;
   if (form) return <OppForm initial={form === "new" ? undefined : form} onCancel={() => setForm(null)} onDone={(m) => { setForm(null); setFlash(m); load(); }} />;
   const total = d.items.reduce((n: number, o: any) => n + Number(o.applicants), 0);
   return (

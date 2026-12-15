@@ -2,6 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips";
 import { portal } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, downloadCsv, lbl, sb, small, type Tone } from "./shared";
@@ -28,6 +29,7 @@ const label = (c: any) => `${c.institution}${c.kind === "college" ? `, ${c.branc
 function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChanged: () => void }) {
   const [rows, setRows] = useState<any[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
+  const [slips, setSlips] = useState<Slip[]>([]);
   const [note, setNote] = useState("");
   const [seats, setSeats] = useState(String(c.free_seats ?? 15));
   const [months, setMonths] = useState("12");
@@ -58,7 +60,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     if (action === "approve") {
       setMsg({ tone: "good", text: "Approved. Setting up the students' logins…" });
       const r = await portal("chapter_provision", { chapter_id: c.id });
-      setMsg({ tone: "good", text: r.ok ? `Approved. ${r.made ?? 0} logins set up and emailed${r.left ? `; ${r.left} more are on the way` : ""}.` : `Approved. Logins go out within a few minutes. (${r.error})` });
+      setMsg({ tone: "good", text: r.ok ? `Approved. ${r.made ?? 0} logins set up${c.kind === "school" ? ". The coordinator can now print the login slips" : " and emailed"}${r.left ? `; ${r.left} more are on the way` : ""}.` : `Approved. Logins go out within a few minutes. (${r.error})` });
     } else setMsg({ tone: "good", text: "Saved." });
     setNote("");
     onChanged();
@@ -74,7 +76,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     setMsg({ tone: "good", text: `${data.count} updated.` });
     if (action === "approve" || action === "retry") {
       const r = await portal("chapter_provision", { chapter_id: c.id });
-      if (r.ok) setMsg({ tone: "good", text: `${data.count} updated; ${r.made ?? 0} logins set up and emailed${r.left ? `, ${r.left} more on the way` : ""}.` });
+      if (r.ok) setMsg({ tone: "good", text: `${data.count} updated; ${r.made ?? 0} logins set up${c.kind === "school" ? ". The coordinator can now print the login slips" : " and emailed"}${r.left ? `, ${r.left} more on the way` : ""}.` });
     }
     load();
     onChanged();
@@ -82,6 +84,15 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
   async function resend(id: string) {
     const r = await portal("chapter_resend", { row_id: id });
     setMsg(r.ok ? { tone: "good", text: `New first password sent to ${r.sent_to}.` } : { tone: "bad", text: r.error ?? "Could not send." });
+    load();
+  }
+  async function slip(user: string) {
+    setMsg(null);
+    setBusy(true);
+    const r = await makeSlips([user]);
+    setBusy(false);
+    if (r.slips.length) setSlips(r.slips);
+    else setMsg({ tone: "bad", text: r.error ?? "Could not make the slip." });
     load();
   }
   const shown = rows.filter((r) => filter === "all" || r.status === filter || (filter === "notsent" && r.status === "active" && !r.login_sent_at));
@@ -204,15 +215,15 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                   {ROW[k]?.[0] ?? k} ({n})
                 </option>
               ))}
-              <option value="notsent">Login email not sent</option>
+              <option value="notsent">Login not sent or given</option>
             </select>
             <button
               type="button"
               className={small}
               onClick={() =>
                 downloadCsv(`chapter-${c.code ?? c.id.slice(0, 8)}`, [
-                  ["Name", "Email", "Mobile", "Gender", "Date of birth", "Course", "Year or class", "Branch", "Roll", "Parent or guardian", "Parent mobile", "Seat", "Status", "Member number"],
-                  ...rows.map((r) => [r.full_name, r.email, r.phone, r.gender, r.dob, r.course === "Other" ? r.course_other : r.course, r.study_year, r.branch === "Other" ? r.branch_other : r.branch, r.roll_no, r.guardian_name, r.guardian_phone, r.seat, ROW[r.status]?.[0] ?? r.status, r.membership?.member_no]),
+                  ["Name", "Email or user ID", "Contact email", "Mobile", "Gender", "Date of birth", "Course", "Year or class", "Branch", "Roll", "Parent or guardian", "Parent mobile", "Seat", "Status", "Member number"],
+                  ...rows.map((r) => [r.full_name, r.login_id ?? r.email, r.contact_email, r.phone, r.gender, r.dob, r.course === "Other" ? r.course_other : r.course, r.study_year, r.branch === "Other" ? r.branch_other : r.branch, r.roll_no, r.guardian_name, r.guardian_phone, r.seat, ROW[r.status]?.[0] ?? r.status, r.membership?.member_no]),
                 ])
               }
             >
@@ -232,6 +243,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
           </button>
           {c.status !== "approved" && <span className="self-center text-sm text-ink2">Students are approved together with the chapter.</span>}
         </div>
+        {slips.length > 0 && <LoginSlips slips={slips} onClose={() => setSlips([])} />}
         <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full min-w-[820px] text-sm">
             <thead className="bg-mist text-left">
@@ -256,7 +268,8 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                   </td>
                   <td className="p-2.5">
                     <span className="block font-medium">{r.full_name}</span>
-                    <span className="text-ink2">{r.email}</span>
+                    <span className="text-ink2">{r.login_id ? <span className="readout">{r.login_id}</span> : r.email}</span>
+                    {r.contact_email && <span className="block text-ink2">{r.contact_email}</span>}
                     {r.phone && <span className="block text-ink2">{r.phone}</span>}
                   </td>
                   <td className="p-2.5 text-ink2">
@@ -269,13 +282,18 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                   <td className="p-2.5">{r.seat === "free" ? "Free" : r.seat === "paid" ? "Paid by chapter" : "Pays self"}</td>
                   <td className="p-2.5">
                     <Badge tone={ROW[r.status]?.[1]}>{ROW[r.status]?.[0] ?? r.status}</Badge>
-                    {r.status === "active" && <span className="mt-1 block text-xs text-ink2">{r.login_sent_at ? `Login sent ${shortDate(r.login_sent_at)}` : r.login_error ? `Not sent: ${r.login_error}` : "Sending…"}</span>}
+                    {r.status === "active" && <span className="mt-1 block text-xs text-ink2">{r.login_sent_at ? `Login ${r.login_id ? "given" : "sent"} ${shortDate(r.login_sent_at)}` : r.login_id ? "Waiting for a login slip" : r.login_error ? `Not sent: ${r.login_error}` : "Sending…"}</span>}
                     {r.status === "active" && r.profile && <span className="block text-xs text-ink2">{r.profile.must_change_password ? "Not signed in yet" : "Signed in"}{r.profile.photo_updated_at ? ", photo added" : ""}</span>}
                     {(r.reason || (r.status === "failed" && r.login_error)) && <span className="mt-1 block text-xs text-[#8f1a11]">{r.reason ?? r.login_error}</span>}
                   </td>
                   <td className="readout p-2.5">{r.membership?.member_no ?? "—"}</td>
                   <td className="p-2.5">
-                    {r.status === "active" && r.profile?.must_change_password && (
+                    {r.status === "active" && r.login_id && r.user_id && (
+                      <button type="button" className={small} disabled={busy} onClick={() => slip(r.user_id)}>
+                        Login slip
+                      </button>
+                    )}
+                    {r.status === "active" && !r.login_id && r.profile?.must_change_password && (
                       <button type="button" className={small} onClick={() => resend(r.id)}>
                         Resend login
                       </button>
@@ -351,7 +369,7 @@ export function Chapters() {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <input className="field max-w-sm" placeholder="Search institution, number, city or coordinator" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button type="button" className="btn-go ml-auto" onClick={() => setAdding(true)}>
+        <button type="button" className="btn btn-go !min-h-10 !py-2 ml-auto" onClick={() => setAdding(true)}>
           Open a chapter
         </button>
       </div>

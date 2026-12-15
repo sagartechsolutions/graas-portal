@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import ApplyCta from "@/components/opps/ApplyCta";
 import { OppBody, OppMeta, OrgLogo } from "@/components/opps/OppBits";
 import { getOpportunities, getOpportunity } from "@/lib/data";
+import Loader from "@/components/site/Loader";
 
 export async function generateStaticParams() {
   const items = await getOpportunities();
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/opportunities/[re
 
 export default function Page({ params }: PageProps<"/opportunities/[ref]">) {
   return (
-    <Suspense fallback={<section className="bg-mist"><div className="shell py-14"><div className="h-[60vh] animate-pulse rounded-[24px] bg-white" /></div></section>}>
+    <Suspense fallback={<section className="bg-mist"><div className="shell py-14"><Loader label="Opening the opportunity" className="rounded-[24px] bg-white" /></div></section>}>
       <Detail params={params} />
     </Suspense>
   );

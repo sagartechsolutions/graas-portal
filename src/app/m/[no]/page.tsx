@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import PublicProfile from "@/components/member/PublicProfile";
+import Loader from "@/components/site/Loader";
 
 /* graas.org.in/m/<member or chapter number>: the page every GRAAS QR code opens. The page itself is the same
    for every number; the browser asks GRAAS records for the details, so they are always current. */
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function Page({ params }: PageProps<"/m/[no]">) {
   return (
-    <Suspense fallback={<section className="bg-mist"><div className="shell py-12"><div className="h-56 animate-pulse rounded-[24px] bg-white" /></div></section>}>
+    <Suspense fallback={<section className="bg-mist"><div className="shell py-12"><Loader label="Checking the membership" className="rounded-[24px] bg-white" /></div></section>}>
       <Member params={params} />
     </Suspense>
   );

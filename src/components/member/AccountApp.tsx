@@ -12,7 +12,7 @@ import { STATUS_LABEL, effectiveStatus, inr, shortDate } from "@/lib/money";
 import { normPhone, phoneText } from "@/lib/format";
 import CountryState, { PHONE_HINT } from "./Region";
 import type { Plan } from "@/lib/site";
-import { EMPTY_OPTIONS, GuardianFields, ORG_LABEL, PersonFields, ROLE_HINT, ROLE_LABEL, initials, isIndividual, isMinor, isSchoolCourse, removePhoto, uploadPhoto, usePhoto, type ProfileOptions } from "./Details";
+import { EMPTY_OPTIONS, GuardianFields, ORG_LABEL, PersonFields, ROLE_HINT, ROLE_LABEL, initials, isIndividual, isMinor, isSchoolCourse, isSchoolStudent, removePhoto, uploadPhoto, usePhoto, type ProfileOptions } from "./Details";
 import { planFee } from "./JoinApp";
 import CareerProfile from "./CareerProfile";
 import { Certificate, IdCards, PledgeCertificate } from "./MemberDocs";
@@ -21,12 +21,14 @@ import Resume from "./Resume";
 import Documents from "./Documents";
 import HostSession from "./HostSession";
 import ProfileHome from "./ProfileHome";
+import { SchoolDetails, SchoolHome } from "./School";
 import MemberOpps from "@/components/opps/MemberOpps";
 import OrgOpps from "@/components/opps/OrgOpps";
 import MemberEvents from "@/components/events/MemberEvents";
 import { ChangeEmailBox, VerifyCard } from "./Verify";
 import { LockedPage, UnlockCard, UnpaidBar } from "./Unlock";
 import DeviceSetting from "./DeviceSetting";
+import Loader from "@/components/site/Loader";
 
 type Channels = { email: boolean; whatsapp: boolean; email_required: boolean; phone_required: boolean };
 type Account = { profile: any; membership: any | null; orders: any[]; tickets: any[]; referrals: number; pay_online: boolean; is_staff: boolean; today: string; channels?: Channels; options?: ProfileOptions; my_chapter?: any; chapter_member?: any };
@@ -48,21 +50,22 @@ function loadRazorpay(): Promise<boolean> {
 export function missingForCertificate(a: { profile: any; membership: any; today?: string }) {
   const p = a.profile ?? {}, m = a.membership;
   const aud: string = m?.plan?.audience ?? p.kind ?? "";
+  const school = isSchoolStudent(m, p);
   const has = (v: unknown) => typeof v === "string" && v.trim() !== "";
   const out: string[] = [];
   if (!p.photo_updated_at) out.push(isIndividual(aud) ? "Your photo" : "Your logo");
   if (!has(p.full_name)) out.push("Full name");
-  if (!has(p.phone)) out.push("Mobile number");
+  if (!has(p.phone) && !school) out.push("Mobile number"); // a school student may have none; the parent's is kept
   if (!has(p.city)) out.push("City");
-  if (!has(p.organisation)) out.push(aud === "student" ? "School or college" : "Organisation");
+  if (!has(p.organisation)) out.push(school ? "School" : aud === "student" ? "School or college" : "Organisation");
   if (isIndividual(aud)) {
     if (!has(p.gender)) out.push("Gender");
     if (!p.dob) out.push("Date of birth");
   }
   if (aud === "student") {
-    if (!has(p.course)) out.push("Course");
+    if (!has(p.course) && !school) out.push("Course");
     else if (p.course === "Other" && !has(p.course_other)) out.push("Name of your course");
-    if (!has(p.study_year)) out.push(isSchoolCourse(p.course) ? "Class" : "Year of study");
+    if (!has(p.study_year)) out.push(school || isSchoolCourse(p.course) ? "Class" : "Year of study");
     if (p.branch === "Other" && !has(p.branch_other)) out.push("Name of your branch");
   }
   if (aud === "professional" && !has(p.designation)) out.push("Designation");
@@ -76,7 +79,7 @@ function Notice({ tone = "info", children }: { tone?: "info" | "good" | "warn" |
 }
 
 function Steps({ m, state }: { m: any; state: string }) {
-  const free = m.plan.code === "school-student" || Number(m.plan.price_inr) === 0;
+  const free = Number(m.plan.price_inr) === 0;
   const steps = free ? ["Added by the chapter", "Approved by GRAAS", "Active"] : ["Applied", ...(m.plan.requires_approval ? ["Verified"] : []), "Fee paid", "Active"];
   const done = state === "active" || state === "expired" || state === "suspended" ? steps.length : state === "pending_payment" ? steps.length - 2 : 1;
   return (
@@ -956,7 +959,9 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
     setPw({ tone: "good", text: "Password changed. We have sent you a note about it." });
   }
   const kind = a.membership?.plan?.audience ?? p.kind ?? "";
-  const schoolPlan = a.membership?.plan?.code === "school-student";
+  // A Student GRAAS added free of charge may say they are in school: saving moves them to School Student. People who
+  // signed up themselves cannot (school students are added by their school or by GRAAS).
+  const maySchool = kind === "student" && a.membership?.status === "active" && a.membership?.is_complimentary && !p.chapter_id;
   // Date of birth: entered once by the member (when GRAAS added them without it); after that only GRAAS corrects it.
   const [dob, setDob] = useState<string>(p.dob ?? "");
   const minor = isIndividual(kind) && isMinor(p.dob || dob, a.today);
@@ -999,7 +1004,7 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
           </label>
           <CountryState country={p.country} state={p.state} lbl={lbl} />
           <label className={lbl}>
-            {schoolPlan ? "School" : kind === "student" ? "School, college or institute" : (ORG_LABEL[kind] ?? "Organisation")}
+            {kind === "student" ? "School, college or institute" : (ORG_LABEL[kind] ?? "Organisation")}
             <input name="organisation" className="field" defaultValue={p.organisation ?? ""} maxLength={120} />
           </label>
           {kind !== "student" && (
@@ -1024,8 +1029,8 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
               )}
             </label>
           )}
-          {isIndividual(kind) && <PersonFields audience={kind} options={a.options ?? EMPTY_OPTIONS} initial={p} lbl={lbl} school={schoolPlan} allowSchool={!schoolPlan && kind === "student"} />}
-          {minor && <GuardianFields initial={p} lbl={lbl} withAgree={!p.guardian_consent_at && !schoolPlan} />}
+          {isIndividual(kind) && <PersonFields audience={kind} options={a.options ?? EMPTY_OPTIONS} initial={p} lbl={lbl} allowSchool={maySchool} />}
+          {minor && <GuardianFields initial={p} lbl={lbl} withAgree={!p.guardian_consent_at} />}
           <label className={`${lbl} sm:col-span-2`}>
             <span>
               Website <span className="font-normal text-ink2">(optional)</span>
@@ -1135,14 +1140,17 @@ function Help({ a, reload }: { a: Account; reload: (msg?: string) => void }) {
 function FirstPassword({ a, done }: { a: Account; done: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ field?: string; error: string } | null>(null);
+  // A new login slip for a student who has already accepted the rules and taken the pledge: only the password is asked.
+  const again = !!a.profile.accepted_terms_at && (!a.membership || !!a.profile.pledged_at);
+  const slip = !!a.profile.login_id;
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const p1 = String(f.get("password") ?? ""), p2 = String(f.get("password2") ?? "");
     if (p1.length < 8) return setErr({ field: "password", error: "Use at least 8 characters." });
     if (p1 !== p2) return setErr({ field: "password2", error: "The two passwords do not match." });
-    if (f.get("accept") !== "on") return setErr({ field: "accept", error: "Please accept the membership rules and policies to continue." });
-    if (a.membership && f.get("pledge") !== "on") return setErr({ field: "pledge", error: "Please take the GRAAS member pledge to confirm your membership." });
+    if (!again && f.get("accept") !== "on") return setErr({ field: "accept", error: "Please accept the membership rules and policies to continue." });
+    if (!again && a.membership && f.get("pledge") !== "on") return setErr({ field: "pledge", error: "Please take the GRAAS member pledge to confirm your membership." });
     setBusy(true);
     const r = await portal("first_password", { password: p1, accept: true, pledge: !!a.membership });
     setBusy(false);
@@ -1156,9 +1164,9 @@ function FirstPassword({ a, done }: { a: Account; done: () => void }) {
         <div className="flex items-center gap-3">
           <Logo brand />
         </div>
-        <h1 className="h-section mt-6">Welcome, {String(a.profile.full_name ?? "").split(" ")[0] || "member"}.</h1>
+        <h1 className="h-section mt-6">{again ? "Welcome back" : "Welcome"}, {String(a.profile.full_name ?? "").split(" ")[0] || "member"}.</h1>
         <p className="lede mt-3">
-          {a.chapter_member ? `${a.chapter_member.label} has made you a GRAAS member.` : "Your GRAAS membership is ready."} Choose your own password to finish signing in.
+          {again ? "" : a.chapter_member ? `${a.chapter_member.label} has made you a GRAAS member. ` : "Your GRAAS membership is ready. "}Choose your own password to finish signing in.
         </p>
         {a.membership?.member_no && (
           <p className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 shadow-[var(--shadow-card)]">
@@ -1170,12 +1178,13 @@ function FirstPassword({ a, done }: { a: Account; done: () => void }) {
           <label className={lbl}>
             New password
             <input name="password" type="password" className="field" autoComplete="new-password" minLength={8} maxLength={72} required {...bad("password")} />
-            <span className="text-sm font-normal text-ink2">At least 8 characters. Do not reuse the first password from the email.</span>
+            <span className="text-sm font-normal text-ink2">At least 8 characters. Do not reuse the first password from {slip ? "your login slip" : "the email"}.</span>
           </label>
           <label className={lbl}>
             Type it again
             <input name="password2" type="password" className="field" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
           </label>
+          {!again && (
           <label className="flex items-start gap-3 text-[0.95rem]">
             <input type="checkbox" name="accept" className="mt-1 h-5 w-5 shrink-0 accent-[#067a2e]" {...bad("accept")} />
             <span>
@@ -1194,13 +1203,14 @@ function FirstPassword({ a, done }: { a: Account; done: () => void }) {
               .{isMinor(a.profile.dob, a.today) ? " My parent or guardian agrees to my membership." : ""}
             </span>
           </label>
-          {a.membership && <PledgeBox invalid={err?.field === "pledge"} />}
+          )}
+          {!again && a.membership && <PledgeBox invalid={err?.field === "pledge"} />}
           {err && <Notice tone="bad">{err.error}</Notice>}
           <button className="btn btn-primary justify-self-start" disabled={busy}>
             {busy ? "Saving…" : "Save and continue"}
           </button>
         </form>
-        <p className="mt-5 text-sm text-ink2">Next: add your photo and check your details. Your certificate is ready as soon as your profile is complete.</p>
+        {!again && <p className="mt-5 text-sm text-ink2">Next: add your photo and check your details. Your certificate is ready as soon as {slip ? "they are" : "your profile is"} complete.</p>}
       </div>
     </section>
   );
@@ -1327,7 +1337,7 @@ function Certificates({ a, org, state, go }: { a: Account; org: any; state: stri
             <h2 className="h-card !text-2xl">{cur.title}</h2>
             <PrintButton label="Print or save as PDF" />
           </div>
-          {doc === "membership" ? <Certificate a={a} org={org} /> : pledge ? <PledgeCertificate a={a} org={org} pledge={pledge} /> : <p className="text-ink2">Loading…</p>}
+          {doc === "membership" ? <Certificate a={a} org={org} /> : pledge ? <PledgeCertificate a={a} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing your certificate" />}
         </div>
       )}
     </div>
@@ -1344,6 +1354,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
   const [flash, setFlash] = useState(params.get("welcome") ? "Your account is ready and your application is saved." : "");
   const [org, setOrg] = useState<any>(null);
   const [receipt, setReceipt] = useState<any>(null);
+  const [challenges, setChallenges] = useState(0);
 
   useEffect(() => {
     const go = (e: Event) => setTab(String((e as CustomEvent).detail ?? ""));
@@ -1368,6 +1379,10 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
     if (session === null) router.replace("/signin");
     if (!session) return;
     load().then(async (acct) => {
+      if (isSchoolStudent(acct?.membership, acct?.profile)) {
+        const { count } = await sb().from("opportunities").select("id", { count: "exact", head: true }).eq("status", "approved").contains("audience", ["school"]);
+        setChallenges(count ?? 0);
+      }
       // A payment made just before the page was closed is picked up here.
       if (acct?.membership?.status === "pending_payment" && acct.pay_online) {
         const r = await portal("recheck");
@@ -1387,7 +1402,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
     load();
   };
   // Show an account only to the person it belongs to (guards against a page kept from an earlier sign-in).
-  if (!session || !a || (a.profile && a.profile.id !== session.user.id)) return <div className="shell py-16 text-ink2">Loading your account…</div>;
+  if (!session || !a || (a.profile && a.profile.id !== session.user.id)) return <Loader label="Loading your account" />;
   if (!a.profile) return <div className="shell py-16 text-ink2">Your account could not be loaded. Please sign out and sign in again.</div>;
 
   if (a.profile.must_change_password && (a.membership || !a.my_chapter)) return <FirstPassword a={a} done={() => reload2("Welcome to GRAAS. Your password is set.")} />;
@@ -1402,9 +1417,9 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
     load();
   };
   const needEmail = !!a.channels?.email && !a.profile.email_verified_at;
-  const needPhone = !!a.channels?.whatsapp && !!a.profile.phone && !a.profile.phone_verified_at;
+  const needPhone = !isSchoolStudent(a.membership, a.profile) && !!a.channels?.whatsapp && !!a.profile.phone && !a.profile.phone_verified_at;
   const orgMember = !!m && !isIndividual(m.plan?.audience);
-  const school = m?.plan?.code === "school-student";
+  const school = isSchoolStudent(m, a.profile);
   // Applied but not paid (with a fee set), or ended: show what they are missing and how to pay.
   const unpaid = state === "pending_payment" && Number(m?.plan?.price_inr) > 0;
   const lapsed = state === "expired";
@@ -1413,7 +1428,23 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
     setTab("overview");
     window.setTimeout(() => document.getElementById(needEmail ? "confirm-contact" : "pay-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
-  const groups = [
+  // A school student sees a short menu: their page, ID and certificates, events, details and help. Challenges appear
+  // when GRAAS has one open for schools, and payments only if there ever was one (a paid event ticket).
+  const schoolGroups = [
+    {
+      title: "My GRAAS",
+      items: [
+        { id: "home", label: "My page", show: true },
+        { id: "certificates", label: "ID and certificates", show: hasId },
+        { id: "events", label: "Events", show: true },
+        { id: "opportunities", label: "Challenges", show: challenges > 0 },
+        { id: "payments", label: "Payments", show: a.orders.length > 0 },
+        { id: "profile", label: "My details", show: true },
+        { id: "help", label: "Help", show: true },
+      ],
+    },
+  ];
+  const groups = (school ? schoolGroups : [
     {
       title: "My GRAAS",
       items: [
@@ -1446,12 +1477,12 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
         { id: "help", label: "Help", show: true },
       ],
     },
-  ]
+  ])
     .map((g) => ({ ...g, items: g.items.filter((t) => t.show) }))
     .filter((g) => g.items.length);
   const all = groups.flatMap((g) => g.items);
   // Paid members land on their profile; everyone else on their membership status.
-  const current = all.some((t) => t.id === tab) ? tab : hasId && state === "active" ? "home" : "overview";
+  const current = all.some((t) => t.id === tab) ? tab : school || (hasId && state === "active") ? "home" : "overview";
   const label = all.find((t) => t.id === current)?.label ?? "";
   const open = (id: string) => {
     setTab(id);
@@ -1463,7 +1494,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
       <div className="shell grid gap-6 py-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:py-8">
         <aside className="print:hidden">
           <div className="side-lock grid content-start gap-4 pb-4">
-            <MiniCard a={a} state={state} onOpen={() => open(hasId ? "home" : "overview")} />
+            <MiniCard a={a} state={state} onOpen={() => open(hasId || school ? "home" : "overview")} />
             <nav aria-label="Account sections" className="hidden gap-4 lg:grid">
               {groups.map((g) => (
                 <div key={g.title}>
@@ -1519,19 +1550,29 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
           </div>
         )}
         <div>
-          {(unpaid || lapsed) && current !== "overview" && <UnpaidBar expired={lapsed} fee={fee} onPay={goPay} />}
+          {(unpaid || lapsed) && !school && current !== "overview" && <UnpaidBar expired={lapsed} fee={fee} onPay={goPay} />}
           {(current === "overview" || current === "home") && (needEmail || needPhone) && (
             <div id="confirm-contact" className="mb-5 grid gap-5 lg:grid-cols-2 print:hidden">
               {needEmail && <VerifyCard kind="email" target={a.profile.email} required={a.channels?.email_required} onDone={() => reload("Your email is confirmed.")} />}
               {needPhone && <VerifyCard kind="phone" target={phoneText(a.profile.phone)} required={a.channels?.phone_required} onDone={() => reload("Your WhatsApp number is confirmed. Account updates will come there too.")} />}
             </div>
           )}
-          {(current === "overview" || current === "home") && m && !a.profile.pledged_at && (
+          {(current === "overview" || current === "home") && m && !school && !a.profile.pledged_at && (
             <div id="take-pledge" className="mb-5 print:hidden">
               <TakePledge name={a.profile.full_name ?? ""} onDone={(msg) => reload(msg)} />
             </div>
           )}
-          {current === "home" && (hasId ? <ProfileHome a={a} state={state} go={open} /> : <LockedPage kind="profile" name={(orgMember ? a.profile.organisation : a.profile.full_name) || a.profile.full_name || ""} planName={m?.plan?.name ?? ""} org={orgMember} fee={fee} onPay={goPay} />)}
+          {current === "home" && school && (
+            <>
+              <SchoolHome a={a} state={state} missing={missingForCertificate(a)} go={open} />
+              {state === "active" && !a.profile.pledged_at && (
+                <div id="take-pledge" className="mt-5 scroll-mt-24">
+                  <TakePledge name={a.profile.full_name ?? ""} onDone={(msg) => reload(msg)} />
+                </div>
+              )}
+            </>
+          )}
+          {current === "home" && !school && (hasId ? <ProfileHome a={a} state={state} go={open} /> : <LockedPage kind="profile" name={(orgMember ? a.profile.organisation : a.profile.full_name) || a.profile.full_name || ""} planName={m?.plan?.name ?? ""} org={orgMember} fee={fee} onPay={goPay} />)}
           {current === "overview" && <Overview a={a} plans={plans} state={state} reload={reload} />}
           {current === "career" && m && <CareerProfile a={a} goDetails={() => open("profile")} />}
           {current === "resume" && m && <Resume a={a} goDocuments={() => open("documents")} />}
@@ -1581,7 +1622,10 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
                 </ul>
               </div>
             ))}
-          {current === "profile" && (
+          {current === "profile" && school && (
+            <SchoolDetails a={a} reload={reload} photo={<PhotoCard a={a} reload={reload} />} emailBox={<ChangeEmail a={a} done={(t) => reload(t)} />} />
+          )}
+          {current === "profile" && !school && (
             <>
               <DeviceSetting userId={a.profile.id} />
               <Profile a={a} reload={reload} />

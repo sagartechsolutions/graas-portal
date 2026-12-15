@@ -9,6 +9,7 @@ import { inr } from "@/lib/money";
 import { payOnline } from "@/lib/pay";
 import { EV_STATUS, EventCard, REG_STATUS, fmtWhen } from "./EvBits";
 import EventForm from "./EventForm";
+import Loader from "@/components/site/Loader";
 
 /** Who registered, with attendance marking once the event has started. Staff also see email and phone. */
 export function Registrations({ e, onClose, staff = false }: { e: any; onClose: () => void; staff?: boolean }) {
@@ -54,7 +55,7 @@ export function Registrations({ e, onClose, staff = false }: { e: any; onClose: 
       {msg && <p className="mt-4 rounded-xl bg-go-soft px-4 py-3 font-medium text-go-deep">{msg}</p>}
       {!started && <p className="mt-4 rounded-xl bg-mist px-4 py-3 text-sm text-ink2">Attendance can be marked once the event starts. Attendees then receive their participation certificate.</p>}
       {!list ? (
-        <p className="mt-6 text-ink2">Loading…</p>
+        <Loader size="card" className="mt-6" />
       ) : list.length === 0 ? (
         <p className="mt-6 rounded-2xl bg-mist p-6 text-ink2">Nobody has registered yet.</p>
       ) : (

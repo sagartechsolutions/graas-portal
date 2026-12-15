@@ -29,13 +29,16 @@ export default function ForgotApp() {
       .then(({ data }) => setCh((data as Channels) ?? { email: false, whatsapp: false }));
   }, []);
 
-  const body = () => (via === "email" ? { email: who.trim() } : { phone: normPhone(who) });
+  // A school student types a user ID (no @); the code then goes to the email their school or parent gave, if any.
+  const byId = via === "email" && who.trim() !== "" && !who.includes("@");
+  const body = () => (byId ? { login: who.trim().toLowerCase() } : via === "email" ? { email: who.trim() } : { phone: normPhone(who) });
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
     setErr(null);
     setNote("");
-    if (via === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(who.trim())) return setErr({ field: "who", text: "Enter the email address you signed up with." });
+    if (byId && !/^[a-z][a-z.]{1,30}[0-9]{0,5}$/i.test(who.trim())) return setErr({ field: "who", text: "Check the user ID. It looks like aarav.patil." });
+    if (via === "email" && !byId && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(who.trim())) return setErr({ field: "who", text: "Enter your email address or user ID." });
     if (via === "whatsapp" && !/^([6-9][0-9]{9}|[1-9][0-9]{10,14})$/.test(normPhone(who))) return setErr({ field: "who", text: "Enter your 10-digit mobile number." });
     setBusy(true);
     const r = await portal("send_code", { purpose: "reset_password", ...body() });
@@ -87,7 +90,7 @@ export default function ForgotApp() {
 
         {step === "done" ? (
           <div className="card mt-8 grid gap-4 p-6 shadow-[var(--shadow-card)] sm:p-8">
-            <Alert tone="good">Your new password is saved. We have sent you a note that it changed.</Alert>
+            <Alert tone="good">Your new password is saved.{byId ? "" : " We have sent you a note that it changed."}</Alert>
             <p className="text-ink2">Taking you to your account…</p>
             <Link href="/signin" className="btn btn-ghost justify-self-start">
               Sign in
@@ -107,7 +110,7 @@ export default function ForgotApp() {
         ) : step === "ask" ? (
           <>
             <p className="mt-3 text-ink2">We will send you a 6-digit code. Then you choose a new password.</p>
-            <form onSubmit={send} className="card mt-8 grid gap-5 p-6 shadow-[var(--shadow-card)] sm:p-8" noValidate>
+            <form key="ask" onSubmit={send} className="card mt-8 grid gap-5 p-6 shadow-[var(--shadow-card)] sm:p-8" noValidate>
               {ch?.whatsapp && (
                 <fieldset>
                   <legend className="text-[0.95rem] font-medium">Send the code by</legend>
@@ -132,9 +135,9 @@ export default function ForgotApp() {
                 </fieldset>
               )}
               <label className={lbl}>
-                {via === "email" ? "Your email address" : "Your mobile number"}
+                {via === "email" ? "Your email address or user ID" : "Your mobile number"}
                 {via === "email" ? (
-                  <input className="field" type="email" autoComplete="username" value={who} onChange={(e) => setWho(e.target.value)} maxLength={160} {...bad("who")} />
+                  <input className="field" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={who} onChange={(e) => setWho(e.target.value)} maxLength={160} {...bad("who")} />
                 ) : (
                   <input className="field" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10-digit number" value={who} onChange={(e) => setWho(e.target.value)} maxLength={14} {...bad("who")} />
                 )}
@@ -153,10 +156,18 @@ export default function ForgotApp() {
         ) : (
           <>
             <p className="mt-3 text-ink2">
-              If an account matches, a code is on its way to <strong className="break-all text-ink">{sentTo}</strong>
-              {via === "email" ? ". Look in Spam or Promotions if it is not in your inbox." : " on WhatsApp."} It works for 10 minutes.
+              {byId ? (
+                <>
+                  If this user ID has an email on file, a code is on its way to it. That may be your school&apos;s or a parent&apos;s email. No email on file? Ask your teacher for a new login slip
+                </>
+              ) : (
+                <>
+                  If an account matches, a code is on its way to <strong className="break-all text-ink">{sentTo}</strong>
+                </>
+              )}
+              {byId ? "." : via === "email" ? ". Look in Spam or Promotions if it is not in your inbox." : " on WhatsApp."} {byId ? "The code works for 10 minutes." : "It works for 10 minutes."}
             </p>
-            <form onSubmit={reset} className="card mt-8 grid gap-4 p-6 shadow-[var(--shadow-card)] sm:p-8" noValidate>
+            <form key="reset" onSubmit={reset} className="card mt-8 grid gap-4 p-6 shadow-[var(--shadow-card)] sm:p-8" noValidate>
               <label className={lbl}>
                 6-digit code
                 <CodeInput value={code} onChange={setCode} invalid={err?.field === "code"} autoFocus describedBy={err?.field === "code" ? "forgot-error" : undefined} />
@@ -194,7 +205,7 @@ export default function ForgotApp() {
                   setNote("");
                 }}
               >
-                Use a different {via === "email" ? "email" : "number"}
+                Use a different {byId ? "user ID" : via === "email" ? "email" : "number"}
               </button>
             </form>
           </>

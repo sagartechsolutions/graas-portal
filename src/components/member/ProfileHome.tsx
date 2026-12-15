@@ -7,6 +7,7 @@ import { shortDate } from "@/lib/money";
 import { initials, isIndividual, usePhoto } from "./Details";
 import ProfileView, { courseLine, strength } from "./ProfileView";
 import Qr from "./Qr";
+import Loader from "@/components/site/Loader";
 
 /* The page an active member lands on: their profile, LinkedIn style, with how complete it is, who has seen it,
    the public QR page, and the next useful things to do. */
@@ -84,7 +85,7 @@ export default function ProfileHome({ a, state, go }: { a: any; state: string; g
     load();
   }
 
-  if (!mp) return <div className="card p-8 text-ink2">Loading your profile…</div>;
+  if (!mp) return <Loader size="card" label="Loading your profile" />;
   const s = strength(p, mp, org);
   const name = org ? p.organisation || p.full_name : p.full_name;
   const url = m?.member_no ? `https://graas.org.in/m/${m.member_no}` : "";

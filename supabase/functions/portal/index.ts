@@ -15,7 +15,7 @@ import {
   type Messaging,
   type Sent,
 } from "../_shared/messaging.ts";
-import { firstPassword, loginVars, provisionRows, sendLogin } from "../_shared/provision.ts";
+import { firstPassword, loginVars, provisionRows, sendLogin, sendSchoolLogins } from "../_shared/provision.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -94,6 +94,11 @@ const mobile = (v: unknown) => {
 /* The WhatsApp address: India's 91 is added only to 10-digit Indian mobiles. */
 const waTo = (phone: string) => (/^[6-9][0-9]{9}$/.test(phone) ? "91" + phone : phone);
 const isMobile = (v: string) => /^([6-9][0-9]{9}|[1-9][0-9]{10,14})$/.test(v);
+/* A school student's user ID, for example aarav.patil2. */
+const loginId = (v: unknown) => {
+  const s = String(v ?? "").trim().toLowerCase();
+  return /^[a-z][a-z.]{1,30}[0-9]{0,5}$/.test(s) ? s : "";
+};
 const maskEmail = (e: string) => e.replace(/^(.)(.*)(@.*)$/, (_, a, b, c) => a + "*".repeat(Math.min(Math.max(b.length, 2), 6)) + c);
 const maskPhone = (p: string) => (/^[6-9][0-9]{9}$/.test(p) ? "+91 ***** " : "+***** ") + p.slice(-5);
 const profileOf = async (id: string) => (await admin.from("profiles").select("*").eq("id", id).maybeSingle()).data as any;
@@ -102,19 +107,21 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Creates a six-digit code, sends it, and logs the message with the code hidden. */
 async function sendCode(
   m: Messaging,
-  o: { purpose: string; channel: "email" | "whatsapp"; target: string; user: string | null; ip: string; event: string; name: string },
+  o: { purpose: string; channel: "email" | "whatsapp"; target: string; to?: string; user: string | null; ip: string; event: string; name: string },
 ): Promise<{ ok: boolean; error?: string; minutes?: number; wait?: number }> {
   const c = await admin.rpc("svc_issue_code", { p_purpose: o.purpose, p_channel: o.channel, p_target: o.target, p_user: o.user, p_ip_hash: o.ip });
   if (c.error) return { ok: false, error: "Could not create a code. Please try again." };
   if (!c.data?.ok) return c.data;
   const code = String(c.data.code);
   const vars = { name: o.name, code, minutes: String(c.data.minutes) };
-  const r: Sent = await deliver(m, o.event, o.channel, o.target, vars);
+  // `target` is what the code is kept under; `to` is where it is sent when that is different (a school student's
+  // code is kept under the user ID, because many students may share one email).
+  const r: Sent = await deliver(m, o.event, o.channel, o.to ?? o.target, vars);
   await admin.rpc("svc_log_message", {
     p_user: o.user,
     p_event: o.event,
     p_channel: o.channel,
-    p_to: o.target,
+    p_to: o.to ?? o.target,
     p_vars: { ...vars, code: "******" },
     p_ok: r.ok,
     p_provider_id: r.id ?? null,
@@ -401,6 +408,7 @@ Deno.serve(async (req) => {
         organisation: text(b.organisation, 120),
         designation: text(b.designation, 120),
       };
+      if (d.plan_code === "school-student") return fail("Please refresh this page. School students now have their own form.");
       if (d.full_name.length < 3) return fail("Enter the full name.", { field: "full_name" });
       if (!isEmail(d.email)) return fail("Enter a valid email address.", { field: "email" });
       if (d.phone && !isMobile(d.phone)) return fail("Enter the mobile number: 10 digits in India, or with the country code elsewhere.", { field: "phone" });
@@ -435,6 +443,77 @@ Deno.serve(async (req) => {
         link: "https://graas.org.in/signin",
       });
       return out({ ok: true, active, emailed: sent.ok, sent_to: maskEmail(d.email) });
+    }
+
+    case "admin_school_create": {
+      // Staff add a school student: free, active at once, no email needed. The user ID is made from the name.
+      if (!is("membership_desk")) return fail("Your role cannot add members.");
+      const d = {
+        full_name: text(b.full_name, 80),
+        email: normEmail(b.email),
+        phone: mobile(b.phone),
+        gender: text(b.gender, 40),
+        dob: text(b.dob, 10),
+        study_year: text(b.study_year, 40),
+        organisation: text(b.organisation, 120),
+        city: text(b.city, 80),
+        state: text(b.state, 60),
+        guardian_name: text(b.guardian_name, 80),
+        guardian_phone: mobile(b.guardian_phone),
+      };
+      const password = firstPassword();
+      for (let i = 0; i < 3; i++) {
+        const chk = await admin.rpc("svc_school_check", { p: d });
+        if (chk.error) return fail("Could not check the details. Please try again.");
+        if (!chk.data?.ok) return out(chk.data);
+        const made = await admin.auth.admin.createUser({ email: chk.data.login_email, password, email_confirm: true, user_metadata: { full_name: chk.data.row.full_name }, app_metadata: { via: "school_student" } });
+        const id = made.data?.user?.id;
+        if (made.error || !id) {
+          // Two people adding students with the same name at the same moment: take the next free user ID.
+          if (/already|registered|exists/i.test(made.error?.message ?? "")) continue;
+          return fail("Could not create the login. Please try again.");
+        }
+        const done = await admin.rpc("svc_school_create", { p_user: id, p_row: chk.data.row, p_login: chk.data.login_id, p_actor: user.id });
+        if (done.error || !done.data?.ok) {
+          await admin.auth.admin.deleteUser(id);
+          return out(done.data ?? { ok: false, error: "Could not create the membership." });
+        }
+        const slip = { user_id: id, login_id: chk.data.login_id, password, full_name: chk.data.row.full_name, study_year: chk.data.row.study_year, school: chk.data.row.organisation, member_no: done.data.member_no };
+        let emailed = false;
+        if (chk.data.row.contact_email) {
+          const m = await loadMessaging(admin);
+          if (emailReady(m)) {
+            const sent = await sendSchoolLogins(admin, m, chk.data.row.contact_email, [{ user: id, name: slip.full_name, login_id: slip.login_id, password, study_year: slip.study_year, member_no: slip.member_no, chapter: slip.school, plan: done.data.plan }]);
+            emailed = sent.ok;
+          }
+        }
+        // Shown once to the staff member as a login slip; never stored.
+        return out({ ok: true, slip, emailed, sent_to: emailed ? maskEmail(chk.data.row.contact_email) : null });
+      }
+      return fail("Could not create the login. Please try again.");
+    }
+
+    case "school_slips": {
+      // New first passwords for school students, returned once so the coordinator or GRAAS staff can print login slips.
+      if (!user) return fail("Please sign in again.");
+      const ids = Array.isArray(b.users) ? [...new Set(b.users.map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 100) : [];
+      if (!ids.length) return fail("Choose the students first.");
+      const list: any[] = (await admin.rpc("svc_school_slips", { p_users: ids, p_actor: user.id })).data ?? [];
+      if (!list.length) return fail("None of these are school students of your chapter with a login.");
+      const slips: any[] = [];
+      for (let i = 0; i < list.length; i += 8) {
+        const part = await Promise.all(
+          list.slice(i, i + 8).map(async (x) => {
+            const password = firstPassword();
+            const u = await admin.auth.admin.updateUserById(x.user_id, { password });
+            return u.error ? null : { user_id: x.user_id, login_id: x.login_id, full_name: x.full_name, study_year: x.study_year, school: x.school, member_no: x.member_no, password };
+          }),
+        );
+        slips.push(...part.filter(Boolean));
+      }
+      if (!slips.length) return fail("Could not make the login slips. Please try again.");
+      await admin.rpc("svc_school_slips_done", { p_users: slips.map((x) => x.user_id), p_actor: user.id });
+      return out({ ok: true, slips, failed: list.length - slips.length });
     }
 
     case "admin_chapter_create":
@@ -767,6 +846,7 @@ Deno.serve(async (req) => {
       if (purpose === "change_email") {
         if (!user) return fail("Please sign in again.");
         const p = await profileOf(user.id);
+        if (p?.login_id) return fail("You sign in with your user ID. Ask your school or GRAAS to change the contact email.");
         const email = normEmail(b.email);
         if (!isEmail(email)) return fail("Enter a valid email address.", { field: "email" });
         if (email === normEmail(p?.email)) return fail("This is already your email.", { field: "email" });
@@ -774,6 +854,21 @@ Deno.serve(async (req) => {
         if ((await admin.rpc("svc_email_taken", { p_email: email, p_user: user.id })).data) return fail("Another GRAAS account already uses this email.", { field: "email" });
         const r = await sendCode(m, { purpose, channel: "email", target: email, user: user.id, ip, event: "code_change_email", name: firstName(p?.full_name) });
         return out({ ...r, sent_to: email });
+      }
+
+      if (purpose === "reset_password" && b.login) {
+        // A school student's user ID. The code goes to the contact email on file, which may be the school's.
+        // The answer is the same whether or not the ID or an email exists, so nobody can test names.
+        const id = loginId(b.login);
+        if (!id) return fail("Check the user ID. It looks like aarav.patil.", { field: "email" });
+        if (!emailReady(m)) return fail("Password reset by email is not available yet. Ask your teacher for a new login slip.");
+        const acc = (await admin.rpc("svc_find_login", { p_login: id })).data;
+        if (!acc?.user_id || !acc.contact_email) {
+          await pause(600 + Math.floor(Math.random() * 500));
+          return out({ ok: true, channel: "login", minutes: 10 });
+        }
+        const r = await sendCode(m, { purpose, channel: "email", target: `login:${id}`, to: normEmail(acc.contact_email), user: acc.user_id, ip, event: "code_reset_password", name: firstName(acc.full_name) });
+        return out({ ...r, channel: "login" });
       }
 
       if (purpose === "reset_password") {
@@ -821,6 +916,7 @@ Deno.serve(async (req) => {
       }
 
       if (purpose === "change_email") {
+        if (p?.login_id) return fail("You sign in with your user ID. Ask your school or GRAAS to change the contact email.");
         const email = normEmail(b.email);
         if (!isEmail(email)) return fail("Enter a valid email address.", { field: "email" });
         const c = await admin.rpc("svc_check_code", { p_purpose: purpose, p_target: email, p_code: code });
@@ -844,26 +940,29 @@ Deno.serve(async (req) => {
     }
 
     case "reset_password": {
-      const email = b.email ? normEmail(b.email) : "";
-      const phone = !email && b.phone ? mobile(b.phone) : "";
+      const login = b.login ? loginId(b.login) : "";
+      const email = !login && b.email ? normEmail(b.email) : "";
+      const phone = !login && !email && b.phone ? mobile(b.phone) : "";
       const code = String(b.code ?? "").replace(/\D/g, "").slice(0, 6);
       const pw = String(b.password ?? "");
       if (code.length !== 6) return fail("Enter the 6-digit code.", { field: "code" });
       if (pw.length < 8 || pw.length > 72) return fail("Choose a password of at least 8 characters.", { field: "password" });
-      if (!email && !isMobile(phone)) return fail("Start again and enter your email or mobile number.");
-      const acc = (await admin.rpc("svc_find_account", { p_email: email || null, p_phone: phone || null })).data;
+      if (!login && !email && !isMobile(phone)) return fail("Start again and enter your email, user ID or mobile number.");
+      const found = login ? (await admin.rpc("svc_find_login", { p_login: login })).data : (await admin.rpc("svc_find_account", { p_email: email || null, p_phone: phone || null })).data;
+      const acc = found?.user_id ? { user_id: found.user_id, email: login ? found.login : found.email } : null;
       if (!acc?.user_id) {
         await pause(400);
         return fail("That code is not right. Check it and try again.", { field: "code" });
       }
-      const c = await admin.rpc("svc_check_code", { p_purpose: "reset_password", p_target: email || waTo(phone), p_code: code });
+      const c = await admin.rpc("svc_check_code", { p_purpose: "reset_password", p_target: login ? `login:${login}` : email || waTo(phone), p_code: code });
       if (c.error || !c.data?.ok) return out({ ...(c.data ?? { ok: false, error: "Could not check the code. Please try again." }), field: "code" });
       if (c.data.user_id !== acc.user_id) return fail("That code is not right. Check it and try again.", { field: "code" });
       const u = await admin.auth.admin.updateUserById(acc.user_id, { password: pw });
       if (u.error) return fail(weakPw(u.error) ? WEAK_PW : "Could not change the password. Please try again.", { field: "password" });
       if (email) await admin.rpc("svc_mark_verified", { p_user: acc.user_id, p_kind: "email" });
+      if (login) await admin.from("profiles").update({ must_change_password: false }).eq("id", acc.user_id).not("accepted_terms_at", "is", null);
       await admin.rpc("svc_enqueue", { p_user: acc.user_id, p_event: "password_changed", p_vars: { when: nowIST() }, p_dedupe: null });
-      await admin.from("audit_log").insert({ actor: acc.user_id, action: "password_reset_by_code", entity: "profiles", entity_id: acc.user_id, detail: { via: email ? "email" : "whatsapp" } });
+      await admin.from("audit_log").insert({ actor: acc.user_id, action: "password_reset_by_code", entity: "profiles", entity_id: acc.user_id, detail: { via: login ? "user id" : email ? "email" : "whatsapp" } });
       return out({ ok: true, email: acc.email });
     }
 

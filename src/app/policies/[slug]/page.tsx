@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import PolicyArticle from "@/components/policy/PolicyArticle";
 import { getPolicies, getPolicy } from "@/lib/data";
+import Loader from "@/components/site/Loader";
 
 export async function generateStaticParams() {
   return (await getPolicies()).map((p) => ({ slug: p.slug }));
@@ -19,7 +20,7 @@ async function FromParams({ params }: Pick<PageProps<"/policies/[slug]">, "param
 export default function Page({ params }: PageProps<"/policies/[slug]">) {
   return (
     <section className="shell pb-12 pt-7 lg:pb-16 lg:pt-10">
-      <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-[24px] bg-mist" />}>
+      <Suspense fallback={<Loader />}>
         <FromParams params={params} />
       </Suspense>
     </section>

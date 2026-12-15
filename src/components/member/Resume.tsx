@@ -10,6 +10,7 @@ import { shortDate } from "@/lib/money";
 import { initials, usePhoto } from "./Details";
 import { courseLine, period } from "./ProfileView";
 import Qr from "./Qr";
+import Loader from "@/components/site/Loader";
 
 /* Resume builder. It fills itself from the career profile, the account and GRAAS records, in six designs.
    Long resumes flow onto a second, third... A4 page instead of being squeezed: every block (a section title,
@@ -665,7 +666,7 @@ export default function Resume({ a, goDocuments, staff }: { a: any; goDocuments?
   const accent = (ACCENTS[prefs.accent] ?? ACCENTS.navy).c;
   const c = useContent(a, mp, docs, prefs);
   const { blocks, plan, measure } = usePages(c, tpl, accent, prefs, photo);
-  if (!mp || !c) return <div className="card p-8 text-ink2">Loading your resume…</div>;
+  if (!mp || !c) return <Loader size="card" label="Loading your resume" />;
   const set = (x: Partial<ResumePrefs>) => setPrefs((v) => ({ ...v, ...x }));
   const allSkills = (mp.skills ?? []) as string[];
   const total = plan.pages.length;
