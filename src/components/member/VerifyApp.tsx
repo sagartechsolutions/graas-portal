@@ -7,6 +7,8 @@ import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 
 type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null; lab?: { no: string; on: string } | null };
+type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill"; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
+const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", skill: "GRAAS Skill Series certificate" };
 const TONE: Record<string, { label: string; cls: string; text: string }> = {
   active: { label: "Active member", cls: "bg-go-soft text-go-deep", text: "This membership is current." },
   expired: { label: "Membership expired", cls: "bg-[#fff4e5] text-[#8a4b00]", text: "This membership has ended and has not been renewed." },
@@ -18,13 +20,17 @@ export default function VerifyApp() {
   const params = useSearchParams();
   const [no, setNo] = useState(params.get("id") ?? "");
   const [res, setRes] = useState<Result | null>(null);
+  const [cert, setCert] = useState<Cert | null>(null);
   const [busy, setBusy] = useState(false);
 
   const check = useCallback(async (value: string) => {
     if (!value.trim()) return;
     setBusy(true);
-    const { data } = await browserClient().rpc("verify_member", { p_no: value });
-    setRes((data as Result) ?? { found: false });
+    // Awards, quizzes and the Skill Series have their own numbers; everything else is a member or a chapter.
+    const own = /^\s*GRAAS-(AWD|QZ|SK)-/i.test(value);
+    const { data } = await browserClient().rpc(own ? "verify_certificate" : "verify_member", { p_no: value });
+    setCert(own && data?.found ? (data as Cert) : null);
+    setRes(own && data?.found ? null : ((data as Result) ?? { found: false }));
     setBusy(false);
   }, []);
   useEffect(() => {
@@ -36,7 +42,7 @@ export default function VerifyApp() {
   return (
     <section className="bg-mist">
       <div className="mx-auto w-full max-w-xl px-5 py-10 sm:py-16">
-        <h1 className="h-section">Verify a member or chapter</h1>
+        <h1 className="h-section">Verify a member, chapter or certificate</h1>
         <p className="mt-3 text-ink2">Scan the QR code on a GRAAS member ID or certificate, or type the number printed on it.</p>
         <form
           className="mt-8 flex flex-wrap gap-3"
@@ -45,7 +51,7 @@ export default function VerifyApp() {
             check(no);
           }}
         >
-          <input className="field readout min-w-0 flex-1 uppercase" placeholder="GRAAS-STU-26-00001" value={no} onChange={(e) => setNo(e.target.value)} aria-label="Member or chapter number" />
+          <input className="field readout min-w-0 flex-1 uppercase" placeholder="GRAAS-STU-26-00001" value={no} onChange={(e) => setNo(e.target.value)} aria-label="Member, chapter or certificate number" />
           <button className="btn btn-primary" disabled={busy}>
             {busy ? "Checking…" : "Check"}
           </button>
@@ -53,8 +59,26 @@ export default function VerifyApp() {
         <div aria-live="polite">
           {res && !res.found && (
             <p className="card mt-8 p-6 font-medium">
-              {res.limited ? "Too many checks from this connection. Please try again in an hour." : "No member or chapter has this number. Check the number and try again."}
+              {res.limited ? "Too many checks from this connection. Please try again in an hour." : "No member, chapter or certificate has this number. Check the number and try again."}
             </p>
+          )}
+          {cert && (
+            <div className="card mt-8 overflow-hidden shadow-[var(--shadow-card)]">
+              <div className="flex items-center justify-between gap-4 bg-ink p-6 text-white">
+                <span className="flex items-center gap-3 font-medium">
+                  <LogoMark size={44} tone="light" />
+                  {CERT[cert.kind ?? "award"]}
+                </span>
+                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${cert.valid ? "bg-go-soft text-go-deep" : "bg-[#fff1ef] text-[#8f1a11]"}`}>{cert.valid ? "Genuine" : "Withdrawn"}</span>
+              </div>
+              <dl className="grid gap-4 p-6 sm:grid-cols-2">
+                <div className="sm:col-span-2"><dt className="text-sm text-ink2">Given to</dt><dd className="text-2xl font-semibold tracking-tight">{cert.name}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-sm text-ink2">For</dt><dd className="text-lg font-medium">{cert.title}</dd>{cert.detail && <dd className="text-ink2">{cert.detail}</dd>}</div>
+                <div><dt className="text-sm text-ink2">Number</dt><dd className="readout font-medium">{cert.no}</dd></div>
+                <div><dt className="text-sm text-ink2">Date</dt><dd className="font-medium">{shortDate(cert.on)}</dd></div>
+              </dl>
+              <p className="border-t border-line px-6 py-4 text-sm text-ink2">{cert.valid ? "" : "GRAAS has withdrawn this certificate. "}Checked against GRAAS records just now.</p>
+            </div>
           )}
           {res?.found && t && (
             <div className="card mt-8 overflow-hidden shadow-[var(--shadow-card)]">

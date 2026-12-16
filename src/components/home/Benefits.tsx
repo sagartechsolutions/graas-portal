@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Photo from "@/components/ui/Photo";
 import Reveal from "@/components/ui/Reveal";
 import { PHOTOS, type PhotoKey } from "@/lib/photos";
+import { QuizArt } from "@/components/membership/Engage";
 import {
   CertificateArt,
   ChapterGraph,
@@ -59,6 +60,31 @@ function Shot({ k, sizes }: { k: PhotoKey; sizes: string }) {
       sizes={sizes}
       className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.04]"
     />
+  );
+}
+
+/** You in the middle, and the people who came through you. */
+function InviteArt() {
+  const at: [number, number][] = [[70, 40], [64, 150], [330, 38], [340, 148], [200, 24]];
+  return (
+    <div aria-hidden="true" className="grid-faint flex h-full items-center justify-center p-4">
+      <svg viewBox="0 0 400 190" className="h-full w-full max-w-[34rem]">
+        {at.map(([x, y], i) => <line key={i} x1="200" y1="104" x2={x} y2={y} stroke={i < 3 ? "#02ae3e" : "#b7babf"} strokeWidth="2.5" strokeDasharray={i < 3 ? undefined : "5 6"} />)}
+        {at.map(([x, y], i) => (
+          <g key={i} transform={`translate(${x} ${y})`}>
+            <circle r="21" fill="#fff" stroke={i < 3 ? "#02ae3e" : "#b7babf"} strokeWidth="2.5" />
+            <circle cy="-5" r="6" fill={i < 3 ? "#000e21" : "#b7babf"} />
+            <path d="M-10 11a10 9 0 0 1 20 0z" fill={i < 3 ? "#000e21" : "#b7babf"} />
+            {i < 3 && <g transform="translate(15 -15)"><circle r="9" fill="#02ae3e" /><path d="M-4 0l3 3 5-6" fill="none" stroke="#000e21" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></g>}
+          </g>
+        ))}
+        <g transform="translate(200 108)">
+          <circle r="34" fill="#000e21" />
+          <circle cy="-8" r="9" fill="#fff" />
+          <path d="M-16 17a16 14 0 0 1 32 0z" fill="#fff" />
+        </g>
+      </svg>
+    </div>
   );
 }
 
@@ -133,6 +159,25 @@ export default function Benefits() {
             body="Attending earns a participation certificate. Passing the assessment earns a completion certificate with its own QR code."
           >
             <CertificateArt />
+          </Tile>
+          <Tile
+            span="lg:col-span-5"
+            title="Quizzes and skill series"
+            body="GRAAS Skill Series for college students, Robo Lab for school students, and quizzes through the year for every member. Each one ends in a certificate."
+            href="/membership#engagement"
+            linkLabel="What you can do"
+          >
+            <QuizArt />
+          </Tile>
+          <Tile
+            span="lg:col-span-7"
+            delay={0.1}
+            title="Invite friends, earn points"
+            body="Every member has an invite link. Points come in when a friend becomes active, and can be used for GRAAS rewards."
+            href="/membership#engagement"
+            linkLabel="How points work"
+          >
+            <InviteArt />
           </Tile>
         </ul>
       </div>

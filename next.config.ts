@@ -37,7 +37,7 @@ const security = [
 ];
 
 /* Signed-in areas are never shown in search results. */
-const PRIVATE = ["/admin", "/account", "/chapter", "/studio", "/signin", "/forgot"];
+const PRIVATE = ["/admin", "/demo", "/account", "/chapter", "/studio", "/signin", "/forgot"];
 
 const nextConfig: NextConfig = {
   /* config options here */

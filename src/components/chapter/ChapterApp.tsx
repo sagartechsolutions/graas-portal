@@ -10,6 +10,8 @@ import ChangePassword from "@/components/member/ChangePassword";
 import { Receipt } from "@/components/member/AccountApp";
 import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips";
 import { ChapterCertificate } from "@/components/member/MemberDocs";
+import Awards, { useAwards } from "@/components/engage/Awards";
+import InviteRewards from "@/components/engage/InviteRewards";
 import Qr from "@/components/member/Qr";
 import { VerifyCard } from "@/components/member/Verify";
 import Icon, { IconTile } from "@/components/ui/Icon";
@@ -799,7 +801,11 @@ export default function ChapterApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [d, setD] = useState<D | null>(null);
   const [flash, setFlash] = useState("");
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(() => {
+    const t = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tab");
+    return t && ["students", "add", "events", "certificate", "awards", "invite", "details"].includes(t) ? t : "overview";
+  });
+  const awards = useAwards();
   const [submitErr, setSubmitErr] = useState("");
   const [sending, setSending] = useState(false);
   // A chapter login created or handed over by GRAAS starts with a first password from the email.
@@ -999,6 +1005,8 @@ export default function ChapterApp() {
                 ["add", "Add students"],
                 ["events", "Events"],
                 ["certificate", "Certificate"],
+                ["awards", "Awards"],
+                ["invite", "Invites and rewards"],
                 ["details", "Details and letter"],
               ].map(([id, t]) => (
                 <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)} className={`whitespace-nowrap rounded-full px-4 py-2 text-[0.95rem] font-semibold transition-colors ${tab === id ? "bg-ink text-white" : "text-ink2 hover:text-ink"}`}>
@@ -1097,13 +1105,17 @@ export default function ChapterApp() {
               <div className="grid gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
                   <h2 className="h-card !text-2xl">Chapter certificate</h2>
-                  <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-                    Print or save as PDF
-                  </button>
+                  {c.status === "approved" && c.certificate_issued_at && (
+                    <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+                      Print or save as PDF
+                    </button>
+                  )}
                 </div>
-                {c.status === "approved" ? <ChapterCertificate c={c} /> : <Note tone="bad">The certificate is not available while the chapter is suspended.</Note>}
+                {c.status === "approved" && !c.certificate_issued_at ? <AskCertificate c={c} reload={reload} /> : c.status === "approved" ? <ChapterCertificate c={c} /> : <Note tone="bad">The certificate is not available while the chapter is suspended.</Note>}
               </div>
             )}
+            {tab === "awards" && <Awards list={awards} only="chapter" />}
+            {tab === "invite" && <InviteRewards />}
             {tab === "details" && (
               <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
                 <div className="card p-5 sm:p-7">
@@ -1157,6 +1169,40 @@ function ChapterReceipts({ orders }: { orders: any[] }) {
 }
 
 /** Competitions, workshops, lectures, meetups and visits the chapter announces (GRAAS approves each one). */
+/* GRAAS issues the chapter certificate separately, after the chapter is approved. */
+function AskCertificate({ c, reload }: { c: any; reload: (m?: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <div className="card grid gap-4 p-6 sm:p-8">
+      <h3 className="h-card !text-xl">{c.certificate_requested_at ? "GRAAS is preparing your certificate" : "Ask GRAAS for the chapter certificate"}</h3>
+      {c.certificate_note && <Note tone="warn">GRAAS: {c.certificate_note}</Note>}
+      <p className="max-w-2xl text-ink2">
+        {c.certificate_requested_at
+          ? "Your chapter is approved and your request is with GRAAS. You get an email as soon as the certificate is issued, and it opens here, ready to print."
+          : "Your chapter is approved. The certificate is issued separately, once GRAAS has checked the chapter's details. Check that the college name, branch and coordinator are right under Details, then ask for it."}
+      </p>
+      {err && <Note tone="bad">{err}</Note>}
+      {!c.certificate_requested_at && (
+        <button
+          type="button"
+          className="btn btn-primary justify-self-start"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const { data } = await browserClient().rpc("chapter_request_certificate");
+            setBusy(false);
+            if (data?.ok) reload("GRAAS has your request for the certificate.");
+            else setErr(data?.error ?? "That did not work. Please try again.");
+          }}
+        >
+          {busy ? "Sending…" : "Ask for the certificate"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /* The chapter's public GRAAS page (the same page its certificate QR opens), to share with students and the college. */
 function ChapterPage({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);

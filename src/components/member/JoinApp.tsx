@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PledgeBox } from "./Pledge";
+import { clearInvite, keepInvite } from "@/lib/invite";
 import { browserClient, portal } from "@/lib/browser";
 import { inr } from "@/lib/money";
 import CountryState, { PHONE_HINT } from "./Region";
@@ -30,6 +31,7 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
   // Sign-up step 2: the details are kept here (not saved anywhere) until the emailed code is entered.
   const [pending, setPending] = useState<{ body: Record<string, unknown>; email: string; password: string; minutes: number } | null>(null);
   const [dob, setDob] = useState("");
+  const [invite] = useState(() => keepInvite(params.get("ref")));
   const plan = useMemo(() => plans.find((p) => p.code === code) ?? plans[0], [plans, code]);
   const individual = plan?.audience === "student" || plan?.audience === "professional";
 
@@ -82,7 +84,7 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
       guardian_phone: v("guardian_phone"),
       guardian_agree: f.get("guardian_agree") === "on",
       password,
-      ref: params.get("ref") ?? "",
+      ref: keepInvite(String(f.get("invite") ?? "")),
       accept: true,
       pledge: true,
       website_hp: v("website"),
@@ -118,6 +120,7 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
       return { ok: false, error: res.error ?? "Could not check the code. Please try again." };
     }
     const { error } = await browserClient().auth.signInWithPassword({ email: String(body.email), password });
+    clearInvite();
     router.push(error ? "/signin" : "/account?welcome=1");
     return { ok: true };
   }
@@ -266,6 +269,11 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
                     <input name="password2" className="field" type="password" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
                   </label>
                 </div>
+                <label className={`${lbl} max-w-xs`}>
+                  Invite code (optional)
+                  <input name="invite" className="field readout uppercase" defaultValue={invite} maxLength={12} autoComplete="off" />
+                  <span className="text-sm font-normal text-ink2">{invite ? "Added from the link you opened." : "If a GRAAS member invited you, add their code."}</span>
+                </label>
                 <div className="hidden" aria-hidden="true">
                   <label>
                     Website

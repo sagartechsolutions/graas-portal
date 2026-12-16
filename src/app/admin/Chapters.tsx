@@ -7,6 +7,7 @@ import { portal } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, downloadCsv, lbl, sb, small, type Tone } from "./shared";
 import { ChapterAdd, ChapterManage } from "./Manage";
+import { ChapterCertificate } from "@/components/member/MemberDocs";
 
 const STATUS: Record<string, [string, Tone]> = {
   draft: ["Being prepared", "plain"],
@@ -94,6 +95,18 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     if (r.slips.length) setSlips(r.slips);
     else setMsg({ tone: "bad", text: r.error ?? "Could not make the slip." });
     load();
+  }
+  const [cert, setCert] = useState(false);
+  async function certificate(action: "issue" | "withdraw") {
+    setMsg(null);
+    setBusy(true);
+    const { data, error } = await sb().rpc("staff_chapter_certificate", { p_id: c.id, p_action: action, p_note: note.trim() || null });
+    setBusy(false);
+    if (error || !data?.ok) return setMsg({ tone: "bad", text: data?.error ?? error?.message ?? "That did not work." });
+    setMsg({ tone: "good", text: action === "issue" ? "Certificate issued. The coordinator gets an email and can print it." : "Certificate withdrawn. The coordinator sees the reason." });
+    setNote("");
+    setCert(false);
+    onChanged();
   }
   const shown = rows.filter((r) => filter === "all" || r.status === filter || (filter === "notsent" && r.status === "active" && !r.login_sent_at));
   const counts = useMemo(() => rows.reduce((a: Record<string, number>, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {}), [rows]);
@@ -203,6 +216,29 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
         </div>
         {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
       </div>
+
+      {c.code && (
+        <div className="plate grid gap-4 p-5 sm:p-6 print:border-0 print:p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+            <div>
+              <p className="text-lg font-semibold">Chapter certificate</p>
+              <p className="text-sm text-ink2">
+                {c.certificate_issued_at
+                  ? `Issued on ${shortDate(c.certificate_issued_at)}. The coordinator can print it.`
+                  : `A separate approval: the coordinator cannot open the certificate until you issue it.${c.certificate_requested_at ? ` Asked for on ${shortDate(c.certificate_requested_at)}.` : ""}`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={c.certificate_issued_at ? "good" : "warn"}>{c.certificate_issued_at ? "Issued" : c.certificate_requested_at ? "Requested" : "Not issued"}</Badge>
+              <button type="button" className="btn btn-quiet !min-h-10" onClick={() => setCert(!cert)}>{cert ? "Hide" : "See the certificate"}</button>
+              {cert && c.certificate_issued_at && <button type="button" className="btn btn-quiet !min-h-10" onClick={() => window.print()}>Print</button>}
+              {c.status === "approved" && !c.certificate_issued_at && <button type="button" className="btn btn-go !min-h-10" disabled={busy} onClick={() => certificate("issue")}>Approve and issue</button>}
+              {c.certificate_issued_at && <button type="button" className="btn btn-quiet !min-h-10" disabled={busy} onClick={() => certificate("withdraw")}>Withdraw (reason above)</button>}
+            </div>
+          </div>
+          {cert && <ChapterCertificate c={c} />}
+        </div>
+      )}
 
       <div className="plate grid gap-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -343,13 +379,14 @@ export function Chapters() {
     ["submitted", "Waiting for approval"],
     ["students", "Approved, students waiting"],
     ["approved", "Approved"],
+    ["certificate", "Certificate to issue"],
     ["draft", "Being prepared"],
     ["rejected", "Sent back"],
     ["suspended", "Suspended"],
     ["removed", "Removed"],
   ];
   const shown = list.filter((c) => {
-    const inTab = tab === "removed" ? !!c.removed_at : c.removed_at ? false : tab === "students" ? c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0 : c.status === tab;
+    const inTab = tab === "removed" ? !!c.removed_at : c.removed_at ? false : tab === "students" ? c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0 : tab === "certificate" ? c.status === "approved" && !c.certificate_issued_at : c.status === tab;
     return inTab && (!q || `${c.institution} ${c.code ?? ""} ${c.city ?? ""} ${c.head_name ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   });
   return (
@@ -359,7 +396,7 @@ export function Chapters() {
       </p>
       <div className="flex flex-wrap gap-2">
         {tabs.map(([id, t]) => {
-          const n = id === "removed" ? list.filter((c) => c.removed_at).length : id === "students" ? list.filter((c) => !c.removed_at && c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0).length : list.filter((c) => !c.removed_at && c.status === id).length;
+          const n = id === "removed" ? list.filter((c) => c.removed_at).length : id === "students" ? list.filter((c) => !c.removed_at && c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0).length : id === "certificate" ? list.filter((c) => !c.removed_at && c.status === "approved" && !c.certificate_issued_at).length : list.filter((c) => !c.removed_at && c.status === id).length;
           return (
             <button key={id} type="button" onClick={() => setTab(id)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-ink text-white" : "bg-mist text-ink2 hover:text-ink"}`}>
               {t} ({n})

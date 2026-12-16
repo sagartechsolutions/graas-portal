@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { browserClient, isLeaving } from "@/lib/browser";
+import { realClient, isLeaving } from "@/lib/browser";
 
 /**
  * Watches who is signed in on this browser. If that person signs out (in this tab, another tab, or because the
@@ -10,7 +10,7 @@ import { browserClient, isLeaving } from "@/lib/browser";
  */
 export default function AuthWatch() {
   useEffect(() => {
-    const sb = browserClient();
+    const sb = realClient();
     let current: string | null | undefined;
     const { data } = sb.auth.onAuthStateChange((event, session) => {
       const id = session?.user?.id ?? null;

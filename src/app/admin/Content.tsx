@@ -1,5 +1,7 @@
 "use client";
 
+import { TypeTag } from "@/components/home/PostCard";
+import { UPDATE_TYPES, updateType } from "@/lib/updates";
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { browserClient } from "@/lib/browser";
@@ -7,8 +9,7 @@ import { longDate } from "@/lib/format";
 import { photoSrc } from "@/lib/photos";
 
 const sb = () => browserClient();
-const CATEGORIES = ["Announcement", "Membership", "Chapters", "Learning", "Events", "Industry", "Conference"];
-const SITE_PHOTOS = ["hero", "lab", "learn", "chapters", "compete", "industry", "assembly", "bluearm", "panel", "chip", "arduino", "rovers", "prototype", "chess", "printers", "drone", "hand", "engineer"];
+const SITE_PHOTOS = ["hero", "lab", "learn", "chapters", "compete", "industry", "assembly", "bluearm", "panel", "chip", "arduino", "rovers", "prototype", "chess", "printers", "drone", "hand", "engineer", "up-robo-lab", "up-portal", "up-chapters"];
 
 async function refreshSite(session: Session) {
   await fetch("/api/revalidate", { method: "POST", headers: { authorization: `Bearer ${session.access_token}` } }).catch(() => {});
@@ -45,8 +46,26 @@ const storagePath = (url: string) => {
 /* ---------- Updates ---------- */
 
 type PostRow = { id: string; slug: string; title: string; summary: string | null; body: string | null; category: string; cover_url: string | null; is_published: boolean; published_at: string };
-const blank = { id: "", slug: "", title: "", summary: "", body: "", category: "Announcement", cover_url: "", is_published: true };
+const blank = { id: "", slug: "", title: "", summary: "", body: "", category: "News", cover_url: "", is_published: true };
 type Draft = typeof blank;
+
+/** A hidden draft for the week, filled with what is already on the website: the last seven days' posts and the next events. */
+async function weeklyDraft(posts: PostRow[]): Promise<Draft> {
+  const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3);
+  const now = new Date(), back = (ist(now).getUTCDay() + 6) % 7;
+  const mon = new Date(now.getTime() - back * 86400e3), sun = new Date(mon.getTime() + 6 * 86400e3);
+  const since = now.getTime() - 7 * 86400e3;
+  const news = posts.filter((p) => p.is_published && p.category !== "Weekly update" && new Date(p.published_at).getTime() > since);
+  const { data } = await sb().rpc("public_events");
+  const next = ((data ?? []) as { title: string; starts_at: string }[]).filter((e) => { const t = new Date(e.starts_at).getTime(); return t > now.getTime() && t < now.getTime() + 21 * 86400e3; });
+  const list = (x: string[], empty: string) => (x.length ? x.map((t) => `• ${t}`).join("\n") : `• ${empty}`);
+  const title = `GRAAS weekly update: ${longDate(mon.toISOString())} to ${longDate(sun.toISOString())}`;
+  return {
+    ...blank, title, category: "Weekly update", is_published: false,
+    summary: "What happened at GRAAS this week, and what comes next.",
+    body: `This week\n${list(news.map((p) => p.title), "Write what happened this week")}\n\nComing up\n${list(next.map((e) => `${e.title}, ${longDate(e.starts_at)}`), "Write what comes next")}\n\nFrom our members\n• Write about a chapter, a project or an award\n\nTake part\n• Write the one thing members should do this week`,
+  };
+}
 
 function PostEditor({ draft, session, onDone }: { draft: Draft; session: Session; onDone: (saved: boolean) => void }) {
   const [d, setD] = useState<Draft>(draft);
@@ -97,12 +116,14 @@ function PostEditor({ draft, session, onDone }: { draft: Draft; session: Session
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={lbl}>
-          Category
+          Kind of update
           <select className="field" value={d.category} onChange={(e) => set("category", e.target.value)}>
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+            {!UPDATE_TYPES.some((t) => t.name === d.category) && <option>{d.category}</option>}
+            {UPDATE_TYPES.map((t) => (
+              <option key={t.slug}>{t.name}</option>
             ))}
           </select>
+          <span className="text-xs font-normal text-ink2">{updateType(d.category).about}</span>
         </label>
         <label className={lbl}>
           Cover photo from the site
@@ -207,9 +228,14 @@ export function Updates({ session, onShare }: { session: Session; onShare?: (p: 
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="max-w-2xl text-ink2">Announcements shown on the home page and the Updates page. The newest three appear on the home page.</p>
-        <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => setEdit(blank)}>
-          Write an update
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={async () => setEdit(await weeklyDraft(rows))}>
+            Start this week&apos;s update
+          </button>
+          <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => setEdit(blank)}>
+            Write an update
+          </button>
+        </div>
       </div>
       {err && <p role="alert" className="mt-3 font-semibold text-[#8f1a11]">{err}</p>}
       <ul className="mt-6 grid gap-3">
@@ -224,7 +250,8 @@ export function Updates({ session, onShare }: { session: Session; onShare?: (p: 
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{r.title}</p>
               <p className="text-sm text-ink2">
-                {r.category}, {longDate(r.published_at)}, {r.is_published ? "shown on website" : "hidden"}
+                <TypeTag name={r.category} className="mr-2 !py-0.5 !text-xs" />
+                {longDate(r.published_at)}, {r.is_published ? "shown on website" : "hidden"}
               </p>
             </div>
             {ask === r.id ? (

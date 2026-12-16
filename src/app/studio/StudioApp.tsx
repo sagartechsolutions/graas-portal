@@ -9,7 +9,10 @@ import HostEvents from "@/components/events/HostEvents";
 import { Tags } from "@/components/member/CareerProfile";
 import ChangePassword from "@/components/member/ChangePassword";
 import { SignupCodeCard, VerifyCard } from "@/components/member/Verify";
+import ExpertChat from "@/components/engage/ExpertChat";
+import InviteRewards from "@/components/engage/InviteRewards";
 import { browserClient, portal, signOutAndReset } from "@/lib/browser";
+import { clearInvite, keepInvite } from "@/lib/invite";
 import { inr } from "@/lib/money";
 import Loader from "@/components/site/Loader";
 
@@ -91,6 +94,11 @@ function SignUp({ onDone }: { onDone: (email: string, verify: boolean) => void }
       return { ok: false, error: r.error ?? "Could not check the code. Please try again." };
     }
     await sb().auth.signInWithPassword({ email: String(f.email).trim().toLowerCase(), password: f.password });
+    const invite = keepInvite(null);
+    if (invite) {
+      await sb().rpc("claim_referral", { p_code: invite });
+      clearInvite();
+    }
     onDone(String(f.email).trim().toLowerCase(), false);
     return { ok: true };
   }
@@ -276,9 +284,11 @@ export default function StudioApp() {
               <>
                 {!d.expert && <SwitchLogin email={session.user.email ?? ""} />}
                 {d.expert?.status === "rejected" && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 text-[#8f1a11]"><b>GRAAS:</b> {d.expert.staff_note ?? "The application was not approved."} You can update it and apply again.</p>}
+                {d.expert && <ExpertChat />}
                 <Apply d={d} reload={() => { setEdit(false); load(); }} />
               </>
             ) : d.expert.status === "pending" ? (
+              <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr] lg:items-start">
               <div className="card p-6 sm:p-8">
                 <p className="chip">
                   <span className="dot" /> Application received
@@ -289,6 +299,8 @@ export default function StudioApp() {
                   Edit my application
                 </button>
               </div>
+              <ExpertChat always />
+              </div>
             ) : d.expert.status === "paused" ? (
               <div className="card p-6 sm:p-8">
                 <h2 className="h-card !text-2xl">Hosting is paused</h2>
@@ -296,7 +308,11 @@ export default function StudioApp() {
               </div>
             ) : (
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                <div className="grid content-start gap-6">
                 <HostEvents mode="expert" events={d.events ?? []} reload={load} />
+                <ExpertChat />
+                <InviteRewards />
+                </div>
                 <aside className="grid content-start gap-4">
                   <div className="card p-5">
                     <p className="text-sm text-ink2">Ticket sales on GRAAS</p>

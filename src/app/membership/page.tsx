@@ -6,6 +6,7 @@ import JoinBand from "@/components/home/JoinBand";
 import MemberCard from "@/components/home/MemberCard";
 import Plans from "@/components/home/Plans";
 import RulesGlance from "@/components/home/RulesGlance";
+import Engage from "@/components/membership/Engage";
 import CardFan from "@/components/membership/CardFan";
 import Calculator from "@/components/membership/Calculator";
 import Compare from "@/components/membership/Compare";
@@ -161,6 +162,9 @@ export default async function Page() {
           </div>
         </div>
       </section>
+
+      {/* What there is to do, win and earn */}
+      <Engage />
 
       {/* Side by side */}
       <section id="compare" className="section scroll-mt-20 bg-mist">

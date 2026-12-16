@@ -8,7 +8,8 @@ import { EV_STATUS, EventBody, fmtWhen, priceLine } from "@/components/events/Ev
 import EventForm from "@/components/events/EventForm";
 import { Registrations } from "@/components/events/HostEvents";
 import { inr } from "@/lib/money";
-import { Badge, Msg, refreshSite, sb, small, type Tone } from "./shared";
+import { ExpertReview } from "./ExpertReview";
+import { Badge, Msg, navParams, refreshSite, sb, small, type Tone } from "./shared";
 import Loader from "@/components/site/Loader";
 
 const TONE: Record<string, Tone> = { pending: "warn", awaiting_fee: "warn", approved: "good", rejected: "bad", paused: "plain", cancelled: "bad", completed: "plain", removed: "bad", draft: "plain" };
@@ -17,7 +18,9 @@ const HOST: Record<string, string> = { graas: "GRAAS", chapter: "Chapter", exper
 /** Events, experts and expert payouts. */
 export function Events({ session, role }: { session: Session; role: string }) {
   const [d, setD] = useState<any>(null);
-  const [view, setView] = useState<"events" | "experts" | "payouts">("events");
+  const [view, setView] = useState<"events" | "experts" | "payouts">(() => (navParams("events").view === "experts" ? "experts" : "events"));
+  const [review, setReview] = useState<string | null>(null);
+  const [todo, setTodo] = useState<any>({});
   const [filter, setFilter] = useState("pending");
   const [open, setOpen] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
@@ -30,6 +33,8 @@ export function Events({ session, role }: { session: Session; role: string }) {
   const load = useCallback(async () => {
     const { data } = await sb().rpc("staff_events");
     setD(data ?? { events: [], experts: [] });
+    const t = await sb().rpc("staff_todo");
+    setTodo(t.data ?? {});
   }, []);
   useEffect(() => {
     load();
@@ -53,12 +58,6 @@ export function Events({ session, role }: { session: Session; role: string }) {
     await refreshSite(session);
     load();
   }
-  async function expert(x: any, action: string) {
-    const { data } = await sb().rpc("staff_expert_action", { p_user: x.user_id, p_action: action, p_note: note || null });
-    setMsg(data?.ok ? { tone: "good", text: `${x.full_name}: ${data.status}.` } : { tone: "bad", text: data?.error ?? "Could not do that." });
-    setNote("");
-    load();
-  }
   async function payout(e: any, ref: string, on: string) {
     const { data } = await sb().rpc("staff_record_payout", { p_event: e.id, p_reference: ref, p_paid_on: on || null });
     setMsg(data?.ok ? { tone: "good", text: `Payout of ${inr(data.net_paise)} recorded for ${e.title}.` } : { tone: "bad", text: data?.error ?? "Could not record." });
@@ -79,6 +78,7 @@ export function Events({ session, role }: { session: Session; role: string }) {
         }}
       />
     );
+  if (review) return <ExpertReview id={review} onBack={() => { setReview(null); load(); }} onChanged={load} />;
   const pendingExperts = (d?.experts ?? []).filter((x: any) => x.status === "pending").length;
   const share = events.filter((e) => e.host_type === "expert" && e.money?.model === "ticket_share" && ["approved", "completed", "paused"].includes(e.status));
   return (
@@ -177,16 +177,14 @@ export function Events({ session, role }: { session: Session; role: string }) {
           <p className="plate p-6 text-ink2">No expert applications yet. Experts apply at graas.org.in/studio.</p>
         ) : (
           <div className="grid gap-3">
-            <label className="grid gap-1 text-sm font-semibold">
-              Note (needed to decline; sent to the applicant)
-              <input className="field" value={note} onChange={(e) => setNote(e.target.value)} />
-            </label>
+            <p className="text-ink2">Open an application to see the full profile, ask the applicant questions, tick your checks and then decide.</p>
             {(d.experts as any[]).map((x) => (
               <div key={x.user_id} className="plate grid gap-2 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-lg font-semibold">
-                      {x.full_name} <Badge tone={x.status === "approved" ? "good" : x.status === "pending" ? "warn" : "plain"}>{x.status}</Badge>
+                      {x.full_name} <Badge tone={x.status === "approved" ? "good" : x.status === "pending" ? "warn" : "plain"}>{x.status}</Badge>{" "}
+                      {todo.expert_waiting?.[x.user_id] ? <Badge tone="ink">New message</Badge> : (todo.expert_asked ?? []).includes(x.user_id) && x.status === "pending" ? <Badge>Waiting for their answer</Badge> : null}
                     </p>
                     <p className="text-ink2">{[x.headline, x.organisation, x.designation].filter(Boolean).join(" · ")}</p>
                     <p className="text-sm text-ink2">
@@ -202,28 +200,9 @@ export function Events({ session, role }: { session: Session; role: string }) {
                     </p>
                   </div>
                   {isEvents && (
-                    <div className="flex flex-wrap gap-2">
-                      {x.status !== "approved" && (
-                        <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => expert(x, "approve")}>
-                          Approve
-                        </button>
-                      )}
-                      {["pending", "approved", "paused"].includes(x.status) && (
-                        <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => expert(x, "reject")}>
-                          Decline
-                        </button>
-                      )}
-                      {x.status === "approved" && (
-                        <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => expert(x, "pause")}>
-                          Pause
-                        </button>
-                      )}
-                      {x.status === "paused" && (
-                        <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={() => expert(x, "resume")}>
-                          Resume
-                        </button>
-                      )}
-                    </div>
+                    <button type="button" className={`btn ${x.status === "pending" ? "btn-go" : "btn-quiet"} !min-h-10 !py-2`} onClick={() => { setReview(x.user_id); window.scrollTo({ top: 0 }); }}>
+                      {x.status === "pending" ? "Review and chat" : "Open"}
+                    </button>
                   )}
                 </div>
                 {x.bio && <p className="whitespace-pre-line text-sm">{x.bio}</p>}

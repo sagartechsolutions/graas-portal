@@ -190,7 +190,7 @@ declare u uuid := (select auth.uid()); p public.profiles; v text := upper(btrim(
 begin
   if u is null then return private.err(null, 'Please sign in again.'); end if;
   select * into p from public.profiles where id = u for update;
-  if p.referred_by is not null then return private.err('code', 'Your invite is already recorded.'); end if;
+  if private.inviter_of(u) is not null then return private.err('code', 'Your invite is already recorded.'); end if;
   if p.created_at < now() - interval '14 days' then return private.err('code', 'An invite code can be added only in the first 14 days.'); end if;
   if v !~ '^[A-Z0-9]{6,12}$' then return private.err('code', 'Check the code. It has 8 letters and numbers.'); end if;
   if not private.rate_ok('invite_code', 20, 60) then return private.err('code', 'Too many tries. Please wait an hour.'); end if;

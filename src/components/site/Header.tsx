@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion, useScroll, useSpring } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { browserClient } from "@/lib/browser";
+import { realClient } from "@/lib/browser";
 import { NAV, PROGRAMS } from "@/lib/site";
 import Logo from "./Logo";
 
@@ -26,14 +26,14 @@ export default function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   useEffect(() => {
-    const sb = browserClient();
+    const sb = realClient();
     sb.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
     const { data } = sb.auth.onAuthStateChange((_e, session) => setSignedIn(!!session));
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
     if (!signedIn) return;
-    browserClient()
+    realClient()
       .rpc("my_role")
       .then(({ data }) => {
         if (data?.staff && !data?.member) setHome({ href: "/admin", label: "Admin" });

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import JoinBand from "@/components/home/JoinBand";
+import { TypeTag } from "@/components/home/PostCard";
+import { updateType } from "@/lib/updates";
 import Photo from "@/components/ui/Photo";
 import { getPost, getPosts } from "@/lib/data";
 import { longDate } from "@/lib/format";
@@ -38,7 +40,9 @@ async function Article({ params }: Pick<PageProps<"/updates/[slug]">, "params">)
   return (
     <article>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink2">
-        <span className="rounded-full bg-go-soft px-2.5 py-0.5 font-semibold text-go-deep">{post.category}</span>
+        <Link href={`/updates?type=${updateType(post.category).slug}`} aria-label={`More ${post.category} updates`}>
+          <TypeTag name={post.category} />
+        </Link>
         <time dateTime={post.published_at}>{longDate(post.published_at)}</time>
       </p>
       <h1 className="h-section mt-4">{post.title}</h1>

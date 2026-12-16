@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { IDLE_MS, IDLE_WARN_MS, browserClient, clearActive, isLeaving, isOwnDevice, lastActive, markActive, setOwnDevice, signOutAndReset } from "@/lib/browser";
+import { IDLE_MS, IDLE_WARN_MS, realClient, clearActive, isLeaving, isOwnDevice, lastActive, markActive, setOwnDevice, signOutAndReset } from "@/lib/browser";
 
 /**
  * Signs a person out after 30 minutes without activity, unless they marked this browser as their own device.
@@ -17,7 +17,7 @@ export default function IdleGuard() {
   const [left, setLeft] = useState<number | null>(null); // milliseconds until sign-out while the warning shows
 
   useEffect(() => {
-    const sb = browserClient();
+    const sb = realClient();
     const out = () => {
       if (!isLeaving()) void signOutAndReset("/signin?idle=1");
     };

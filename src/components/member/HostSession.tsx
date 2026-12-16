@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExpertFields } from "@/app/studio/StudioApp";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
+import ExpertChat from "@/components/engage/ExpertChat";
 import Loader from "@/components/site/Loader";
 
 /* Host a session, from any member login: a request to become a GRAAS host (webinars, lectures, workshops,
@@ -62,6 +63,7 @@ export default function HostSession({ a, school }: { a: any; school?: boolean })
           {st && <span className={`relative mt-4 inline-flex rounded-full px-3 py-1 text-sm font-semibold ${st.cls}`}>{st.text}</span>}
         </div>
 
+        {x && x.status !== "approved" && <ExpertChat always={x.status === "pending"} />}
         {x?.status === "pending" && !edit && (
           <div className="card grid gap-3 p-6">
             <p className="font-semibold">Your request is with GRAAS.</p>

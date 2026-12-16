@@ -19,6 +19,10 @@ import { Opportunities } from "./Opportunities";
 import { Events } from "./Events";
 import { Documents } from "./Documents";
 import { People } from "./Record";
+import { Awards, type AwardDraft } from "./Awards";
+import { Demo } from "./Demo";
+import { Quizzes } from "./Quizzes";
+import { MyInvites, Rewards } from "./Rewards";
 import Loader from "@/components/site/Loader";
 
 type PlanRow = {
@@ -568,8 +572,9 @@ function Settings({ session }: { session: Session }) {
 }
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
-  { title: "Overview", items: [["dashboard", "Dashboard"]] },
+  { title: "Overview", items: [["dashboard", "Dashboard"], ["demo", "See the portal as"]] },
   { title: "Membership", items: [["members", "Members"], ["people", "All users"], ["documents", "Documents and checks"], ["chapters", "Chapters"], ["changes", "Type changes"], ["payments", "Payments and refunds"], ["plans", "Plans and fees"], ["coupons", "Coupons"], ["gateway", "Payment gateway"]] },
+  { title: "Engagement", items: [["quizzes", "Quizzes"], ["rewards", "Invites and rewards"], ["awards", "Awards"], ["myinvites", "My invite link"]] },
   { title: "Website", items: [["updates", "Updates"], ["gallery", "Gallery"], ["policies", "Rules and policies"], ["pledge", "Member pledge"]] },
   { title: "Platform", items: [["events", "Events and experts"], ["opportunities", "Opportunities"]] },
   { title: "People", items: [["leads", "Enquiries"], ["helpdesk", "Help requests"]] },
@@ -582,6 +587,8 @@ export default function AdminApp() {
   const [role, setRole] = useState<string | null | undefined>(undefined);
   const [tab, setTabState] = useState("dashboard");
   const [navKey, setNavKey] = useState(0);
+  const [award, setAward] = useState<AwardDraft>(null);
+  const [todo, setTodo] = useState<Record<string, number>>({});
   const [prefill, setPrefill] = useState<{ subject: string; body: string } | null>(null);
 
   // Every move between sections goes through the address (/admin?tab=members&status=active), so dashboard cards can
@@ -608,6 +615,13 @@ export default function AdminApp() {
     const { data } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+  // Small counts beside the menu: what is waiting for a person at GRAAS.
+  useEffect(() => {
+    if (!role) return;
+    sb().rpc("staff_todo").then(({ data }) => {
+      if (data) setTodo({ events: Math.max(data.events ?? 0, data.expert_replies ?? 0), rewards: data.rewards ?? 0, chapters: data.chapters ?? 0 });
+    });
+  }, [role, navKey]);
   useEffect(() => {
     if (!session) return setRole(undefined);
     sb()
@@ -662,10 +676,19 @@ export default function AdminApp() {
     pledge: role === "super_admin",
     opportunities: is("moderator", "membership_desk"),
     events: is("event_manager", "finance"),
+    demo: true,
+    quizzes: is("event_manager", "communications", "moderator"),
+    rewards: is("communications", "membership_desk", "support"),
+    awards: is("communications", "membership_desk", "chapter_manager", "event_manager"),
+    myinvites: true,
     mylogin: true,
   };
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter(([id]) => allowed[id]) })).filter((g) => g.items.length);
   const current = allowed[tab] ? tab : "dashboard";
+  const giveAward = (d: AwardDraft) => {
+    setAward(d);
+    setTab("awards");
+  };
   const title = GROUPS.flatMap((g) => g.items).find(([id]) => id === current)?.[1];
 
   return (
@@ -690,12 +713,12 @@ export default function AdminApp() {
         <nav aria-label="Admin sections">
           <label className="grid gap-1 text-sm font-semibold lg:hidden">
             Section
-            <select className="field" value={current} onChange={(e) => setTab(e.target.value)}>
+            <select className="field" value={current} onChange={(e) => { setAward(null); setTab(e.target.value); }}>
               {groups.map((g) => (
                 <optgroup key={g.title} label={g.title}>
                   {g.items.map(([id, label]) => (
                     <option key={id} value={id}>
-                      {label}
+                      {label}{todo[id] ? ` (${todo[id]})` : ""}
                     </option>
                   ))}
                 </optgroup>
@@ -709,8 +732,9 @@ export default function AdminApp() {
                 <ul className="mt-1 grid gap-0.5">
                   {g.items.map(([id, label]) => (
                     <li key={id}>
-                      <button type="button" aria-current={current === id ? "page" : undefined} onClick={() => setTab(id)} className={`w-full rounded-xl px-3 py-2 text-left text-[0.95rem] font-medium transition-colors ${current === id ? "bg-ink text-white" : "hover:bg-cobalt-soft"}`}>
+                      <button type="button" aria-current={current === id ? "page" : undefined} onClick={() => { setAward(null); setTab(id); }} className={`w-full rounded-xl px-3 py-2 text-left text-[0.95rem] font-medium transition-colors ${current === id ? "bg-ink text-white" : "hover:bg-cobalt-soft"}`}>
                         {label}
+                        {todo[id] ? <span className="float-right rounded-full bg-go px-2 text-sm font-semibold text-ink" aria-label={`${todo[id]} waiting`}>{todo[id]}</span> : null}
                       </button>
                     </li>
                   ))}
@@ -749,6 +773,11 @@ export default function AdminApp() {
           {current === "pledge" && <PledgeEditor />}
           {current === "opportunities" && <Opportunities session={session} />}
           {current === "events" && <Events session={session} role={role} />}
+          {current === "demo" && <Demo />}
+          {current === "quizzes" && <Quizzes session={session} role={role} onAward={allowed.awards ? giveAward : undefined} />}
+          {current === "rewards" && <Rewards session={session} role={role} onAward={allowed.awards ? giveAward : undefined} />}
+          {current === "awards" && <Awards role={role} draft={award} />}
+          {current === "myinvites" && <MyInvites />}
           {current === "mylogin" && <MyLogin email={session.user.email ?? ""} />}
           {current === "messages" && <Messages role={role} />}
           {current === "broadcast" && <Broadcast key={prefill?.subject ?? "new"} prefill={prefill} onSent={() => setPrefill(null)} />}

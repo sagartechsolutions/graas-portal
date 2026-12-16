@@ -5,8 +5,18 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 let client: SupabaseClient | null = null;
 const STORAGE_KEY = "graas-staff";
 
+/* The staff demo (/demo) shows the real screens with sample people. While it is open, browserClient() hands out a
+   stand-in that never touches the database. The sign-in guards keep using the real connection (realClient). */
+let demo: SupabaseClient | null = null;
+export const setDemo = (c: SupabaseClient | null) => {
+  demo = c;
+};
+
 /** Browser client for signed-in staff. Row-level security in the database decides what each role can do. */
 export function browserClient() {
+  return demo ?? realClient();
+}
+export function realClient() {
   client ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_KEY!, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: STORAGE_KEY },
   });
@@ -63,8 +73,10 @@ export function lastActive() {
  * person on the same browser. A full page load throws all of that away. Every sign-out button must use this.
  */
 export async function signOutAndReset(to = "/") {
+  // "Sign out" inside the demo only leaves the demo. A sign-out after inactivity is always real.
+  if (demo && !to.includes("idle=1")) return window.location.assign("/admin?tab=demo");
   leaving = true;
-  const sb = browserClient();
+  const sb = realClient();
   try {
     const { error } = await sb.auth.signOut();
     // Offline or server trouble: still forget the session on this browser.

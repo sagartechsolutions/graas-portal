@@ -108,6 +108,22 @@ export async function getProfileOptions(): Promise<ProfileOptionsData> {
   }
 }
 
+export type RewardRules = { enabled: boolean; points: Record<string, number> };
+
+/** How many points each action earns, as set in Admin, Invites and rewards. */
+export async function getRewardRules(): Promise<RewardRules> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("settings");
+  try {
+    const { data } = await publicClient().from("site_settings").select("value").eq("key", "rewards").maybeSingle();
+    const v = data?.value as Partial<RewardRules> | undefined;
+    return { enabled: !!v && v.enabled !== false, points: v?.points ?? {} };
+  } catch {
+    return { enabled: false, points: {} };
+  }
+}
+
 export type Graascon = { year: number; dates: string | null; venue: string | null; cfp_url: string | null };
 
 export async function getGraascon(): Promise<Graascon> {

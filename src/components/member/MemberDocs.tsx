@@ -21,7 +21,7 @@ import { SchoolCertificate, SchoolIdBack, SchoolIdFront, SchoolParticipation, Sc
  */
 
 let frameCache: { bands: string; corners: string; bg: string } | null = null;
-function certFrame() {
+export function certFrame() {
   if (frameCache) return frameCache;
   frameCache = {
     bands: bandD(13, 11.5, 284, 11.5, 2.3, 7, 4) + bandD(13, 198.5, 284, 198.5, 2.3, 7, 4) + bandD(11.5, 13, 11.5, 197, 2.3, 7, 4) + bandD(285.5, 13, 285.5, 197, 2.3, 7, 4),

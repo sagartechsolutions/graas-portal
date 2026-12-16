@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Alert, SignupCodeCard } from "@/components/member/Verify";
 import Icon, { IconTile } from "@/components/ui/Icon";
 import { browserClient, portal } from "@/lib/browser";
+import { clearInvite, keepInvite } from "@/lib/invite";
 import Loader from "@/components/site/Loader";
 
 const lbl = "grid gap-1.5 text-[0.95rem] font-medium";
@@ -81,6 +82,11 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
       return { ok: false, error: r.error ?? "Could not check the code. Please try again." };
     }
     const s = await browserClient().auth.signInWithPassword({ email: String(body.email), password });
+    const invite = keepInvite(null);
+    if (invite && !s.error) {
+      await browserClient().rpc("claim_referral", { p_code: invite });
+      clearInvite();
+    }
     router.push(s.error ? "/signin" : `/chapter?kind=${kind}`);
     return { ok: true };
   }

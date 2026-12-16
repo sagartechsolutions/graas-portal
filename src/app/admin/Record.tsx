@@ -797,6 +797,15 @@ function Activity({ r }: { r: any }) {
           )}
         />
       </Plate>
+      {r.engagement && (
+        <Plate title="Points, quizzes and awards" note={`${r.engagement.points} points`}>
+          <div className="grid gap-5 xl:grid-cols-3">
+            <List items={r.engagement.awards} empty="No awards yet." render={(x) => <span><b className="font-semibold">{x.title}</b>, {shortDate(x.awarded_on)}{x.withdrawn_at ? " (withdrawn)" : ""}</span>} />
+            <List items={r.engagement.quizzes} empty="No quiz taken yet." render={(x) => <span><b className="font-semibold">{x.title}</b>, {x.score} of {x.total}{x.merit ? ", merit" : ""}, {shortDate(x.on)}</span>} />
+            <List items={r.engagement.ledger} empty="No points yet." render={(x) => <span><b className="readout font-semibold">{x.points > 0 ? "+" : ""}{x.points}</b> {x.note}, {shortDate(x.created_at)}</span>} />
+          </div>
+        </Plate>
+      )}
       <Plate title="People invited">
         <List items={r.referrals} empty="Nobody has joined with this person's invite code yet." render={(x) => <span>{x.full_name}, joined {shortDate(x.created_at)}</span>} />
       </Plate>
