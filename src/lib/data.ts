@@ -77,13 +77,13 @@ export async function getPublicChapters(): Promise<PublicChapter[]> {
   }
 }
 
-export type OrgInfo = { name: string; email: string | null; phone: string | null; address: string | null };
+export type OrgInfo = { name: string; email: string | null; phone: string | null; address: string | null; linkedin?: string | null; instagram?: string | null; youtube?: string | null; facebook?: string | null };
 
 export async function getOrg(): Promise<OrgInfo> {
   "use cache";
   cacheLife("minutes");
   cacheTag("settings");
-  const base: OrgInfo = { name: "Global Robotics And Automation Society", email: "connect@graas.org.in", phone: null, address: null };
+  const base: OrgInfo = { name: "Global Robotics And Automation Society", email: "connect@graas.org.in", phone: null, address: null, linkedin: "https://www.linkedin.com/company/graas-global-robotics-and-automation-society", instagram: "https://www.instagram.com/graas.org.in" };
   try {
     const { data } = await publicClient().from("site_settings").select("value").eq("key", "org").maybeSingle();
     return { ...base, ...((data?.value as Partial<OrgInfo>) ?? {}) };

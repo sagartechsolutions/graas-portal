@@ -4,6 +4,7 @@ import PreRegister from "@/components/home/PreRegister";
 import { FaqList } from "@/components/sections/Blocks";
 import Icon, { IconTile } from "@/components/ui/Icon";
 import { getOrg } from "@/lib/data";
+import { socialLinks } from "@/lib/social";
 
 export const metadata: Metadata = { title: "Contact", description: "Write to GRAAS about membership, chapters, industry partnerships or GRAASCON." };
 
@@ -15,6 +16,7 @@ export default async function Page() {
     ...(org.phone ? [{ icon: "phone", title: "Phone or WhatsApp", value: org.phone, href: `tel:${org.phone.replace(/\s/g, "")}`, note: "Working days, 10 am to 6 pm." }] : []),
     ...(org.address ? [{ icon: "pin", title: "Address", value: org.address, href: undefined as string | undefined, note: "" }] : []),
   ];
+  const social = socialLinks(org);
   return (
     <>
       <section className="relative overflow-hidden">
@@ -44,6 +46,22 @@ export default async function Page() {
                 </span>
               </li>
             ))}
+            {social.length > 0 && (
+              <li className="card flex items-start gap-4 p-5">
+                <IconTile name="people" tone="green" />
+                <span className="min-w-0">
+                  <span className="block text-sm text-ink2">Follow GRAAS</span>
+                  <span className="flex flex-wrap gap-x-4 gap-y-1">
+                    {social.map((s) => (
+                      <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-go decoration-2 underline-offset-4">
+                        {s.label}
+                      </a>
+                    ))}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-ink2">Posts and reels on robotics and automation.</span>
+                </span>
+              </li>
+            )}
           </ul>
         </div>
         <div className="shell grid gap-3 pb-6 sm:grid-cols-2 xl:grid-cols-4">

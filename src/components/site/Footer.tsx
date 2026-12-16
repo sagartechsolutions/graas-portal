@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { getOrg } from "@/lib/data";
 import { ORG, PROGRAMS } from "@/lib/site";
+import { socialLinks } from "@/lib/social";
 import Logo from "./Logo";
 
 const cols = [
@@ -9,7 +11,8 @@ const cols = [
   { title: "Rules and policies", links: [{ href: "/policies/membership-rules", label: "Membership rules" }, { href: "/policies/code-of-conduct", label: "Code of conduct" }, { href: "/policies/refund-policy", label: "Refunds" }, { href: "/policies/terms", label: "Terms of use" }, { href: "/policies/privacy", label: "Privacy" }] },
 ];
 
-export default function Footer() {
+export default async function Footer() {
+  const social = socialLinks(await getOrg());
   return (
     <footer className="mt-auto bg-ink text-white">
       <div className="shell grid gap-8 py-10 lg:grid-cols-[1.4fr_2fr]">
@@ -19,6 +22,21 @@ export default function Footer() {
           <Link href="/join" className="btn btn-light mt-7">
             Become a member
           </Link>
+          {social.length > 0 && (
+            <div className="mt-8">
+              <p className="text-sm font-semibold text-white/55">Follow GRAAS</p>
+              <ul className="mt-3 flex flex-wrap gap-2.5">
+                {social.map((s) => (
+                  <li key={s.key}>
+                    <a href={s.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-white/25 px-4 text-[0.95rem] font-medium text-white/90 transition-colors hover:border-white hover:text-white">
+                      {s.label}
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-8 md:grid-cols-4">
           {cols.map((c) => (

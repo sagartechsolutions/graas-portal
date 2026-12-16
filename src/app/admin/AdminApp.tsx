@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { browserClient, markActive, setOwnDevice, signOutAndReset } from "@/lib/browser";
 import { OwnDeviceBox } from "@/components/member/SignInForm";
 import { LEAD_KINDS } from "@/lib/site";
+import { SOCIAL, socialUrl } from "@/lib/social";
 import { Gallery, Updates } from "./Content";
 import { Dashboard } from "./Dashboard";
 import { Activity, Helpdesk, Policies, Staff } from "./Desk";
@@ -521,6 +522,8 @@ function Settings({ session }: { session: Session }) {
   const put = (set: typeof setOrg, k: string) => (v: string) => set((o) => ({ ...o, [k]: v.trim() === "" ? null : v }));
 
   async function save() {
+    const wrong = SOCIAL.find((s) => str(org, s.key) && !socialUrl(s.key, org[s.key]));
+    if (wrong) return setState(`Check the ${wrong.label} address. It should look like ${wrong.example}`);
     setState("Saving…");
     const stamp = { updated_by: session.user.id };
     const a = await sb().from("site_settings").update({ value: org, ...stamp }).eq("key", "org");
@@ -541,6 +544,13 @@ function Settings({ session }: { session: Session }) {
         <Field label="Registration number (optional)" value={str(org, "registration_no")} onChange={put(setOrg, "registration_no")} />
         <Field label="GSTIN (only if GRAAS is registered for GST)" value={str(org, "gstin")} onChange={put(setOrg, "gstin")} />
         <p className="text-xs text-ink2">These appear on the receipts members download.</p>
+      </div>
+      <div className="plate grid gap-3 p-5">
+        <h3 className="text-xl font-semibold">GRAAS on other sites</h3>
+        {SOCIAL.map((s) => (
+          <Field key={s.key} label={s.label} hint={s.example} value={str(org, s.key)} onChange={put(setOrg, s.key)} />
+        ))}
+        <p className="text-xs text-ink2">Shown at the foot of every page and on Contact. Leave a box empty to hide that link.</p>
       </div>
       <div className="plate grid gap-3 p-5">
         <h3 className="text-xl font-semibold">Membership</h3>
