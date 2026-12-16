@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import PasswordInput from "@/components/ui/PasswordInput";
 import { SKILLS } from "@/lib/suggest";
 import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
@@ -145,11 +146,11 @@ function SignUp({ onDone }: { onDone: (email: string, verify: boolean) => void }
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={lbl}>
           Password
-          <input className="field" type="password" minLength={8} maxLength={72} value={f.password ?? ""} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" {...bad("password")} />
+          <PasswordInput minLength={8} maxLength={72} value={f.password ?? ""} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" {...bad("password")} />
         </label>
         <label className={lbl}>
           Type it again
-          <input className="field" type="password" maxLength={72} value={f.password2 ?? ""} onChange={(e) => set("password2", e.target.value)} autoComplete="new-password" {...bad("password2")} />
+          <PasswordInput maxLength={72} value={f.password2 ?? ""} onChange={(e) => set("password2", e.target.value)} autoComplete="new-password" {...bad("password2")} />
         </label>
       </div>
       <label className="flex items-start gap-3 text-[0.95rem]">

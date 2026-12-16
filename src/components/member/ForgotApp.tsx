@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import { normPhone } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -174,12 +175,12 @@ export default function ForgotApp() {
               </label>
               <label className={lbl}>
                 New password
-                <input name="password" type="password" className="field" autoComplete="new-password" minLength={8} maxLength={72} {...bad("password")} />
+                <PasswordInput name="password" autoComplete="new-password" minLength={8} maxLength={72} {...bad("password")} />
                 <span className="text-sm font-normal text-ink2">At least 8 characters.</span>
               </label>
               <label className={lbl}>
                 Type it again
-                <input name="password2" type="password" className="field" autoComplete="new-password" maxLength={72} {...bad("password2")} />
+                <PasswordInput name="password2" autoComplete="new-password" maxLength={72} {...bad("password2")} />
               </label>
               {err && (
                 <span id="forgot-error">

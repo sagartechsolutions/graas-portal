@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -261,12 +262,12 @@ export default function JoinApp({ plans: allPlans, options }: { plans: Plan[]; o
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className={lbl}>
                     Password
-                    <input name="password" className="field" type="password" autoComplete="new-password" minLength={8} maxLength={72} required {...bad("password")} />
+                    <PasswordInput name="password" autoComplete="new-password" minLength={8} maxLength={72} required {...bad("password")} />
                     <span className="text-sm font-normal text-ink2">At least 8 characters. You sign in with your email and this password.</span>
                   </label>
                   <label className={lbl}>
                     Type it again
-                    <input name="password2" className="field" type="password" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
+                    <PasswordInput name="password2" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
                   </label>
                 </div>
                 <label className={`${lbl} max-w-xs`}>

@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -56,7 +57,7 @@ export default function SignInForm() {
           </label>
           <label className="grid gap-1.5 text-[0.95rem] font-medium">
             Password
-            <input name="password" type="password" className="field" autoComplete="current-password" required />
+            <PasswordInput name="password" autoComplete="current-password" required />
           </label>
           <OwnDeviceBox />
           {err && (

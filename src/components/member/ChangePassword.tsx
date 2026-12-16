@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import { useState } from "react";
 import { portal } from "@/lib/browser";
 
@@ -30,15 +31,15 @@ export default function ChangePassword({ email, className = "", compact = false 
       <div className={`grid gap-3 ${compact ? "" : "sm:grid-cols-3"}`}>
         <label className="grid gap-1 text-sm font-medium">
           Current password
-          <input name="current" type="password" className="field" autoComplete="current-password" required />
+          <PasswordInput name="current" autoComplete="current-password" required />
         </label>
         <label className="grid gap-1 text-sm font-medium">
           New password
-          <input name="password" type="password" className="field" autoComplete="new-password" minLength={8} maxLength={72} required />
+          <PasswordInput name="password" autoComplete="new-password" minLength={8} maxLength={72} required />
         </label>
         <label className="grid gap-1 text-sm font-medium">
           Type it again
-          <input name="password2" type="password" className="field" autoComplete="new-password" maxLength={72} required />
+          <PasswordInput name="password2" autoComplete="new-password" maxLength={72} required />
         </label>
       </div>
       {msg && <p className={`text-sm font-semibold ${msg.ok ? "text-go-deep" : "text-[#8f1a11]"}`}>{msg.text}</p>}

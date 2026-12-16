@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import PasswordInput from "@/components/ui/PasswordInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { portal } from "@/lib/browser";
 import { phoneHref, phoneText } from "@/lib/format";
@@ -940,7 +941,7 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <label className={lbl}>
             Set a temporary password (when the person cannot sign in, after you have checked who they are)
-            <input className="field !min-h-10 max-w-sm" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" />
+            <PasswordInput wrap="max-w-sm" className="field !min-h-10" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" />
           </label>
           <button type="button" className={small} onClick={setPassword} disabled={pw.length < 8}>
             Set password

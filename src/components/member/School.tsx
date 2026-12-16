@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import PasswordInput from "@/components/ui/PasswordInput";
 import { useState } from "react";
 import { browserClient, portal } from "@/lib/browser";
 import { normPhone } from "@/lib/format";
@@ -307,7 +308,7 @@ function SchoolPassword() {
       ).map(([name, label, ac]) => (
         <label key={name} className={lbl}>
           {label}
-          <input name={name} type="password" className="field" autoComplete={ac} maxLength={72} required />
+          <PasswordInput name={name} autoComplete={ac} maxLength={72} required />
         </label>
       ))}
       <button className="btn btn-ghost justify-self-start" disabled={busy}>

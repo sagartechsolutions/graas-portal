@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import PasswordInput from "@/components/ui/PasswordInput";
 import type { Session } from "@supabase/supabase-js";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -1056,15 +1057,15 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
           <h2 className="h-card !text-2xl">Change password</h2>
           <label className={lbl}>
             Current password
-            <input name="current_password" type="password" className="field" autoComplete="current-password" maxLength={72} required />
+            <PasswordInput name="current_password" autoComplete="current-password" maxLength={72} required />
           </label>
           <label className={lbl}>
             New password
-            <input name="new_password" type="password" className="field" autoComplete="new-password" minLength={8} maxLength={72} required />
+            <PasswordInput name="new_password" autoComplete="new-password" minLength={8} maxLength={72} required />
           </label>
           <label className={lbl}>
             Type the new password again
-            <input name="new_password2" type="password" className="field" autoComplete="new-password" maxLength={72} required />
+            <PasswordInput name="new_password2" autoComplete="new-password" maxLength={72} required />
           </label>
           <div className="flex flex-wrap items-center gap-4">
             <button className="btn btn-ghost" disabled={pwBusy}>
@@ -1182,12 +1183,12 @@ function FirstPassword({ a, done }: { a: Account; done: () => void }) {
         <form onSubmit={save} className="card mt-7 grid gap-4 p-6 shadow-[var(--shadow-card)] sm:p-8" noValidate>
           <label className={lbl}>
             New password
-            <input name="password" type="password" className="field" autoComplete="new-password" minLength={8} maxLength={72} required {...bad("password")} />
+            <PasswordInput name="password" autoComplete="new-password" minLength={8} maxLength={72} required {...bad("password")} />
             <span className="text-sm font-normal text-ink2">At least 8 characters. Do not reuse the first password from {slip ? "your login slip" : "the email"}.</span>
           </label>
           <label className={lbl}>
             Type it again
-            <input name="password2" type="password" className="field" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
+            <PasswordInput name="password2" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
           </label>
           {!again && (
           <label className="flex items-start gap-3 text-[0.95rem]">

@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import PasswordInput from "@/components/ui/PasswordInput";
 import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -1281,11 +1282,11 @@ function CoordinatorFirstPassword({ done }: { done: () => void }) {
         <form onSubmit={save} className="card mt-7 grid gap-4 p-6 sm:p-8" noValidate>
           <label className="grid gap-1.5 font-medium">
             New password
-            <input name="password" type="password" className="field" autoComplete="new-password" minLength={8} maxLength={72} required />
+            <PasswordInput name="password" autoComplete="new-password" minLength={8} maxLength={72} required />
           </label>
           <label className="grid gap-1.5 font-medium">
             Type it again
-            <input name="password2" type="password" className="field" autoComplete="new-password" maxLength={72} required />
+            <PasswordInput name="password2" autoComplete="new-password" maxLength={72} required />
           </label>
           <label className="flex items-start gap-3 text-[0.95rem]">
             <input type="checkbox" name="accept" className="mt-1 h-5 w-5 accent-[#067a2e]" />

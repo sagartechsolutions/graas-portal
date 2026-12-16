@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { browserClient, markActive, setOwnDevice, signOutAndReset } from "@/lib/browser";
@@ -93,7 +94,7 @@ function SignIn() {
           </label>
           <label className="grid gap-1.5 font-semibold">
             Password
-            <input name="password" type="password" className="field" autoComplete="current-password" required />
+            <PasswordInput name="password" autoComplete="current-password" required />
           </label>
           <OwnDeviceBox />
           {err && (

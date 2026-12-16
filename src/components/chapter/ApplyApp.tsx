@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -187,11 +188,11 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
                 </label>
                 <label className={lbl}>
                   Password
-                  <input name="password" className="field" type="password" autoComplete="new-password" minLength={8} maxLength={72} required {...bad("password")} />
+                  <PasswordInput name="password" autoComplete="new-password" minLength={8} maxLength={72} required {...bad("password")} />
                 </label>
                 <label className={lbl}>
                   Type it again
-                  <input name="password2" className="field" type="password" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
+                  <PasswordInput name="password2" autoComplete="new-password" maxLength={72} required {...bad("password2")} />
                 </label>
               </div>
               <div className="hidden" aria-hidden="true">

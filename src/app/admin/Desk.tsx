@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import PasswordInput from "@/components/ui/PasswordInput";
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { portal } from "@/lib/browser";
@@ -277,7 +278,7 @@ export function Staff({ session }: { session: Session }) {
         </label>
         <label className={lbl}>
           First password (they change it after signing in)
-          <input name="password" type="password" className="field !min-h-10" autoComplete="new-password" minLength={8} required />
+          <PasswordInput name="password" className="field !min-h-10" autoComplete="new-password" minLength={8} required />
         </label>
         <div className="sm:col-span-2">
           <button className="btn btn-go !min-h-10 !py-2" disabled={busy}>

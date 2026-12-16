@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import { useCallback, useEffect, useState } from "react";
 import { portal } from "@/lib/browser";
 import { Msg, lbl, sb, small } from "./shared";
@@ -104,7 +105,7 @@ export function PinSetup({ hasPin, onDone, onCancel }: { hasPin: boolean; onDone
             </label>
             <label className={lbl}>
               Your account password
-              <input name="password" type="password" className="field" autoComplete="current-password" />
+              <PasswordInput name="password" autoComplete="current-password" />
             </label>
             <PinInput name="new_pin" label="New 6-digit PIN" hint="Not all the same digit, and not in order like 123456." />
             <PinInput name="new_pin2" label="Type the PIN again" />
