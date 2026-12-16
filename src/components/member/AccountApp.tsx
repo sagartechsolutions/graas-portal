@@ -14,7 +14,7 @@ import { STATUS_LABEL, effectiveStatus, inr, shortDate } from "@/lib/money";
 import { normPhone, phoneText } from "@/lib/format";
 import CountryState, { PHONE_HINT } from "./Region";
 import type { Plan } from "@/lib/site";
-import { EMPTY_OPTIONS, GuardianFields, ORG_LABEL, PersonFields, ROLE_HINT, ROLE_LABEL, initials, isIndividual, isMinor, isSchoolCourse, isSchoolStudent, removePhoto, uploadPhoto, usePhoto, type ProfileOptions } from "./Details";
+import { EMPTY_OPTIONS, GuardianFields, ORG_LABEL, PersonFields, ROLE_HINT, ROLE_LABEL, initials, isIndividual, isMinor, isSchoolCourse, isSchoolStudent, removePhoto, sendPhoto, uploadPhoto, usePhoto, type ProfileOptions } from "./Details";
 import { planFee } from "./JoinApp";
 import CareerProfile from "./CareerProfile";
 import { Certificate, IdCards, PledgeCertificate } from "./MemberDocs";
@@ -23,6 +23,7 @@ import Resume from "./Resume";
 import Documents from "./Documents";
 import HostSession from "./HostSession";
 import ProfileHome from "./ProfileHome";
+import { AskedNote, AsksBanner, ChangesProvider, ChangeState, FixedDetails, useFixed } from "./Fixed";
 import { SchoolDetails, SchoolHome } from "./School";
 import { LabCertificate } from "./SchoolDocs";
 import { useLab } from "@/components/lab/useLab";
@@ -872,6 +873,28 @@ function PhotoCard({ a, reload }: { a: Account; reload: (msg?: string) => void }
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const org = a.membership && !isIndividual(a.membership.plan?.audience);
+  const { c, reload: again } = useFixed();
+  const fixed = !!c && !c.photo_open;
+  const sent = c?.requests.some((r) => r.kind === "photo" && r.status === "pending");
+  async function send(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy(true);
+    setErr("");
+    const problem = await sendPhoto(p.id, file, "");
+    setBusy(false);
+    if (problem) return setErr(problem);
+    await again();
+  }
+  async function askRemove() {
+    if (!window.confirm(org ? "Ask GRAAS to take your logo off your member ID and certificate?" : "Ask GRAAS to take your photo off your member ID and certificate?")) return;
+    setBusy(true);
+    const { data } = await sb().rpc("change_request_save", { p_kind: "photo", p_after: { remove: true } });
+    setBusy(false);
+    if (!data?.ok) return setErr(data?.error ?? "Could not send this. Please try again.");
+    await again();
+  }
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -882,6 +905,7 @@ function PhotoCard({ a, reload }: { a: Account; reload: (msg?: string) => void }
     setBusy(false);
     if (problem) return setErr(problem);
     reload(org ? "Logo saved. It now appears on your member ID and certificate." : "Photo saved. It now appears on your member ID and certificate.");
+    again();
   }
   async function remove() {
     setBusy(true);
@@ -891,7 +915,8 @@ function PhotoCard({ a, reload }: { a: Account; reload: (msg?: string) => void }
     reload(org ? "Logo removed." : "Photo removed.");
   }
   return (
-    <div className="card flex flex-wrap items-center gap-5 p-6 sm:p-8">
+    <div className="card grid gap-4 p-6 sm:p-8">
+    <div className="flex flex-wrap items-center gap-5">
       <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl bg-mist ring-1 ring-line">
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -908,6 +933,24 @@ function PhotoCard({ a, reload }: { a: Account; reload: (msg?: string) => void }
             : "A clear, recent photo of your face, looking at the camera. It is shown on your member ID and certificate, and cropped to a square."}{" "}
           JPG, PNG or WebP.
         </p>
+        {fixed ? (
+          <>
+            <p className="flex items-start gap-2 text-sm font-medium">
+              <Icon name="lock" size={16} className="mt-0.5 shrink-0" /> Fixed after approval. GRAAS checks a new one before it replaces this.
+            </p>
+            {!sent && (
+              <div className="flex flex-wrap items-center gap-3">
+                <label className={`btn btn-ghost !min-h-10 cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
+                  {busy ? "Sending…" : org ? "Send a new logo to GRAAS" : "Send a new photo to GRAAS"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={send} disabled={busy} />
+                </label>
+                <button type="button" className="link text-sm" onClick={askRemove} disabled={busy}>
+                  Ask to remove it
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
         <div className="flex flex-wrap items-center gap-3">
           <label className={`btn btn-primary !min-h-10 cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>
             {busy ? "Saving…" : url ? "Change" : org ? "Upload logo" : "Upload photo"}
@@ -919,14 +962,20 @@ function PhotoCard({ a, reload }: { a: Account; reload: (msg?: string) => void }
             </button>
           )}
         </div>
+        )}
+        {!fixed && a.membership && !url && <p className="text-sm text-ink2">Choose it well: {c && c.level > 1 ? "once you add it" : "after approval"}, only GRAAS can replace it.</p>}
         {err && <Notice tone="bad">{err}</Notice>}
       </div>
+    </div>
+      {fixed && <AskedNote kind="photo" />}
+      {fixed && <ChangeState kind="photo" />}
     </div>
   );
 }
 
 function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) {
   const p = a.profile;
+  const { c: fixed, reload: again } = useFixed();
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [pw, setPw] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [pwBusy, setPwBusy] = useState(false);
@@ -945,6 +994,7 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
     if (data?.ok) {
       setMsg({ tone: "good", text: phone !== p.phone && p.phone_verified_at ? "Saved. Confirm your new number on WhatsApp from the Overview tab." : "Saved." });
       reload();
+      again();
     } else setMsg({ tone: "bad", text: data?.error ?? "Could not save." });
   }
   async function changePassword(e: React.FormEvent<HTMLFormElement>) {
@@ -976,6 +1026,32 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
     t.setUTCFullYear(t.getUTCFullYear() - 5);
     return t.toISOString().slice(0, 10);
   })();
+  // After approval the important details are shown, not typed (level 2), or only the name is (level 1: someone who holds a
+  // GRAAS certificate but has no running membership). Anything still empty can be filled in once.
+  const level = fixed?.level ?? 0;
+  const orgLabel = kind === "student" ? "School, college or institute" : (ORG_LABEL[kind] ?? "Organisation");
+  const myCourse = (a.options ?? EMPTY_OPTIONS).courses.find((x) => x.name === p.course);
+  const askPerson = isIndividual(kind) && (level < 2 || !p.gender || (kind === "student" && (!p.course || (!!myCourse?.branches && !isSchoolCourse(p.course) && !p.branch))));
+  const askGuardian = minor && (level < 2 || !p.guardian_name || !p.guardian_phone || !p.guardian_consent_at);
+  const nameInput = (
+    <label className={lbl}>
+      Full name
+      <input name="full_name" className="field" defaultValue={p.full_name ?? ""} maxLength={80} required />
+    </label>
+  );
+  const orgInput = (
+    <label className={lbl}>
+      {orgLabel}
+      <input name="organisation" className="field" defaultValue={p.organisation ?? ""} maxLength={120} />
+    </label>
+  );
+  const roleInput = kind !== "student" && (
+    <label className={lbl}>
+      {ROLE_LABEL[kind] ?? "Designation"}
+      <input name="designation" className="field" defaultValue={p.designation ?? ""} maxLength={120} placeholder={ROLE_HINT[kind]} />
+    </label>
+  );
+  if (!fixed) return <Loader size="card" label="Your details" />;
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div className="grid content-start gap-5">
@@ -989,13 +1065,45 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
         <input className="field bg-mist" value={p.email ?? ""} readOnly aria-label="Sign-in email" />
         <ChangeEmail a={a} done={(t) => reload(t)} />
       </div>
+      {level > 0 && (
+        <div className="card p-6 sm:p-8">
+          <FixedDetails
+            kind="details"
+            userId={p.id}
+            rows={
+              level === 1
+                ? [["Full name", p.full_name], ["Date of birth", p.dob && shortDate(p.dob)]]
+                : [
+                    ["Full name", p.full_name],
+                    ["Date of birth", p.dob && shortDate(p.dob)],
+                    [orgLabel, p.organisation],
+                    [ROLE_LABEL[kind] ?? "Designation", kind === "student" ? null : p.designation],
+                    ["Gender", isIndividual(kind) ? p.gender : null],
+                    ["Course", kind === "student" ? (p.course === "Other" ? p.course_other || p.course : p.course) : null],
+                    ["Branch", kind === "student" ? (p.branch === "Other" ? p.branch_other || p.branch : p.branch) : null],
+                    ["Parent or guardian", minor && p.guardian_name ? `${p.guardian_name}${p.guardian_phone ? `, ${phoneText(p.guardian_phone)}` : ""}` : null],
+                  ]
+            }
+          >
+            {nameInput}
+            {p.dob && (
+              <label className={lbl}>
+                Date of birth
+                <input name="dob" type="date" className="field" defaultValue={p.dob} min="1920-01-01" max={latestDob} />
+              </label>
+            )}
+            {level === 2 && orgInput}
+            {level === 2 && roleInput}
+            {level === 2 && isIndividual(kind) && <PersonFields audience={kind} options={a.options ?? EMPTY_OPTIONS} initial={p} lbl={lbl} allowSchool={maySchool} />}
+            {level === 2 && minor && p.guardian_name && <GuardianFields initial={p} lbl={lbl} />}
+          </FixedDetails>
+        </div>
+      )}
       <form onSubmit={save} className="card grid content-start gap-4 p-6 sm:p-8" noValidate>
-        <h2 className="h-card !text-2xl">Your details</h2>
+        <h2 className="h-card !text-2xl">{level === 2 ? "Contact and other details" : "Your details"}</h2>
+        {level === 2 && <p className="-mt-2 text-ink2">You can change these yourself at any time.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className={lbl}>
-            Full name
-            <input name="full_name" className="field" defaultValue={p.full_name ?? ""} maxLength={80} required />
-          </label>
+          {level === 0 && nameInput}
           <label className={lbl}>
             <span className="flex flex-wrap items-center gap-2">
               Mobile number (WhatsApp) {a.channels?.whatsapp && <Verified on={!!p.phone_verified_at} />}
@@ -1009,17 +1117,22 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
             <input name="city" className="field" defaultValue={p.city ?? ""} maxLength={80} />
           </label>
           <CountryState country={p.country} state={p.state} lbl={lbl} />
-          <label className={lbl}>
-            {kind === "student" ? "School, college or institute" : (ORG_LABEL[kind] ?? "Organisation")}
-            <input name="organisation" className="field" defaultValue={p.organisation ?? ""} maxLength={120} />
-          </label>
-          {kind !== "student" && (
+          {(level < 2 || !p.organisation) && orgInput}
+          {(level < 2 || !p.designation) && roleInput}
+          {level === 2 && kind === "student" && !askPerson && myCourse && (
             <label className={lbl}>
-              {ROLE_LABEL[kind] ?? "Designation"}
-              <input name="designation" className="field" defaultValue={p.designation ?? ""} maxLength={120} placeholder={ROLE_HINT[kind]} />
+              {isSchoolCourse(p.course) ? "Class" : "Year of study"}
+              <select name="study_year" className="field" defaultValue={myCourse.years.includes(p.study_year) ? p.study_year : ""}>
+                <option value="" disabled>
+                  Choose
+                </option>
+                {myCourse.years.map((y) => (
+                  <option key={y}>{y}</option>
+                ))}
+              </select>
             </label>
           )}
-          {isIndividual(kind) && (
+          {isIndividual(kind) && (level === 0 || !p.dob) && (
             <label className={lbl}>
               Date of birth
               {p.dob ? (
@@ -1035,8 +1148,8 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
               )}
             </label>
           )}
-          {isIndividual(kind) && <PersonFields audience={kind} options={a.options ?? EMPTY_OPTIONS} initial={p} lbl={lbl} allowSchool={maySchool} />}
-          {minor && <GuardianFields initial={p} lbl={lbl} withAgree={!p.guardian_consent_at} />}
+          {askPerson && <PersonFields audience={kind} options={a.options ?? EMPTY_OPTIONS} initial={p} lbl={lbl} allowSchool={maySchool} />}
+          {askGuardian && <GuardianFields initial={p} lbl={lbl} withAgree={!p.guardian_consent_at} />}
           <label className={`${lbl} sm:col-span-2`}>
             <span>
               Website <span className="font-normal text-ink2">(optional)</span>
@@ -1048,7 +1161,7 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
           <button className="btn btn-primary">Save details</button>
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
         </div>
-        <p className="text-sm text-ink2">Your member ID and certificate always show the details saved here. The certificate is issued once every detail and your photo are in.</p>
+        <p className="text-sm text-ink2">{level === 2 ? "Anything still empty above can be filled in once. After that, GRAAS changes it on your request." : "Check these before you save: your member ID and certificate show them, and after approval only GRAAS can change them."}</p>
       </form>
       </div>
       <div className="grid content-start gap-5">
@@ -1534,6 +1647,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
   };
 
   return (
+    <ChangesProvider>
     <section className="min-h-[70vh] bg-mist">
       <div className="shell grid gap-6 py-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:py-8">
         <aside className="print:hidden">
@@ -1601,6 +1715,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
               {needPhone && <VerifyCard kind="phone" target={phoneText(a.profile.phone)} required={a.channels?.phone_required} onDone={() => reload("Your WhatsApp number is confirmed. Account updates will come there too.")} />}
             </div>
           )}
+          {current !== "profile" && <AsksBanner kinds={["details", "photo", "expert"]} go={(k) => (k === "expert" ? router.push("/studio") : open("profile"))} />}
           {(current === "overview" || current === "home") && m && !school && !a.profile.pledged_at && (
             <div id="take-pledge" className="mb-5 print:hidden">
               <TakePledge name={a.profile.full_name ?? ""} onDone={(msg) => reload(msg)} />
@@ -1704,6 +1819,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
         </div>
       </div>
     </section>
+    </ChangesProvider>
   );
 }
 

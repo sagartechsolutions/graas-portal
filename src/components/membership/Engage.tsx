@@ -7,7 +7,7 @@ import { getRewardRules } from "@/lib/data";
 import { LEVELS } from "@/lib/levels";
 import { SKILL_PARTS } from "@/lib/skills";
 
-const RULES: [string, string][] = [["invite_active", "A person you invited becomes an active member"], ["invite_chapter", "A chapter you invited is approved"], ["invite_expert", "An expert you invited is approved"], ["skill", "You complete the Skill Series"], ["quiz_merit", "You earn a Certificate of Merit"], ["quiz", "You take a quiz"]];
+const RULES: [string, string][] = [["invite_active", "A person you invited becomes a paid member"], ["invite_free", "A person you invited becomes a free member"], ["invite_chapter", "A chapter you invited is approved"], ["invite_expert", "An expert you invited is approved"], ["skill", "You complete the Skill Series"], ["quiz_merit", "You earn a Certificate of Merit"], ["quiz", "You take a quiz"]];
 const USES: [string, string][] = [["sparkle", "Merchandise and gifts"], ["mic", "Passes to paid sessions"], ["trophy", "A physical trophy"], ["certificate", "Special certificates"]];
 
 export function SkillArt() {

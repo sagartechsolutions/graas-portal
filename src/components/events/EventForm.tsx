@@ -37,6 +37,8 @@ export default function EventForm({ mode, initial, onDone, onCancel }: { mode: M
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   const bad = (k: string) => (err?.field === k ? { "aria-invalid": true as const } : {});
   const lockedPrice = !!initial?.id && ["approved", "paused", "awaiting_fee"].includes(initial?.status) && mode !== "staff";
+  // Once an approved event has started, only its joining link can still be changed.
+  const [started] = useState(() => lockedPrice && new Date(initial.starts_at).getTime() <= Date.now());
 
   async function save(draft: boolean) {
     setBusy(true);
@@ -45,9 +47,32 @@ export default function EventForm({ mode, initial, onDone, onCancel }: { mode: M
     const { data, error } = await browserClient().rpc("host_event_save", { p: body });
     setBusy(false);
     if (error || !data?.ok) return setErr({ field: data?.field, error: data?.error ?? "Could not save. Please check the details." });
+    if (lockedPrice) return onDone(data.requested ? "Sent to GRAAS. The event stays as it is until GRAAS approves the change." : "Saved.");
     onDone(mode === "staff" ? `Saved (${data.ref}).` : draft ? "Saved as a draft." : `Sent to GRAAS for approval (${data.ref}). You get an email when it is published.`);
   }
   const lbl = "grid gap-1.5 font-medium";
+  if (started)
+    return (
+      <div className="card grid gap-5 p-6 sm:p-8">
+        <div>
+          <h2 className="h-card !text-2xl">{initial.title}</h2>
+          <p className="text-ink2">This event has started, so its details are fixed: certificates are made from them. You can still change the joining link.</p>
+        </div>
+        <label className={lbl}>
+          Joining link
+          <input className="field" maxLength={400} value={f.join_link ?? ""} onChange={(e) => set("join_link", e.target.value)} placeholder="https://" {...bad("join_link")} />
+        </label>
+        {err && <p role="alert" className="rounded-xl bg-[#fff1ef] px-4 py-3 font-medium text-[#8f1a11]">{err.error}</p>}
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => save(false)}>
+            {busy ? "Saving…" : "Save the link"}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div className="card grid gap-6 p-6 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -65,6 +90,11 @@ export default function EventForm({ mode, initial, onDone, onCancel }: { mode: M
           Cancel
         </button>
       </div>
+      {lockedPrice && (
+        <p className="rounded-2xl bg-mist px-5 py-4">
+          <b className="font-semibold">GRAAS has approved this event.</b> <span className="text-ink2">Place, joining link, seats and the last date to register change as soon as you save. Any other change goes to GRAAS first, and the event stays as it is until it is approved.</span>
+        </p>
+      )}
       <fieldset className="grid gap-2">
         <legend className="font-medium">Type</legend>
         <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-4">
@@ -188,6 +218,14 @@ export default function EventForm({ mode, initial, onDone, onCancel }: { mode: M
         <input type="checkbox" className="h-5 w-5 accent-[#067a2e]" checked={f.certificate !== false} onChange={(e) => set("certificate", e.target.checked)} />
         Attendees get a GRAAS participation certificate (after attendance is marked)
       </label>
+      {lockedPrice && (
+        <label className={lbl}>
+          <span>
+            Why should it change? <span className="text-sm font-normal text-ink2">(optional, GRAAS reads it)</span>
+          </span>
+          <input className="field" maxLength={300} value={f.reason ?? ""} onChange={(e) => set("reason", e.target.value)} placeholder="For example: the speaker is free only on the next day" />
+        </label>
+      )}
       {err && (
         <p role="alert" className="rounded-xl border border-[#c2261a] bg-[#fff1ef] px-4 py-3 font-medium text-[#8f1a11]">
           {err.error}
@@ -195,7 +233,7 @@ export default function EventForm({ mode, initial, onDone, onCancel }: { mode: M
       )}
       <div className="flex flex-wrap gap-3">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => save(false)}>
-          {busy ? "Saving…" : mode === "staff" ? "Save and publish" : "Send to GRAAS for approval"}
+          {busy ? "Saving…" : mode === "staff" ? "Save and publish" : lockedPrice ? "Save the change" : "Send to GRAAS for approval"}
         </button>
         {mode !== "staff" && (!initial?.id || initial?.status === "draft") && (
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => save(true)}>

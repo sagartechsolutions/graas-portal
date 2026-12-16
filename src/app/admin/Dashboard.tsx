@@ -179,7 +179,7 @@ export function Dashboard({ go, can, role }: { go: Go; can: (tab: string) => boo
   const [study, setStudy] = useState("course");
   const [place, setPlace] = useState("state");
   const [money, setMoney] = useState("plans");
-  const [extra, setExtra] = useState({ docs: 0, experts: 0, sessions: 0, opps: 0 });
+  const [extra, setExtra] = useState({ docs: 0, experts: 0, sessions: 0, opps: 0, changes: 0 });
 
   const open = useCallback((tab: string, params?: Record<string, string>) => (can(tab) ? () => go(tab, params) : undefined), [can, go]);
 
@@ -193,13 +193,14 @@ export function Dashboard({ go, can, role }: { go: Go; can: (tab: string) => boo
 
   const loadNow = useCallback(async () => {
     const n = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
-    const [a, b, docs, experts, sessions, opps] = await Promise.all([
+    const [a, b, docs, experts, sessions, opps, waiting] = await Promise.all([
       sb().rpc("staff_dashboard"),
       sb().rpc("staff_dashboard_insights", { p_days: days }),
       n(sb().from("member_documents").select("id", { count: "exact", head: true }).eq("verify_status", "requested")),
       n(sb().from("experts").select("user_id", { count: "exact", head: true }).eq("status", "pending")),
       n(sb().from("events").select("id", { count: "exact", head: true }).eq("status", "pending")),
       n(sb().from("opportunities").select("id", { count: "exact", head: true }).eq("status", "pending")),
+      sb().rpc("staff_todo"),
     ]);
     setD(a.data);
     if (b.error || !b.data?.ok) setErr(b.data?.error ?? b.error?.message ?? "The charts could not be loaded.");
@@ -207,7 +208,7 @@ export function Dashboard({ go, can, role }: { go: Go; can: (tab: string) => boo
       setErr("");
       setX(b.data);
     }
-    setExtra({ docs, experts, sessions, opps });
+    setExtra({ docs, experts, sessions, opps, changes: waiting.data?.changes ?? 0 });
     setBusy(false);
   }, [days]);
   useEffect(() => {
@@ -256,6 +257,7 @@ export function Dashboard({ go, can, role }: { go: Go; can: (tab: string) => boo
   const todo: { n: number; label: string; tab: string; params?: Record<string, string> }[] = d
     ? [
         { n: d.pending_approval, label: "applications to verify", tab: "members", params: { status: "pending_approval" } },
+        { n: extra.changes, label: "change requests to decide", tab: "corrections" },
         { n: extra.docs, label: "certificates to verify", tab: "documents", params: { status: "requested" } },
         { n: d.chapters_waiting ?? 0, label: "chapter applications to approve", tab: "chapters" },
         { n: d.roster_waiting ?? 0, label: "chapter students to approve", tab: "chapters" },

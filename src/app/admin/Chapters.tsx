@@ -6,6 +6,7 @@ import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips
 import { portal } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, downloadCsv, lbl, sb, small, type Tone } from "./shared";
+import { AskFor } from "./Corrections";
 import { ChapterAdd, ChapterManage } from "./Manage";
 import { ChapterCertificate } from "@/components/member/MemberDocs";
 
@@ -16,6 +17,8 @@ const STATUS: Record<string, [string, Tone]> = {
   rejected: ["Sent back", "bad"],
   suspended: ["Suspended", "bad"],
 };
+/** What happened to a student after approval. The free seat stays used in every one of these cases. */
+const rowBadge = (r: any): [string, Tone] => (r.status !== "active" ? (ROW[r.status] ?? [r.status, "plain"]) : !r.user_id ? ["Account deleted", "plain"] : r.membership?.status === "suspended" ? ["Deactivated", "bad"] : r.membership?.status === "cancelled" ? ["Cancelled", "plain"] : ROW.active);
 const ROW: Record<string, [string, Tone]> = {
   pending: ["Waiting for approval", "warn"],
   awaiting_payment: ["Needs payment", "warn"],
@@ -38,11 +41,13 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
   const [busy, setBusy] = useState(false);
   const [letter, setLetter] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
+  const [free, setFree] = useState<{ seats: number; used: number; waiting: number; left: number; next_on: string | null } | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await sb().from("chapter_members").select("*, membership:memberships(member_no,status), profile:profiles!chapter_members_user_id_fkey(must_change_password,photo_updated_at)").eq("chapter_id", c.id).neq("status", "removed").order("created_at");
     setRows(data ?? []);
-  }, [c.id]);
+    if (c.kind === "college") sb().rpc("staff_chapter_slots", { p_id: c.id }).then(({ data: x }) => setFree(x?.free ?? null));
+  }, [c.id, c.kind]);
   useEffect(() => {
     Promise.resolve().then(load);
     if (c.letter_path)
@@ -110,7 +115,6 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
   }
   const shown = rows.filter((r) => filter === "all" || r.status === filter || (filter === "notsent" && r.status === "active" && !r.login_sent_at));
   const counts = useMemo(() => rows.reduce((a: Record<string, number>, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {}), [rows]);
-  const freeUsed = rows.filter((r) => r.seat === "free" && !["rejected", "failed"].includes(r.status)).length;
 
   return (
     <div className="grid gap-5">
@@ -141,8 +145,8 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
             ["Sent to GRAAS", c.submitted_at ? shortDate(c.submitted_at) : "—"],
             ["Approved", c.approved_at ? shortDate(c.approved_at) : "—"],
             ["Valid until", c.valid_until ? shortDate(c.valid_until) : "—"],
-            ["Free seats", c.kind === "school" ? "Every student" : `${freeUsed} of ${c.free_seats ?? 15} used`],
-            ["Students", `${rows.length} on the list, ${counts.active ?? 0} members`],
+            ["Free seats", c.kind === "school" ? "Every student" : free ? `${free.used} of ${free.seats} used, ${free.left} left${free.waiting ? `, ${free.waiting} waiting for approval` : ""}${c.approved_at && free.next_on ? `. New ones on ${shortDate(free.next_on)}, after renewal` : ""}` : "Counting"],
+            ["Students", `${rows.length} on the list, ${rows.filter((r) => rowBadge(r)[0] === "Member").length} members`],
           ].map(([k, v]) => (
             <div key={k}>
               <dt className="text-xs text-ink2">{k}</dt>
@@ -160,6 +164,12 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
           )}
           {c.decision_reason && <span className="text-sm text-ink2">Last reason given: {c.decision_reason}</span>}
         </div>
+        {c.status === "approved" && (
+          <div className="grid gap-2">
+            <p className="text-sm text-ink2">The coordinator cannot change the approved letter or details. You can ask for a new one; the answer comes to Change requests.</p>
+            <AskFor target={c.id} kinds={[["letter", "Ask for a new letter"], ["chapter", "Ask to correct the details"]]} />
+          </div>
+        )}
         {c.staff_note && <p className="whitespace-pre-line rounded-xl bg-mist px-4 py-3 text-sm">{c.staff_note}</p>}
         <label className={lbl}>
           Note or reason (the coordinator sees a reason when you send back or suspend)
@@ -200,6 +210,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                   Set
                 </button>
               </span>
+              <span className="max-w-xs text-xs font-normal text-ink2">A seat is used once you approve the student. Removing, deactivating or deleting the student does not give it back. To make an exception, raise this number.</span>
             </label>
           )}
           {["approved", "suspended"].includes(c.status) && (
@@ -315,9 +326,9 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                     {r.roll_no ? `, roll ${r.roll_no}` : ""}
                   </td>
                   <td className="p-2.5 text-ink2">{r.guardian_name ? `${r.guardian_name}, ${r.guardian_phone ?? ""}` : "—"}</td>
-                  <td className="p-2.5">{r.seat === "free" ? "Free" : r.seat === "paid" ? "Paid by chapter" : "Pays self"}</td>
+                  <td className="p-2.5">{r.seat === "free" ? "Free" : r.seat === "self" ? "Pays self" : ["pending", "awaiting_payment"].includes(r.status) ? "Beyond free seats" : "Paid by college"}</td>
                   <td className="p-2.5">
-                    <Badge tone={ROW[r.status]?.[1]}>{ROW[r.status]?.[0] ?? r.status}</Badge>
+                    <Badge tone={rowBadge(r)[1]}>{rowBadge(r)[0]}</Badge>
                     {r.status === "active" && <span className="mt-1 block text-xs text-ink2">{r.login_sent_at ? `Login ${r.login_id ? "given" : "sent"} ${shortDate(r.login_sent_at)}` : r.login_id ? "Waiting for a login slip" : r.login_error ? `Not sent: ${r.login_error}` : "Sending…"}</span>}
                     {r.status === "active" && r.profile && <span className="block text-xs text-ink2">{r.profile.must_change_password ? "Not signed in yet" : "Signed in"}{r.profile.photo_updated_at ? ", photo added" : ""}</span>}
                     {(r.reason || (r.status === "failed" && r.login_error)) && <span className="mt-1 block text-xs text-[#8f1a11]">{r.reason ?? r.login_error}</span>}

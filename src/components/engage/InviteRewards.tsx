@@ -51,7 +51,8 @@ export default function InviteRewards({ staff = false }: { staff?: boolean }) {
     }
   };
   const earn = [
-    ["A person joins as a member with your link", pts.invite_active],
+    ["A person joins with your link and pays the membership fee", pts.invite_active],
+    ["A person joins with your link on a free membership", pts.invite_free],
     ["A college or school chapter you invited is approved", pts.invite_chapter],
     ["An expert you invited is approved", pts.invite_expert],
     ["You take a GRAAS quiz", pts.quiz],

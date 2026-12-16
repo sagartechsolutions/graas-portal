@@ -8,6 +8,7 @@ import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import ExpertChat from "@/components/engage/ExpertChat";
 import Loader from "@/components/site/Loader";
+import { AskedNote, ChangeState, useFixed } from "./Fixed";
 
 /* Host a session, from any member login: a request to become a GRAAS host (webinars, lectures, workshops,
    live sessions). GRAAS approves the host first, then each session. Approved hosts run their sessions from
@@ -33,6 +34,8 @@ export default function HostSession({ a, school }: { a: any; school?: boolean })
   const [d, setD] = useState<any>(null);
   const [edit, setEdit] = useState(false);
   const p = a.profile;
+  const { c, reload: again } = useFixed();
+  const sent = c?.requests.some((r) => r.kind === "expert" && r.status === "pending");
   const load = useCallback(async () => {
     const { data } = await sb().rpc("my_expert");
     setD(data ?? {});
@@ -106,14 +109,16 @@ export default function HostSession({ a, school }: { a: any; school?: boolean })
                 ))}
               </ul>
             )}
-            {!edit && (
+            <AskedNote kind="expert" />
+            <ChangeState kind="expert" />
+            {!edit && !sent && (
               <button type="button" className="text-sm font-semibold underline decoration-go decoration-2 underline-offset-4 justify-self-start" onClick={() => setEdit(true)}>
-                Edit my host profile
+                Change my host profile
               </button>
             )}
           </div>
         )}
-        {showForm && <Form p={p} x={x} onDone={() => (setEdit(false), load())} onCancel={x ? () => setEdit(false) : undefined} />}
+        {showForm && <Form p={p} x={x} onDone={() => (setEdit(false), load(), again())} onCancel={x ? () => setEdit(false) : undefined} />}
       </div>
 
       <aside className="side-lock-xl grid content-start gap-4">
@@ -162,7 +167,7 @@ function Form({ p, x, onDone, onCancel }: { p: any; x: any; onDone: () => void; 
     <div className="card grid gap-5 p-6 sm:p-8">
       <div>
         <h3 className="h-card !text-2xl">{x?.status === "approved" ? "Your host profile" : x ? "Update your request" : "Request to host"}</h3>
-        <p className="text-ink2">Members see this on your sessions. Your mobile and email are not shown.</p>
+        <p className="text-ink2">Members see this on your sessions. Your mobile and email are not shown.{x?.status === "approved" ? " GRAAS approved it as it is, so a change is checked first." : ""}</p>
       </div>
       {x?.status === "rejected" && (
         <p className="rounded-xl bg-[#fff1ef] px-4 py-3 text-[#8f1a11]">
@@ -174,10 +179,18 @@ function Form({ p, x, onDone, onCancel }: { p: any; x: any; onDone: () => void; 
         <input className="field" maxLength={80} value={f.full_name} onChange={(e) => set("full_name", e.target.value)} {...bad("full_name")} />
       </label>
       <ExpertFields f={f} set={set} bad={bad} />
+      {x?.status === "approved" && (
+        <label className="grid gap-1.5 font-medium">
+          <span>
+            Why should it change? <span className="font-normal text-ink2">(optional)</span>
+          </span>
+          <input className="field" maxLength={300} value={f.reason ?? ""} onChange={(e) => set("reason", e.target.value)} placeholder="For example: I have joined a new company" />
+        </label>
+      )}
       {err && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 font-medium text-[#8f1a11]">{err.error}</p>}
       <div className="flex flex-wrap gap-3">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
-          {busy ? "Sending…" : x?.status === "approved" ? "Save profile" : "Send request to GRAAS"}
+          {busy ? "Sending…" : x?.status === "approved" ? "Send the change to GRAAS" : "Send request to GRAAS"}
         </button>
         {onCancel && (
           <button type="button" className="btn btn-ghost" onClick={onCancel}>

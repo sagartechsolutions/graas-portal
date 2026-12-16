@@ -10,6 +10,7 @@ import { payOnline } from "@/lib/pay";
 import { EV_STATUS, EventCard, REG_STATUS, fmtWhen } from "./EvBits";
 import EventForm from "./EventForm";
 import Loader from "@/components/site/Loader";
+import { ChangeState, useFixed } from "@/components/member/Fixed";
 
 /** Who registered, with attendance marking once the event has started. Staff also see email and phone. */
 export function Registrations({ e, onClose, staff = false }: { e: any; onClose: () => void; staff?: boolean }) {
@@ -100,6 +101,7 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
   const [form, setForm] = useState<any>(null);
   const [regs, setRegs] = useState<any>(null);
   const [flash, setFlash] = useState("");
+  const { reload: again } = useFixed();
   async function act(e: any, action: string) {
     const { data } = await browserClient().rpc("host_event_action", { p_id: e.id, p_action: action });
     setFlash(data?.ok ? (action === "submit" ? "Sent to GRAAS for approval." : "Moved back to drafts.") : data?.error ?? "Could not do that.");
@@ -112,7 +114,7 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
     else if (r.error) setFlash(r.error);
     reload();
   }
-  if (form) return <EventForm mode={mode} initial={form === "new" ? undefined : form} onCancel={() => setForm(null)} onDone={(m) => { setForm(null); setFlash(m); reload(); }} />;
+  if (form) return <EventForm mode={mode} initial={form === "new" ? undefined : form} onCancel={() => setForm(null)} onDone={(m) => { setForm(null); setFlash(m); reload(); again(); }} />;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -133,6 +135,7 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
             <li key={e.id} className="grid gap-2">
               <EventCard e={e} badge={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${EV_STATUS[e.status]?.tone}`}>{EV_STATUS[e.status]?.label}</span>} />
               {e.staff_note && ["rejected", "cancelled"].includes(e.status) && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 text-sm text-[#8f1a11]"><b>GRAAS:</b> {e.staff_note}</p>}
+              {["approved", "paused", "awaiting_fee"].includes(e.status) && <ChangeState kind="event" target={e.id} />}
               {e.status === "awaiting_fee" && (
                 <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#fff6e5] px-4 py-3 text-sm text-[#7a4b00]">
                   Approved under the listing-fee model. Pay {inr(e.money?.listing_fee_paise)} to publish; attendees then join free.
@@ -155,7 +158,7 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
                       Registrations and attendance
                     </button>
                   )}
-                  {!["cancelled", "completed", "removed"].includes(e.status) && (
+                  {!["cancelled", "completed", "removed"].includes(e.status) && !(e.status !== "draft" && e.past) && (
                     <button type="button" className="btn btn-ghost !min-h-9 !py-1.5" onClick={() => setForm(e)}>
                       Edit
                     </button>

@@ -13,6 +13,7 @@ import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips
 import { ChapterCertificate } from "@/components/member/MemberDocs";
 import Awards, { useAwards } from "@/components/engage/Awards";
 import InviteRewards from "@/components/engage/InviteRewards";
+import { AskedNote, AsksBanner, ChangesProvider, ChangeState, FixedDetails, useFixed } from "@/components/member/Fixed";
 import Qr from "@/components/member/Qr";
 import { VerifyCard } from "@/components/member/Verify";
 import Icon, { IconTile } from "@/components/ui/Icon";
@@ -23,7 +24,8 @@ import Loader from "@/components/site/Loader";
 
 const sb = () => browserClient();
 const lbl = "grid content-start gap-1.5 text-[0.95rem] font-medium";
-type D = { chapter: any | null; members: any[]; orders: any[]; settings: any; seat_quote: any; options: any; profile: any; email_on: boolean; pay_online: boolean; org: any; today: string };
+type Free = { seats: number; used: number; waiting: number; left: number; next_on: string | null };
+type D = { free?: Free | null; chapter: any | null; members: any[]; orders: any[]; settings: any; seat_quote: any; options: any; profile: any; email_on: boolean; pay_online: boolean; org: any; today: string };
 
 function Note({ tone = "info", children }: { tone?: "info" | "good" | "warn" | "bad"; children: React.ReactNode }) {
   const cls = { info: "bg-mist text-ink", good: "bg-go-soft text-go-deep", warn: "bg-[#fff4e5] text-[#8a4b00]", bad: "bg-[#fff1ef] text-[#8f1a11]" }[tone];
@@ -45,6 +47,9 @@ function rowState(r: any, chapterStatus: string) {
   if (r.status === "rejected") return { t: "Not approved", c: "bg-[#fff1ef] text-[#8f1a11]" };
   if (r.status === "failed") return { t: "Could not create", c: "bg-[#fff1ef] text-[#8f1a11]" };
   if (r.status === "active") {
+    if (!r.user_id) return { t: "Account deleted", c: "bg-mist text-ink2" };
+    if (r.membership_status === "suspended") return { t: "Deactivated", c: "bg-[#fff1ef] text-[#8f1a11]" };
+    if (r.membership_status === "cancelled") return { t: "Membership cancelled", c: "bg-mist text-ink2" };
     if (r.membership_status === "pending_payment") return { t: "Login sent, fee due", c: "bg-[#fff4e5] text-[#8a4b00]" };
     if (r.login_id && !r.signed_in) return r.login_sent_at ? { t: "Login given, not signed in", c: "bg-go-soft text-go-deep" } : { t: "Give the login slip", c: "bg-[#fff4e5] text-[#8a4b00]" };
     if (r.signed_in) return { t: r.has_photo ? "Member, profile started" : "Member, signed in", c: "bg-go-soft text-go-deep" };
@@ -57,9 +62,99 @@ function rowState(r: any, chapterStatus: string) {
 
 /* ---------- Chapter details ---------- */
 
+/** An approved chapter: its details are shown, a change is asked for, and only the mobile number and website are edited here. */
+function ApprovedDetails({ d, onSaved }: { d: D; onSaved: (msg: string) => void }) {
+  const c = d.chapter;
+  const college = c.kind === "college";
+  const [branch, setBranch] = useState<string>(c.branch ?? "");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.currentTarget).entries());
+    setBusy(true);
+    setErr("");
+    const { data, error } = await sb().rpc("chapter_save", { p: f });
+    setBusy(false);
+    if (error || !data?.ok) return setErr(data?.error ?? "Could not save. Please try again.");
+    onSaved("Saved.");
+  }
+  const text = (k: string, label: string, max = 80, wide = false) => (
+    <label className={`${lbl} ${wide ? "sm:col-span-2" : ""}`}>
+      {label}
+      <input name={k} className="field" defaultValue={c[k] ?? ""} maxLength={max} inputMode={k === "pincode" ? "numeric" : undefined} />
+    </label>
+  );
+  return (
+    <div className="grid gap-5">
+      <div className="card p-5 sm:p-7">
+        <FixedDetails
+          kind="chapter"
+          userId={d.profile.id}
+          hint="For example: a new principal has joined"
+          rows={[
+            [college ? "College" : "School", c.institution],
+            ["Branch", college ? (c.branch === "Other" ? c.branch_other : c.branch) : null],
+            ["Principal", c.principal_name],
+            ["Coordinator", `${d.profile.full_name}${c.head_designation ? `, ${c.head_designation}` : ""}`],
+            ["Department", c.head_department],
+            ["Address", [c.address, c.city, c.state, c.pincode].filter(Boolean).join(", ")],
+          ]}
+        >
+          {text("institution", college ? "Full name of the college" : "Full name of the school", 160, true)}
+          {college && (
+            <label className={lbl}>
+              Branch this chapter is for
+              <select name="branch" className="field" value={branch} onChange={(e) => setBranch(e.target.value)}>
+                {(d.options?.branches ?? []).map((b: string) => (
+                  <option key={b}>{b}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {college && branch === "Other" && text("branch_other", "Name of the branch")}
+          {text("principal_name", "Principal's name")}
+          {text("head_designation", "Your designation")}
+          {text("head_department", "Your department")}
+          {text("address", "Address", 300, true)}
+          {text("city", "City")}
+          <label className={lbl}>
+            State
+            <select name="state" className="field" defaultValue={c.state ?? "Maharashtra"}>
+              {INDIAN_STATES.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+          {text("pincode", "PIN code", 6)}
+        </FixedDetails>
+        <p className="mt-4 text-sm text-ink2">Your own name and photo belong to your account. To correct your name, write to connect@graas.org.in.</p>
+      </div>
+      <form onSubmit={save} className="card grid gap-4 p-5 sm:p-7" noValidate>
+        <h2 className="h-card !text-2xl">Contact</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={lbl}>
+            Your mobile number
+            <input name="head_phone" className="field" type="tel" inputMode="numeric" defaultValue={c.head_phone ?? ""} maxLength={14} required />
+          </label>
+          <label className={lbl}>
+            <span>
+              {college ? "College" : "School"} website <span className="font-normal text-ink2">(optional)</span>
+            </span>
+            <input name="website" className="field" defaultValue={c.website ?? ""} maxLength={160} />
+          </label>
+        </div>
+        {err && <Note tone="bad">{err}</Note>}
+        <button className="btn btn-primary justify-self-start" disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function DetailsForm({ d, kind, onSaved }: { d: D; kind: "college" | "school"; onSaved: (msg: string) => void }) {
   const c = d.chapter ?? {};
-  const locked = c.status === "approved";
   const [k, setK] = useState<"college" | "school">(c.kind ?? kind);
   const [branch, setBranch] = useState<string>(c.branch ?? "");
   const [err, setErr] = useState<{ field?: string; error: string } | null>(null);
@@ -77,7 +172,6 @@ function DetailsForm({ d, kind, onSaved }: { d: D; kind: "college" | "school"; o
   }
   return (
     <form onSubmit={save} className="grid gap-5" noValidate>
-      {!locked && (
         <div className="grid gap-3 sm:grid-cols-2">
           {(["college", "school"] as const).map((x) => (
             <label key={x} className={`card flex cursor-pointer items-center gap-3 p-4 ${k === x ? "!border-ink shadow-[var(--shadow-card)]" : ""}`}>
@@ -87,17 +181,16 @@ function DetailsForm({ d, kind, onSaved }: { d: D; kind: "college" | "school"; o
             </label>
           ))}
         </div>
-      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={`${lbl} sm:col-span-2`}>
           {k === "college" ? "Full name of the college" : "Full name of the school"}
-          <input name="institution" className="field" defaultValue={c.institution ?? d.profile?.organisation ?? ""} maxLength={160} required readOnly={locked} {...bad("institution")} />
+          <input name="institution" className="field" defaultValue={c.institution ?? d.profile?.organisation ?? ""} maxLength={160} required {...bad("institution")} />
         </label>
         {k === "college" && (
           <>
             <label className={lbl}>
               Branch this chapter is for
-              <select name="branch" className="field" value={branch} onChange={(e) => setBranch(e.target.value)} disabled={locked} {...bad("branch")}>
+              <select name="branch" className="field" value={branch} onChange={(e) => setBranch(e.target.value)} {...bad("branch")}>
                 <option value="" disabled>
                   Choose the branch
                 </option>
@@ -105,13 +198,12 @@ function DetailsForm({ d, kind, onSaved }: { d: D; kind: "college" | "school"; o
                   <option key={b}>{b}</option>
                 ))}
               </select>
-              {locked && <input type="hidden" name="branch" value={branch} />}
-              {!locked && <span className="text-sm font-normal text-ink2">Branch not in the list? Choose &quot;Other&quot; and type its name. Every branch is welcome.</span>}
+              <span className="text-sm font-normal text-ink2">Branch not in the list? Choose &quot;Other&quot; and type its name. Every branch is welcome.</span>
             </label>
             {branch === "Other" ? (
               <label className={lbl}>
                 Name of the branch
-                <input name="branch_other" className="field" defaultValue={c.branch_other ?? ""} maxLength={80} readOnly={locked} required placeholder="For example Textile, Mining, Aerospace" {...bad("branch_other")} />
+                <input name="branch_other" className="field" defaultValue={c.branch_other ?? ""} maxLength={80} required placeholder="For example Textile, Mining, Aerospace" {...bad("branch_other")} />
               </label>
             ) : (
               <label className={lbl}>
@@ -129,16 +221,15 @@ function DetailsForm({ d, kind, onSaved }: { d: D; kind: "college" | "school"; o
         </label>
         <label className={lbl}>
           City
-          <input name="city" className="field" defaultValue={c.city ?? d.profile?.city ?? ""} maxLength={80} readOnly={locked} required {...bad("city")} />
+          <input name="city" className="field" defaultValue={c.city ?? d.profile?.city ?? ""} maxLength={80} required {...bad("city")} />
         </label>
         <label className={lbl}>
           State
-          <select name="state" className="field" defaultValue={c.state ?? d.profile?.state ?? "Maharashtra"} disabled={locked} {...bad("state")}>
+          <select name="state" className="field" defaultValue={c.state ?? d.profile?.state ?? "Maharashtra"} {...bad("state")}>
             {INDIAN_STATES.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
-          {locked && <input type="hidden" name="state" value={c.state ?? ""} />}
         </label>
         <label className={lbl}>
           <span>
@@ -169,6 +260,7 @@ function DetailsForm({ d, kind, onSaved }: { d: D; kind: "college" | "school"; o
           <p className="field flex items-center bg-mist">{d.profile?.full_name}, {d.profile?.email}</p>
         </div>
       </div>
+      <p className="text-[0.95rem] text-ink2">Check the names before you send: after approval, only GRAAS can change them.</p>
       {err && <Note tone="bad">{err.error}</Note>}
       <button className="btn btn-primary justify-self-start" disabled={busy}>
         {busy ? "Saving…" : c.id ? "Save details" : "Save and continue"}
@@ -184,6 +276,9 @@ function LetterBox({ d, onSaved }: { d: D; onSaved: (msg: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [link, setLink] = useState<string | null>(null);
+  const { c: fixed, reload: again } = useFixed();
+  const approved = c?.status === "approved";
+  const sent = fixed?.requests.some((r) => r.kind === "letter" && r.status === "pending");
   useEffect(() => {
     let live = true;
     if (!c?.letter_path) return;
@@ -201,24 +296,32 @@ function LetterBox({ d, onSaved }: { d: D; onSaved: (msg: string) => void }) {
     if (file.size > 5 * 1024 * 1024) return setErr("The file is larger than 5 MB. Scan at a lower resolution or upload a photo.");
     setBusy(true);
     const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : "jpg";
-    const path = `${c.id}/principal-letter-${Date.now()}.${ext}`;
-    const up = await sb().storage.from("chapter-docs").upload(path, file, { upsert: true, contentType: file.type });
+    // After approval the letter on file stays; a new one is sent to GRAAS and replaces it only when approved.
+    const path = `${c.id}/${approved ? "new" : "principal"}-letter-${Date.now()}.${ext}`;
+    const up = await sb().storage.from("chapter-docs").upload(path, file, { contentType: file.type });
     if (up.error) {
       setBusy(false);
       return setErr("The file could not be uploaded. Please try again.");
+    }
+    if (approved) {
+      const { data } = await sb().rpc("change_request_save", { p_kind: "letter", p_after: { path } });
+      if (!data?.ok) await sb().storage.from("chapter-docs").remove([path]);
+      else await again();
+      setBusy(false);
+      return setErr(data?.ok ? "" : (data?.error ?? "Could not send the letter. Please try again."));
     }
     const { data } = await sb().rpc("chapter_set_letter", { p_path: path });
     setBusy(false);
     if (!data?.ok) return setErr(data?.error ?? "Could not save the letter.");
     onSaved("Principal's letter uploaded.");
   }
-  const editable = c && ["draft", "rejected", "approved"].includes(c.status);
+  const editable = c && (["draft", "rejected"].includes(c.status) || (approved && !sent));
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
         {c?.letter_path ? (
           <span className="flex items-center gap-2 rounded-xl bg-go-soft px-4 py-2.5 font-medium text-go-deep">
-            <Icon name="check" size={18} strokeWidth={2.4} /> Uploaded {shortDate(c.letter_uploaded_at)}
+            <Icon name={approved ? "lock" : "check"} size={18} strokeWidth={2.2} /> {approved ? "Approved letter" : "Uploaded"}, {shortDate(c.letter_uploaded_at)}
             {link && (
               <a href={link} target="_blank" rel="noopener noreferrer" className="ml-2 underline underline-offset-4">
                 View
@@ -229,10 +332,13 @@ function LetterBox({ d, onSaved }: { d: D; onSaved: (msg: string) => void }) {
           <span className="text-ink2">Not uploaded yet.</span>
         )}
       </div>
+      {approved && <p className="text-[0.95rem] text-ink2">The approved letter is fixed. If it has changed, for example with a new principal, send the new letter. GRAAS reads it before it replaces this one.</p>}
+      {approved && <AskedNote kind="letter" />}
+      {approved && <ChangeState kind="letter" />}
       {editable && (
         <label className="card flex cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed p-6 text-center transition-colors hover:border-ink">
           <Icon name="upload" size={28} />
-          <span className="font-semibold">{busy ? "Uploading…" : c?.letter_path ? "Replace the letter" : "Upload the signed letter"}</span>
+          <span className="font-semibold">{busy ? "Uploading…" : approved ? "Send a new letter to GRAAS" : c?.letter_path ? "Replace the letter" : "Upload the signed letter"}</span>
           <span className="text-sm text-ink2">PDF, JPG or PNG, up to 5 MB. A clear photo of the signed and stamped letter is fine.</span>
           <input type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </label>
@@ -466,6 +572,12 @@ function FromFile({ d, onAdded }: { d: D; onAdded: (msg: string) => void }) {
             {check.invalid > 0 && <span className="rounded-xl bg-[#fff1ef] px-4 py-2.5 font-semibold text-[#8f1a11]">{check.invalid} need a fix</span>}
             {d.chapter.kind === "college" && check.paid > 0 && <span className="rounded-xl bg-[#fff4e5] px-4 py-2.5 font-semibold text-[#8a4b00]">{check.paid} beyond the free seats</span>}
           </div>
+          {!school && check.paid > 0 && d.seat_quote?.ok && (
+            <p className="rounded-2xl bg-mist px-5 py-4">
+              {check.valid} students in this file: {check.free} in free seats, {check.paid} beyond them. {check.paid} × {inr(Number(d.seat_quote.total_paise))} = <b className="font-semibold">{inr(check.paid * Number(d.seat_quote.total_paise))}</b> for one year.{" "}
+              <span className="text-ink2">{d.chapter.status === "approved" ? "After you add them, pay for everyone in one payment at the top of this page." : "You can pay for everyone in one payment as soon as GRAAS approves the chapter."}</span>
+            </p>
+          )}
           <div className="max-h-[26rem] overflow-auto rounded-2xl border border-line">
             <table className="w-full min-w-[640px] text-sm">
               <thead className="sticky top-0 bg-mist text-left">
@@ -547,7 +659,7 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
   const [slips, setSlips] = useState<Slip[]>([]);
   const school = c.kind === "school";
   const list = d.members.filter((r) => r.status !== "removed");
-  const noLogin = list.filter((r) => r.status === "active" && r.login_id && !r.signed_in);
+  const noLogin = list.filter((r) => r.status === "active" && !gone(r) && r.login_id && !r.signed_in);
   const shown = list.filter((r) => {
     const s = rowState(r, c.status).t;
     const match = !q || `${r.full_name} ${r.login_id ?? r.email} ${r.contact_email ?? ""} ${r.member_no ?? ""} ${r.roll_no ?? ""}`.toLowerCase().includes(q.toLowerCase());
@@ -555,11 +667,13 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
     return match && f && s;
   });
   async function remove(id: string) {
+    const x = d.members.find((r) => r.id === id);
+    if (x && !window.confirm(x.status === "failed" && x.seat === "free" && c.kind === "college" ? `Take ${x.full_name} off the list? GRAAS had approved this student, so the free seat stays used.` : `Take ${x.full_name} off the list?`)) return;
     setBusy(id);
     const { data } = await sb().rpc("chapter_remove_member", { p_id: id });
     setBusy(null);
     if (!data?.ok) return setMsg({ tone: "bad", text: data?.error ?? "Could not remove." });
-    reload("Taken off the list.");
+    reload(data.moved_to_free ? `Taken off the list. ${data.moved_to_free === 1 ? "The next student has" : `The next ${data.moved_to_free} students have`} moved into a free seat.` : "Taken off the list.");
   }
   async function resend(id: string) {
     setBusy(id);
@@ -637,7 +751,7 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
                     <span className="text-ink2">{r.login_id ? <span className="readout">{r.login_id}</span> : r.email}</span>
                   </td>
                   <td className="p-3 text-ink2">{c.kind === "school" ? r.study_year : [r.course === "Other" ? r.course_other : r.course, r.study_year].filter(Boolean).join(", ")}</td>
-                  <td className="p-3">{school ? <span className="text-ink2">{r.contact_email ?? "None"}</span> : r.seat === "free" ? "Free" : r.seat === "paid" ? "Paid by chapter" : "Student pays"}</td>
+                  <td className="p-3">{school ? <span className="text-ink2">{r.contact_email ?? "None"}</span> : r.seat === "free" ? "Free" : r.seat === "self" ? "Student pays" : ["pending", "awaiting_payment"].includes(r.status) ? "Beyond free seats" : "Paid by college"}</td>
                   <td className="p-3">
                     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${st.c}`}>{st.t}</span>
                     {(r.reason || (r.login_error && r.status !== "active") || (r.status === "active" && r.login_error)) && <span className="mt-1 block text-xs text-[#8f1a11]">{r.reason ?? r.login_error}</span>}
@@ -649,12 +763,12 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
                         Remove
                       </button>
                     )}
-                    {r.status === "active" && r.login_id && c.status === "approved" && (
+                    {r.status === "active" && !gone(r) && r.login_id && c.status === "approved" && (
                       <button type="button" className="text-sm font-semibold underline decoration-go decoration-2 underline-offset-4" disabled={busy !== null} onClick={() => slipsFor([r.user_id], r.id)} title="Makes a new first password for this student">
                         {busy === r.id ? "Making…" : r.signed_in ? "Forgot password: new slip" : "Login slip"}
                       </button>
                     )}
-                    {r.status === "active" && !r.login_id && !r.signed_in && (
+                    {r.status === "active" && !gone(r) && !r.login_id && !r.signed_in && (
                       <button type="button" className="text-sm font-semibold underline decoration-go decoration-2 underline-offset-4" disabled={busy === r.id} onClick={() => resend(r.id)}>
                         {busy === r.id ? "Sending…" : "Send login again"}
                       </button>
@@ -683,14 +797,57 @@ function loadRazorpay(): Promise<boolean> {
   });
 }
 
-function PayExtra({ d, reload }: { d: D; reload: (msg?: string) => void }) {
-  const waiting = d.members.filter((r) => r.status === "awaiting_payment");
-  const [picked, setPicked] = useState<string[]>(() => waiting.map((r) => r.id));
+/** One sum, the same everywhere: students on the list, less the free seats, times the Student fee. */
+const gone = (r: any) => r.status === "active" && (!r.user_id || ["suspended", "cancelled"].includes(r.membership_status));
+/** Free seats as the database counts them: a seat is used once GRAAS approves the student, for the whole chapter year. */
+function freeSeats(d: D) {
+  const seats = Number(d.chapter?.free_seats ?? d.settings?.free_seats ?? 15);
+  const used = d.free ? d.free.used + d.free.waiting : d.members.filter((r) => r.seat === "free" && !["removed", "rejected", "failed"].includes(r.status)).length;
+  return { seats, used, left: d.free ? d.free.left : Math.max(0, seats - used), next: d.chapter?.approved_at ? (d.free?.next_on ?? null) : null };
+}
+function seatBill(d: D) {
+  const list = d.members.filter((r) => !["removed", "rejected", "failed"].includes(r.status) && !gone(r));
+  const unpaid = list.filter((r) => r.status === "awaiting_payment" || (r.seat === "paid" && r.status === "pending"));
+  return {
+    total: list.length,
+    ...freeSeats(d),
+    self: list.filter((r) => r.seat === "self").length,
+    paid: list.filter((r) => r.seat === "paid" && !unpaid.includes(r)).length,
+    unpaid,
+    each: d.seat_quote?.ok ? Number(d.seat_quote.total_paise) : null,
+    gst: Number(d.seat_quote?.gst_paise ?? 0) > 0,
+  };
+}
+
+/** The rule of the free seats, in one sentence, wherever they are counted. */
+function SeatRule({ next }: { next: string | null }) {
+  return <>A free seat is used once GRAAS approves the student. It does not come back if the student is later removed, deactivated or deleted.{next ? ` New free seats start on ${shortDate(next)}, when the chapter is renewed for its next year.` : ""}</>;
+}
+
+/** What the college pays for the students beyond its free seats, and the button that pays for all of them in one go. */
+function SeatBill({ d, reload, quiet = false }: { d: D; reload: (msg?: string) => void; quiet?: boolean }) {
+  const bill = seatBill(d);
+  const { each } = bill;
+  // One payment covers up to 500 students.
+  const waiting = d.members.filter((r) => r.status === "awaiting_payment").slice(0, 500);
+  const [off, setOff] = useState<string[]>([]);
+  const [choose, setChoose] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const each = d.seat_quote?.ok ? Number(d.seat_quote.total_paise) : null;
-  if (waiting.length === 0) return null;
-  const sel = waiting.filter((r) => picked.includes(r.id));
+  if (d.chapter?.kind !== "college") return null;
+  if (!bill.unpaid.length) {
+    if (quiet) return null;
+    return (
+      <p className="rounded-2xl bg-mist px-5 py-4 text-ink2">
+        <b className="font-semibold text-ink">
+          {bill.used} of {bill.seats} free seats used{bill.left === 0 ? ", so every new student is paid for" : ""}.
+        </b>{" "}
+        Beyond the free seats, the fee is {each !== null ? inr(each) : "the Student fee"} per student for one year. Upload everyone together: the sum appears here, and the college can pay for all of them in one payment. <SeatRule next={bill.next} />
+      </p>
+    );
+  }
+  const sel = waiting.filter((r) => !off.includes(r.id));
+  const count = waiting.length || bill.unpaid.length;
   async function pay() {
     setBusy(true);
     setMsg("");
@@ -726,6 +883,7 @@ function PayExtra({ d, reload }: { d: D; reload: (msg?: string) => void }) {
   }
   async function selfPay() {
     setBusy(true);
+    if (!window.confirm(`Ask ${sel.length === 1 ? "this student" : `these ${sel.length} students`} to pay from their own account?`)) return setBusy(false);
     const { data } = await sb().rpc("chapter_self_pay", { p_ids: sel.map((r) => r.id) });
     if (!data?.ok) {
       setBusy(false);
@@ -735,38 +893,73 @@ function PayExtra({ d, reload }: { d: D; reload: (msg?: string) => void }) {
     setBusy(false);
     reload(`${data.count} students will get their login and pay from their own account.`);
   }
+  const line = (label: string, value: string, strong = false) => (
+    <div key={label} className={`flex items-baseline justify-between gap-4 py-2.5 ${strong ? "text-lg font-semibold" : "border-b border-line"}`}>
+      <dt className={strong ? "" : "text-ink2"}>{label}</dt>
+      <dd className="readout whitespace-nowrap font-medium">{value}</dd>
+    </div>
+  );
   return (
-    <div className="card grid gap-4 border-[#f3d7a6] bg-[#fffaf0] p-5 sm:p-7">
-      <div>
-        <h3 className="h-card">Students beyond the free seats</h3>
-        <p className="mt-1 text-ink2">
-          {waiting.length} {waiting.length === 1 ? "student needs" : "students need"} a paid seat at {each !== null ? inr(each) : "the Student fee"} each, for one year. Pay for them now in one payment, or let each student pay from their own account.
-        </p>
+    <div id="seat-bill" className="card grid scroll-mt-32 gap-5 border-[#f3d7a6] bg-[#fffaf0] p-5 sm:p-7 print:hidden">
+      <div className="grid gap-5 lg:grid-cols-[1fr_minmax(20rem,26rem)] lg:items-center lg:gap-10">
+        <div className="grid content-start gap-4">
+          <div>
+            <h3 className="h-card !text-2xl">{waiting.length ? `Pay for ${count === 1 ? "1 student" : `all ${count} students`} beyond the free seats` : "Students beyond the free seats"}</h3>
+            <p className="mt-1.5 text-ink2">
+              {waiting.length
+                ? "One payment by the college covers one year of membership for each of them. Their logins are emailed as soon as it is received, and you get one receipt."
+                : `${count === 1 ? "1 student is" : `${count} students are`} beyond the ${bill.seats} free seats. The college can pay for all of them here in one payment, as soon as GRAAS approves the chapter. Nothing is due now.`}
+            </p>
+          </div>
+          {waiting.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              {d.pay_online ? (
+                <button type="button" className="btn btn-primary" disabled={busy || sel.length === 0} onClick={pay}>
+                  {busy ? "Working…" : `Pay ${each !== null ? inr(each * sel.length) : ""} for ${sel.length === waiting.length && sel.length > 1 ? "all " : ""}${sel.length} ${sel.length === 1 ? "student" : "students"}`}
+                </button>
+              ) : (
+                <Note tone="warn">Online payment opens shortly.</Note>
+              )}
+              <button type="button" className="btn btn-ghost" aria-expanded={choose} onClick={() => setChoose(!choose)}>
+                {choose ? "Hide the list" : "Choose students"}
+              </button>
+            </div>
+          )}
+        </div>
+        <dl className="rounded-2xl border border-line bg-white px-5 py-2">
+          {line("Students on the list", String(bill.total))}
+          {line("Free seats used", `${bill.used} of ${bill.seats}`)}
+          {bill.paid > 0 && line("Already paid by the college", String(bill.paid))}
+          {bill.self > 0 && line("Paying from their own account", String(bill.self))}
+          {each !== null && line(`Beyond the free seats${sel.length !== waiting.length ? " (chosen)" : ""}`, `${waiting.length ? sel.length : count} × ${inr(each)}`)}
+          {each !== null && line(waiting.length ? (bill.gst ? "To pay, with GST" : "To pay") : "To pay after approval", inr(each * (waiting.length ? sel.length : count)), true)}
+        </dl>
       </div>
-      <div className="max-h-60 overflow-auto rounded-xl border border-line bg-white">
-        <label className="flex items-center gap-3 border-b border-line px-4 py-2.5 font-semibold">
-          <input type="checkbox" className="h-4 w-4 accent-[#067a2e]" checked={sel.length === waiting.length} onChange={(e) => setPicked(e.target.checked ? waiting.map((r) => r.id) : [])} />
-          Everyone ({waiting.length})
-        </label>
-        {waiting.map((r) => (
-          <label key={r.id} className="flex items-center gap-3 px-4 py-2 text-[0.95rem]">
-            <input type="checkbox" className="h-4 w-4 accent-[#067a2e]" checked={picked.includes(r.id)} onChange={(e) => setPicked((x) => (e.target.checked ? [...x, r.id] : x.filter((y) => y !== r.id)))} />
-            {r.full_name} <span className="text-ink2">{r.email}</span>
-          </label>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {d.pay_online ? (
-          <button type="button" className="btn btn-primary" disabled={busy || sel.length === 0} onClick={pay}>
-            {busy ? "Working…" : `Pay ${each !== null ? inr(each * sel.length) : ""} for ${sel.length} ${sel.length === 1 ? "student" : "students"}`}
-          </button>
-        ) : (
-          <Note tone="warn">Online payment opens shortly.</Note>
-        )}
-        <button type="button" className="btn btn-ghost" disabled={busy || sel.length === 0} onClick={selfPay}>
-          Let them pay themselves
-        </button>
-      </div>
+      <p className="text-sm text-ink2">
+        <SeatRule next={bill.next} />
+      </p>
+      {choose && waiting.length > 0 && (
+        <div className="grid gap-3">
+          <div className="max-h-72 overflow-auto rounded-xl border border-line bg-white">
+            <label className="flex items-center gap-3 border-b border-line px-4 py-2.5 font-semibold">
+              <input type="checkbox" className="h-4 w-4 accent-[#067a2e]" checked={sel.length === waiting.length} onChange={(e) => setOff(e.target.checked ? [] : waiting.map((r) => r.id))} />
+              Everyone ({waiting.length})
+            </label>
+            {waiting.map((r) => (
+              <label key={r.id} className="flex flex-wrap items-center gap-x-3 px-4 py-2 text-[0.95rem]">
+                <input type="checkbox" className="h-4 w-4 accent-[#067a2e]" checked={!off.includes(r.id)} onChange={(e) => setOff((x) => (e.target.checked ? x.filter((y) => y !== r.id) : [...x, r.id]))} />
+                {r.full_name} <span className="text-ink2">{r.email}</span>
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="btn btn-ghost !min-h-11" disabled={busy || sel.length === 0} onClick={selfPay}>
+              Let {sel.length === 1 ? "this student" : `these ${sel.length}`} pay themselves instead
+            </button>
+            <span className="text-sm text-ink2">They get their login and pay the fee from their own account.</span>
+          </div>
+        </div>
+      )}
       {msg && <Note tone="warn">{msg}</Note>}
     </div>
   );
@@ -870,10 +1063,10 @@ export default function ChapterApp() {
 
   const c = d.chapter;
   const kind: "college" | "school" = c?.kind ?? (params.get("kind") === "school" ? "school" : "college");
-  const listed = d.members.filter((r) => !["removed", "rejected"].includes(r.status));
+  const listed = d.members.filter((r) => !["removed", "rejected"].includes(r.status) && !gone(r));
   const pendingCount = d.members.filter((r) => r.status === "pending").length;
   const min = c?.min_members ?? d.settings?.min_members ?? 10;
-  const freeUsed = d.members.filter((r) => r.seat === "free" && !["removed", "rejected", "failed"].includes(r.status)).length;
+  const free = freeSeats(d);
   const needEmail = d.email_on && !d.profile?.email_verified;
 
   async function submit() {
@@ -913,6 +1106,7 @@ export default function ChapterApp() {
   );
 
   return (
+    <ChangesProvider>
     <section className="min-h-[70vh] bg-mist">
       <div className="shell grid gap-6 py-8 lg:py-9">
         <div className="print:hidden">{head}</div>
@@ -941,12 +1135,8 @@ export default function ChapterApp() {
                 </StepCard>
                 <StepCard n={3} title={`Students: ${listed.length} on the list${c.kind === "college" ? `, at least ${min} needed` : ""}`} done={listed.length >= (c.kind === "college" ? min : 1)} open>
                   <div className="grid gap-6">
-                    {c.kind === "college" && (
-                      <p className="text-[0.95rem] text-ink2">
-                        The first {c.free_seats ?? d.settings?.free_seats} students are free ({Math.max(0, (c.free_seats ?? 15) - freeUsed)} free seats left). More students can join at the Student fee once the chapter is approved.
-                      </p>
-                    )}
                     <AddStudents d={d} onAdded={(m) => reload(m)} />
+                    <SeatBill d={d} reload={reload} />
                     <Roster d={d} reload={reload} />
                   </div>
                 </StepCard>
@@ -988,6 +1178,7 @@ export default function ChapterApp() {
                 </p>
               </div>
             </div>
+            <SeatBill d={d} reload={reload} quiet />
             <div className="card p-6 sm:p-8">
               <h2 className="h-card mb-4">Students on the list</h2>
               <Roster d={d} reload={reload} />
@@ -1015,13 +1206,14 @@ export default function ChapterApp() {
                 </button>
               ))}
             </div>
+            {tab !== "details" && <AsksBanner kinds={["letter", "chapter"]} go={() => setTab("details")} />}
             {tab === "overview" && (
               <div className="grid gap-5">
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <Stat label="Members" value={d.members.filter((r) => r.status === "active").length} note={`${listed.length} on the list`} />
-                  <Stat label="Signed in" value={d.members.filter((r) => r.status === "active" && r.signed_in).length} note="Chose their own password" />
+                  <Stat label="Members" value={d.members.filter((r) => r.status === "active" && !gone(r)).length} note={`${listed.length} on the list`} />
+                  <Stat label="Signed in" value={d.members.filter((r) => r.status === "active" && !gone(r) && r.signed_in).length} note="Chose their own password" />
                   <Stat label="Waiting for GRAAS" value={pendingCount} note="Approval pending" />
-                  <Stat label={c.kind === "college" ? "Free seats left" : "Cost to the school"} value={c.kind === "college" ? Math.max(0, (c.free_seats ?? 15) - freeUsed) : "₹0"} note={c.kind === "college" ? `of ${c.free_seats ?? 15}` : "Every student is free"} />
+                  <Stat label={c.kind === "college" ? "Free seats left" : "Cost to the school"} value={c.kind === "college" ? free.left : "₹0"} note={c.kind === "college" ? `of ${free.seats}${free.next ? `. New ones on ${shortDate(free.next)}, after renewal` : ""}` : "Every student is free"} />
                 </div>
                 {settingUp && (
                   <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
@@ -1044,7 +1236,7 @@ export default function ChapterApp() {
                     </button>
                   </div>
                 )}
-                <PayExtra d={d} reload={reload} />
+                <SeatBill d={d} reload={reload} quiet />
                 <div className="grid gap-4 md:grid-cols-3">
                   {[
                     ["add", "upload", "Add more students", c.kind === "college" ? "Excel or one by one. Free seats first, then the Student fee." : "Excel or one by one. GRAAS approves each student."],
@@ -1081,11 +1273,16 @@ export default function ChapterApp() {
               </div>
             )}
             {tab === "students" && (
-              <div className="card p-5 sm:p-7">
-                <Roster d={d} reload={reload} />
+              <div className="grid gap-5">
+                {c.status === "approved" && <SeatBill d={d} reload={reload} quiet />}
+                <div className="card p-5 sm:p-7">
+                  <Roster d={d} reload={reload} />
+                </div>
               </div>
             )}
             {tab === "add" && (
+              <div className="grid gap-5">
+              {c.status === "approved" && <SeatBill d={d} reload={reload} quiet />}
               <div className="card grid gap-5 p-5 sm:p-7">
                 {c.status === "suspended" ? (
                   <Note tone="bad">A suspended chapter cannot add students.</Note>
@@ -1093,12 +1290,20 @@ export default function ChapterApp() {
                   <>
                     <p className="text-ink2">
                       {c.kind === "college"
-                        ? `Students within the ${c.free_seats ?? 15} free seats wait for GRAAS approval. Students beyond them can be paid for straight away on the Overview tab.`
+                        ? `Students within the ${c.free_seats ?? 15} free seats wait for GRAAS approval. For students beyond them, the college can pay for everyone in one payment right after the upload, on this page.`
                         : "Every school student waits for GRAAS approval. Then you print a login slip with a simple user ID; no email is needed."}
                     </p>
-                    <AddStudents d={d} onAdded={(m) => reload(m)} />
+                    {c.kind === "college" && !seatBill(d).unpaid.length && <SeatBill d={d} reload={reload} />}
+                    <AddStudents
+                      d={d}
+                      onAdded={(m) => {
+                        reload(m);
+                        window.setTimeout(() => document.getElementById("seat-bill")?.scrollIntoView({ behavior: "smooth", block: "start" }), 900);
+                      }}
+                    />
                   </>
                 )}
+              </div>
               </div>
             )}
             {tab === "events" && <ChapterEvents />}
@@ -1119,12 +1324,9 @@ export default function ChapterApp() {
             {tab === "invite" && <InviteRewards />}
             {tab === "details" && (
               <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-                <div className="card p-5 sm:p-7">
-                  <h2 className="h-card mb-4">Details</h2>
-                  <DetailsForm d={d} kind={kind} onSaved={(m) => reload(m)} />
-                </div>
-                <div className="card p-5 sm:p-7">
-                  <h2 className="h-card mb-4">Principal&apos;s letter</h2>
+                <ApprovedDetails d={d} onSaved={(m) => reload(m)} />
+                <div className="card content-start self-start p-5 sm:p-7">
+                  <h2 className="h-card mb-4 !text-2xl">Principal&apos;s letter</h2>
                   <LetterBox d={d} onSaved={(m) => reload(m)} />
                 </div>
               </div>
@@ -1133,6 +1335,7 @@ export default function ChapterApp() {
         )}
       </div>
     </section>
+    </ChangesProvider>
   );
 }
 

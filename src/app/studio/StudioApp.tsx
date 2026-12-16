@@ -11,6 +11,7 @@ import { Tags } from "@/components/member/CareerProfile";
 import ChangePassword from "@/components/member/ChangePassword";
 import { SignupCodeCard, VerifyCard } from "@/components/member/Verify";
 import ExpertChat from "@/components/engage/ExpertChat";
+import { AskedNote, ChangesProvider, ChangeState, useFixed } from "@/components/member/Fixed";
 import InviteRewards from "@/components/engage/InviteRewards";
 import { browserClient, portal, signOutAndReset } from "@/lib/browser";
 import { clearInvite, keepInvite } from "@/lib/invite";
@@ -187,6 +188,7 @@ function Apply({ d, reload }: { d: any; reload: () => void }) {
   const [f, setF] = useState<any>({ full_name: x.full_name ?? d.profile?.full_name ?? "", headline: x.headline ?? "", bio: x.bio ?? "", expertise: x.expertise ?? [], organisation: x.organisation ?? d.profile?.organisation ?? "", designation: x.designation ?? d.profile?.designation ?? "", linkedin: x.linkedin ?? "" });
   const [err, setErr] = useState<{ field?: string; error: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { reload: again } = useFixed();
   const set = (k: string, v: any) => setF((y: any) => ({ ...y, [k]: v }));
   const bad = (k: string) => (err?.field === k ? { "aria-invalid": true as const } : {});
   async function save() {
@@ -194,24 +196,50 @@ function Apply({ d, reload }: { d: any; reload: () => void }) {
     const { data } = await sb().rpc("expert_apply", { p: { ...f, update: true } });
     setBusy(false);
     if (!data?.ok) return setErr({ field: data?.field, error: data?.error ?? "Could not save." });
+    await again();
     reload();
   }
   return (
     <div className="card grid gap-5 p-6 sm:p-8">
       <div>
         <h2 className="h-card !text-2xl">{x.status === "approved" ? "Your expert profile" : "Apply to host on GRAAS"}</h2>
-        <p className="text-ink2">Members see this on your sessions.</p>
+        <p className="text-ink2">{x.status === "approved" ? "Members see this on your sessions. GRAAS approved it as it is, so a change is checked first. Until then your present profile stays." : "Members see this on your sessions."}</p>
       </div>
       <label className={lbl}>
         Full name
         <input className="field" maxLength={80} value={f.full_name} onChange={(e) => set("full_name", e.target.value)} {...bad("full_name")} />
       </label>
       <ExpertFields f={f} set={set} bad={bad} />
+      {x.status === "approved" && (
+        <label className="grid gap-1.5 font-medium">
+          <span>
+            Why should it change? <span className="font-normal text-ink2">(optional)</span>
+          </span>
+          <input className="field" maxLength={300} value={f.reason ?? ""} onChange={(e) => set("reason", e.target.value)} placeholder="For example: I have joined a new company" />
+        </label>
+      )}
       {err && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 font-medium text-[#8f1a11]">{err.error}</p>}
       <button type="button" className="btn btn-primary justify-self-start" disabled={busy} onClick={save}>
-        {busy ? "Saving…" : x.status === "approved" ? "Save profile" : "Send application"}
+        {busy ? "Saving…" : x.status === "approved" ? "Send the change to GRAAS" : "Send application"}
       </button>
     </div>
+  );
+}
+
+/** The approved profile: the request that is waiting, or the way to ask for a change. */
+function ProfileChange({ onEdit }: { onEdit: () => void }) {
+  const { c } = useFixed();
+  const sent = c?.requests.some((r) => r.kind === "expert" && r.status === "pending");
+  return (
+    <>
+      <AskedNote kind="expert" />
+      <ChangeState kind="expert" />
+      {!sent && (
+        <button type="button" className="justify-self-start text-sm font-semibold underline decoration-go decoration-2 underline-offset-4" onClick={onEdit}>
+          Change my expert profile
+        </button>
+      )}
+    </>
   );
 }
 
@@ -252,6 +280,7 @@ export default function StudioApp() {
   );
   if (session === undefined) return <Loader />;
   return (
+    <ChangesProvider on={!!session}>
     <section className="min-h-[70vh] bg-mist">
       <div className="shell grid gap-6 py-8 lg:py-9">
         {head}
@@ -286,6 +315,7 @@ export default function StudioApp() {
                 {!d.expert && <SwitchLogin email={session.user.email ?? ""} />}
                 {d.expert?.status === "rejected" && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 text-[#8f1a11]"><b>GRAAS:</b> {d.expert.staff_note ?? "The application was not approved."} You can update it and apply again.</p>}
                 {d.expert && <ExpertChat />}
+                {d.expert?.status === "approved" && <AskedNote kind="expert" />}
                 <Apply d={d} reload={() => { setEdit(false); load(); }} />
               </>
             ) : d.expert.status === "pending" ? (
@@ -320,12 +350,12 @@ export default function StudioApp() {
                     <p className="readout mt-1 text-3xl font-semibold">{inr((d.events ?? []).reduce((n: number, e: any) => n + Number(e.gross_paise ?? 0), 0))}</p>
                     <p className="mt-1 text-sm text-ink2">Your share is paid after each ticket-share session, by bank transfer or UPI.</p>
                   </div>
-                  <div className="card p-5">
-                    <p className="font-semibold">{d.expert.headline}</p>
-                    <p className="mt-1 text-sm text-ink2">{(d.expert.expertise ?? []).join(" · ")}</p>
-                    <button type="button" className="mt-3 text-sm font-semibold underline" onClick={() => setEdit(true)}>
-                      Edit expert profile
-                    </button>
+                  <div className="card grid gap-3 p-5">
+                    <div>
+                      <p className="font-semibold">{d.expert.headline}</p>
+                      <p className="mt-1 text-sm text-ink2">{(d.expert.expertise ?? []).join(" · ")}</p>
+                    </div>
+                    <ProfileChange onEdit={() => setEdit(true)} />
                   </div>
                   <div className="card p-5">
                     <ChangePassword email={d.profile?.email} compact />
@@ -337,6 +367,7 @@ export default function StudioApp() {
         )}
       </div>
     </section>
+    </ChangesProvider>
   );
 }
 

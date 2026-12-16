@@ -578,10 +578,11 @@ export function PledgeCertificate(props: DocProps & { pledge: { title: string; i
 export function ParticipationCertificate({ name, memberNo, e, regId, photo, school }: { name: string; memberNo?: string | null; e: any; regId: string; photo?: { id: string; stamp: string | null }; school?: { study_year?: string | null; organisation?: string | null } | null }) {
   const f = certFrame();
   const origin = typeof window === "undefined" ? "https://graas.org.in" : window.location.origin;
-  const url = memberNo ? `${origin}/m/${memberNo}` : `${origin}/events/${String(e.ref).toLowerCase()}`;
   const k = { fontSize: mu(2.35), color: "#5a616b" } as const;
   const day = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" }).format(new Date(e.starts_at));
   const certNo = `GRAAS-PC-${regId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+  // The code opens the check page for this certificate itself: the name on it, the event and the date.
+  const url = `${origin}/verify?id=${certNo}`;
   const img = usePhoto(photo?.id, photo?.stamp);
   if (school) return <SchoolParticipation name={name} memberNo={memberNo} e={e} certNo={certNo} day={day} url={url} photo={img} regId={regId} study={school} />;
   return (

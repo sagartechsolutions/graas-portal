@@ -7,8 +7,8 @@ import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 
 type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null; lab?: { no: string; on: string } | null };
-type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill"; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
-const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", skill: "GRAAS Skill Series certificate" };
+type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill" | "event"; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
+const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", event: "GRAAS event certificate", skill: "GRAAS Skill Series certificate" };
 const TONE: Record<string, { label: string; cls: string; text: string }> = {
   active: { label: "Active member", cls: "bg-go-soft text-go-deep", text: "This membership is current." },
   expired: { label: "Membership expired", cls: "bg-[#fff4e5] text-[#8a4b00]", text: "This membership has ended and has not been renewed." },
@@ -26,8 +26,8 @@ export default function VerifyApp() {
   const check = useCallback(async (value: string) => {
     if (!value.trim()) return;
     setBusy(true);
-    // Awards, quizzes and the Skill Series have their own numbers; everything else is a member or a chapter.
-    const own = /^\s*GRAAS-(AWD|QZ|SK)-/i.test(value);
+    // Awards, quizzes, events and the Skill Series have their own numbers; everything else is a member or a chapter.
+    const own = /^\s*GRAAS-(AWD|QZ|SK|PC)-/i.test(value);
     const { data } = await browserClient().rpc(own ? "verify_certificate" : "verify_member", { p_no: value });
     setCert(own && data?.found ? (data as Cert) : null);
     setRes(own && data?.found ? null : ((data as Result) ?? { found: false }));

@@ -193,12 +193,15 @@ function DocRow({ d, publicOn, reload, say }: { d: any; publicOn: boolean; reloa
     if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener");
     else say("bad", "The file could not be opened. Please try again.");
   }
+  // The row goes first: the database keeps the file of a saved document safe from being swapped or deleted.
   async function remove() {
     setBusy(true);
-    const { error } = await sb().storage.from("member-docs").remove([d.path]);
+    const { data, error } = await sb().rpc("member_doc_remove", { p_id: d.id });
+    if (!error && data?.ok) await sb().storage.from("member-docs").remove([d.path]);
     setBusy(false);
-    if (error) return say("bad", "The file could not be removed. Please try again.");
-    rpc("member_doc_remove", { p_id: d.id }, "Document removed.");
+    if (error || !data?.ok) return say("bad", data?.error ?? "The document could not be removed. Please try again.");
+    say("good", "Document removed.");
+    reload();
   }
   return (
     <li className="rounded-2xl border border-line bg-white p-4">
@@ -217,15 +220,18 @@ function DocRow({ d, publicOn, reload, say }: { d: any; publicOn: boolean; reloa
               {st.text}
             </span>
           )}
+          {d.verify_status === "verified" && <p className="mt-1.5 text-sm text-ink2">Its details and file are fixed, because GRAAS verified them.</p>}
           {d.verify_status === "rejected" && d.verify_note && <p className="mt-1.5 rounded-lg bg-[#fff1ef] px-3 py-2 text-sm text-[#8f1a11]">GRAAS says: {d.verify_note}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-ghost !min-h-9 !px-3 !py-1 text-sm" onClick={open}>
             Open
           </button>
-          <button type="button" className="btn btn-ghost !min-h-9 !px-3 !py-1 text-sm" onClick={() => setEdit((v) => !v)}>
-            {edit ? "Close" : "Edit"}
-          </button>
+          {!["verified", "requested"].includes(d.verify_status) && (
+            <button type="button" className="btn btn-ghost !min-h-9 !px-3 !py-1 text-sm" onClick={() => setEdit((v) => !v)}>
+              {edit ? "Close" : "Edit"}
+            </button>
+          )}
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-3">
@@ -272,7 +278,6 @@ function DocRow({ d, publicOn, reload, say }: { d: any; publicOn: boolean; reloa
               </label>
             </>
           )}
-          {d.verify_status === "verified" && <p className="text-xs text-ink2 sm:col-span-3">Changing the name, issuer or date removes the Verified badge until GRAAS checks it again.</p>}
           <button type="button" className="btn btn-primary !min-h-10 justify-self-start" disabled={busy} onClick={() => rpc("member_doc_update", { p_id: d.id, p: { title: f.title, issuer: f.issuer, issued_on: f.issued_on || null } }, "Saved.").then((ok) => ok && setEdit(false))}>
             Save changes
           </button>

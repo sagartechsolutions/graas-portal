@@ -4,11 +4,13 @@
 import PasswordInput from "@/components/ui/PasswordInput";
 import { useState } from "react";
 import { browserClient, portal } from "@/lib/browser";
-import { normPhone } from "@/lib/format";
+import { normPhone, phoneText } from "@/lib/format";
 import { loginOf } from "@/lib/login";
 import { STATUS_LABEL, shortDate } from "@/lib/money";
 import Icon from "@/components/ui/Icon";
 import { initials, isMinor, isSchoolCourse, usePhoto } from "./Details";
+import { FixedDetails, useFixed } from "./Fixed";
+import Loader from "@/components/site/Loader";
 import Robot from "@/components/lab/Robot";
 import { SERIES, doneCount, type Lab } from "@/lib/lab";
 import { Badge } from "@/components/lab/kit";
@@ -175,6 +177,7 @@ export function SchoolHome({ a, state, missing, go, lab }: { a: any; state: stri
 /** The short details form: only what the ID card and certificates need. */
 export function SchoolDetails({ a, reload, photo, emailBox }: { a: any; reload: (msg?: string) => void; photo: React.ReactNode; emailBox: React.ReactNode }) {
   const p = a.profile;
+  const { c: fixed, reload: again } = useFixed();
   const [msg, setMsg] = useState<Msg>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -195,18 +198,78 @@ export function SchoolDetails({ a, reload, photo, emailBox }: { a: any; reload: 
     if (!data?.ok) return setMsg({ tone: "bad", text: data?.error ?? "Could not save." });
     setMsg({ tone: "good", text: "Saved." });
     reload();
+    again();
   }
+  // Once the school's chapter is approved the student is a member, so the name and the other certificate details are fixed.
+  const lock = (fixed?.level ?? 0) > 0;
+  const nameInput = (
+    <label className={`${lbl} sm:col-span-2`}>
+      Full name, as it should appear on the certificate
+      <input name="full_name" className="field" defaultValue={p.full_name ?? ""} maxLength={80} required {...inv("full_name")} />
+    </label>
+  );
+  const genderInput = (
+    <label className={lbl}>
+      Gender
+      <select name="gender" className="field" defaultValue={p.gender ?? ""} required {...inv("gender")}>
+        <option value="" disabled>
+          Choose
+        </option>
+        {(a.options?.genders ?? []).map((g: string) => (
+          <option key={g}>{g}</option>
+        ))}
+      </select>
+    </label>
+  );
+  const guardianInputs = (
+    <>
+      <label className={lbl}>
+        Parent or guardian&apos;s name
+        <input name="guardian_name" className="field bg-white" defaultValue={p.guardian_name ?? ""} maxLength={80} required {...inv("guardian_name")} />
+      </label>
+      <label className={lbl}>
+        Their mobile number
+        <input name="guardian_phone" className="field bg-white" type="tel" inputMode="numeric" defaultValue={p.guardian_phone ?? ""} maxLength={20} required {...inv("guardian_phone")} />
+      </label>
+    </>
+  );
+  if (!fixed) return <Loader size="card" label="My details" />;
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div className="grid content-start gap-5">
         {photo}
+        {lock && (
+          <div className="card p-6 sm:p-8">
+            <FixedDetails
+              kind="details"
+              userId={p.id}
+              title="My approved details"
+              hint="For example: my name is spelled differently on my school record"
+              rows={[
+                ["Full name", p.full_name],
+                ["Date of birth", p.dob && shortDate(p.dob)],
+                ["School", p.organisation],
+                ["Gender", p.gender],
+                ["Parent or guardian", p.guardian_name],
+                ["Their mobile number", p.guardian_phone && phoneText(p.guardian_phone)],
+              ]}
+            >
+              {nameInput}
+              {p.dob && (
+                <label className={lbl}>
+                  Date of birth
+                  <input name="dob" type="date" className="field" defaultValue={p.dob} min="1990-01-01" max={a.today} />
+                </label>
+              )}
+              {p.gender && genderInput}
+              {p.guardian_name && guardianInputs}
+            </FixedDetails>
+          </div>
+        )}
         <form onSubmit={save} className="card grid content-start gap-4 p-6 sm:p-8" noValidate>
-          <h2 className="h-card !text-2xl">My details</h2>
+          <h2 className="h-card !text-2xl">{lock ? "My class and city" : "My details"}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className={`${lbl} sm:col-span-2`}>
-              Full name, as it should appear on the certificate
-              <input name="full_name" className="field" defaultValue={p.full_name ?? ""} maxLength={80} required {...inv("full_name")} />
-            </label>
+            {!lock && nameInput}
             <label className={lbl}>
               Class
               <select name="study_year" className="field" defaultValue={years.includes(p.study_year) ? p.study_year : ""} required {...inv("study_year")}>
@@ -218,53 +281,36 @@ export function SchoolDetails({ a, reload, photo, emailBox }: { a: any; reload: 
                 ))}
               </select>
             </label>
-            <label className={lbl}>
-              Gender
-              <select name="gender" className="field" defaultValue={p.gender ?? ""} required {...inv("gender")}>
-                <option value="" disabled>
-                  Choose
-                </option>
-                {(a.options?.genders ?? []).map((g: string) => (
-                  <option key={g}>{g}</option>
-                ))}
-              </select>
-            </label>
-            <label className={`${lbl} sm:col-span-2`}>
-              School
-              {p.chapter_id ? <input className="field bg-mist" value={p.organisation ?? ""} readOnly /> : <input name="organisation" className="field" defaultValue={p.organisation ?? ""} maxLength={120} required {...inv("organisation")} />}
-            </label>
+            {(!lock || !p.gender) && genderInput}
+            {(!lock || (!p.organisation && !p.chapter_id)) && (
+              <label className={`${lbl} sm:col-span-2`}>
+                School
+                {p.chapter_id ? <input className="field bg-mist" value={p.organisation ?? ""} readOnly /> : <input name="organisation" className="field" defaultValue={p.organisation ?? ""} maxLength={120} required {...inv("organisation")} />}
+              </label>
+            )}
             <label className={lbl}>
               City, town or village
               <input name="city" className="field" defaultValue={p.city ?? ""} maxLength={80} required {...inv("city")} />
             </label>
-            <label className={lbl}>
-              Date of birth
-              {p.dob ? (
-                <input className="field bg-mist" value={shortDate(p.dob)} readOnly />
-              ) : (
-                <input name="dob" type="date" className="field" value={dob} min="1990-01-01" max={a.today} onChange={(e) => setDob(e.target.value)} required {...inv("dob")} />
-              )}
-            </label>
+            {(!lock || !p.dob) && (
+              <label className={lbl}>
+                Date of birth
+                {p.dob ? (
+                  <input className="field bg-mist" value={shortDate(p.dob)} readOnly />
+                ) : (
+                  <input name="dob" type="date" className="field" value={dob} min="1990-01-01" max={a.today} onChange={(e) => setDob(e.target.value)} required {...inv("dob")} />
+                )}
+              </label>
+            )}
           </div>
-          {minor && (
-            <div className="grid gap-4 rounded-2xl bg-mist p-4 sm:grid-cols-2 sm:p-5">
-              <label className={lbl}>
-                Parent or guardian&apos;s name
-                <input name="guardian_name" className="field bg-white" defaultValue={p.guardian_name ?? ""} maxLength={80} required {...inv("guardian_name")} />
-              </label>
-              <label className={lbl}>
-                Their mobile number
-                <input name="guardian_phone" className="field bg-white" type="tel" inputMode="numeric" defaultValue={p.guardian_phone ?? ""} maxLength={20} required {...inv("guardian_phone")} />
-              </label>
-            </div>
-          )}
+          {minor && (!lock || !p.guardian_name || !p.guardian_phone) && <div className="grid gap-4 rounded-2xl bg-mist p-4 sm:grid-cols-2 sm:p-5">{guardianInputs}</div>}
           <div className="flex flex-wrap items-center gap-4">
             <button className="btn btn-primary" disabled={busy}>
               {busy ? "Saving…" : "Save details"}
             </button>
             {msg && <Note tone={msg.tone}>{msg.text}</Note>}
           </div>
-          {(p.dob || p.chapter_id) && <p className="text-sm text-ink2">Something wrong that you cannot change here? Tell your teacher or write to GRAAS from Help.</p>}
+          {!lock && <p className="text-sm text-ink2">Check the spelling before you save. After approval, only GRAAS can change it.</p>}
         </form>
       </div>
       <div className="grid content-start gap-5">

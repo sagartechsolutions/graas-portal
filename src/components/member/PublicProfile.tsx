@@ -207,6 +207,11 @@ export default function PublicProfile({ no }: { no: string }) {
             </div>
           )}
 
+          {!chapter && r.public && (
+            <p className="rounded-2xl bg-white px-5 py-3.5 text-[0.95rem] text-ink2 ring-1 ring-line">
+              The name, member number and dates above come from GRAAS records. The profile below is written by the member; GRAAS has checked only what is marked &quot;Verified by GRAAS&quot;.
+            </p>
+          )}
           {!chapter && r.public && <ProfileView p={p} mp={mp} plan={{ name: r.plan, audience: r.audience }} />}
 
           {!chapter && !r.public && (

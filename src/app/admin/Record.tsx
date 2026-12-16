@@ -19,6 +19,7 @@ import { Receipt, missingForCertificate } from "@/components/member/AccountApp";
 import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, navParams, sb, small, type Tone } from "./shared";
 import { EditMember } from "./Manage";
 import { DocRow } from "./Documents";
+import { UserChanges } from "./Corrections";
 import Loader from "@/components/site/Loader";
 
 /*
@@ -278,6 +279,9 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
   const yes = (v: any, at?: string | null) => (v ? `Yes${at ? `, ${shortDate(at)}` : ""}` : "No");
   return (
     <div className="grid gap-5">
+      <Plate title="Corrections" note="After approval the person cannot change these details or the photo">
+        <UserChanges userId={p.id} onChanged={(t) => reload(t)} kinds={[["details", "Ask to correct details"], ["photo", m && aud !== "student" && aud !== "professional" ? "Ask for a new logo" : "Ask for a new photo"]]} />
+      </Plate>
       <EditMember key={p.updated_at ?? ""} userId={p.id} p={p} school={isSchoolStudent(m, p)} onDone={(t) => reload(t)} />
       <Plate title="Person">
         <Grid>
@@ -881,7 +885,7 @@ function Messages({ r }: { r: any }) {
 }
 
 const ENTITY: Record<string, string> = { profiles: "Account", memberships: "Membership", member_documents: "Document", plan_change_requests: "Type change", chapters: "Chapter", orders: "Payment" };
-const ACTION: Record<string, string> = { insert: "Created", update: "Changed", delete: "Removed", record_viewed: "Opened this record", login_slip_made: "Login slip made", made_school_student: "Changed to School Student" };
+const ACTION: Record<string, string> = { insert: "Created", update: "Changed", delete: "Removed", record_viewed: "Opened this record", identity_changed: "Important details changed", change_asked: "GRAAS asked for a correction", change_approved: "Change approved", change_declined: "Change not approved", login_slip_made: "Login slip made", made_school_student: "Changed to School Student" };
 
 function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => void }) {
   const p = r.profile;

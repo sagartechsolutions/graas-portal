@@ -171,7 +171,7 @@ export function describe(p: any, audience: string): { label: string; value: stri
   return rows;
 }
 
-const photoPath = (userId: string) => `${userId}/photo.jpg`;
+export const photoPath = (userId: string) => `${userId}/photo.jpg`;
 
 /** A short-lived link to the member's own photo (or a staff member viewing it). Null when there is none. */
 export function usePhoto(userId: string | null | undefined, stamp: string | null | undefined) {
@@ -223,27 +223,47 @@ async function squareJpeg(file: File): Promise<Blob> {
   }
 }
 
-export async function uploadPhoto(userId: string, file: File): Promise<string | null> {
+/** The chosen picture, checked and made ready to save: a square JPEG, or the reason it cannot be used. */
+async function readyPhoto(file: File): Promise<Blob | string> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return "Choose a JPG, PNG or WebP picture.";
   if (file.size > 12 * 1024 * 1024) return "That picture is larger than 12 MB. Choose a smaller one.";
-  let blob: Blob;
   try {
-    blob = await squareJpeg(file);
+    return await squareJpeg(file);
   } catch (e) {
     return (e as Error).message;
   }
+}
+
+/** After approval a photo is not replaced here: the new one is sent to GRAAS and waits for approval. */
+export async function sendPhoto(userId: string, file: File, reason: string): Promise<string | null> {
+  const blob = await readyPhoto(file);
+  if (typeof blob === "string") return blob;
+  const sb = browserClient();
+  const path = `${userId}/new-${Date.now()}.jpg`;
+  const up = await sb.storage.from("member-photos").upload(path, blob, { contentType: "image/jpeg", cacheControl: "60" });
+  if (up.error) return "The picture could not be sent. Please try again.";
+  const { data } = await sb.rpc("change_request_save", { p_kind: "photo", p_after: { path }, p_reason: reason });
+  if (data?.ok) return null;
+  await sb.storage.from("member-photos").remove([path]);
+  return data?.error ?? "The picture could not be sent. Please try again.";
+}
+
+export async function uploadPhoto(userId: string, file: File): Promise<string | null> {
+  const blob = await readyPhoto(file);
+  if (typeof blob === "string") return blob;
   const sb = browserClient();
   const up = await sb.storage.from("member-photos").upload(photoPath(userId), blob, { upsert: true, contentType: "image/jpeg", cacheControl: "60" });
   if (up.error) return "The picture could not be saved. Please try again.";
   const { data } = await sb.rpc("member_set_photo", { p_on: true });
-  return data?.ok ? null : "The picture was saved but could not be linked to your account. Please try again.";
+  return data?.ok ? null : (data?.error ?? "The picture was saved but could not be linked to your account. Please try again.");
 }
 
 export async function removePhoto(userId: string): Promise<string | null> {
   const sb = browserClient();
-  await sb.storage.from("member-photos").remove([photoPath(userId)]);
   const { data } = await sb.rpc("member_set_photo", { p_on: false });
-  return data?.ok ? null : "Could not remove the picture. Please try again.";
+  if (!data?.ok) return data?.error ?? "Could not remove the picture. Please try again.";
+  await sb.storage.from("member-photos").remove([photoPath(userId)]);
+  return null;
 }
 
 /** Initials for when there is no photo. */

@@ -10,6 +10,7 @@ import { Gallery, Updates } from "./Content";
 import { Dashboard } from "./Dashboard";
 import { Activity, Helpdesk, Policies, Staff } from "./Desk";
 import { Changes } from "./Changes";
+import { Corrections } from "./Corrections";
 import { Chapters } from "./Chapters";
 import { Members } from "./Members";
 import { ProfileOptionsEditor } from "./Options";
@@ -574,7 +575,7 @@ function Settings({ session }: { session: Session }) {
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   { title: "Overview", items: [["dashboard", "Dashboard"], ["demo", "See the portal as"]] },
-  { title: "Membership", items: [["members", "Members"], ["people", "All users"], ["documents", "Documents and checks"], ["chapters", "Chapters"], ["changes", "Type changes"], ["payments", "Payments and refunds"], ["plans", "Plans and fees"], ["coupons", "Coupons"], ["gateway", "Payment gateway"]] },
+  { title: "Membership", items: [["members", "Members"], ["people", "All users"], ["documents", "Documents and checks"], ["chapters", "Chapters"], ["corrections", "Change requests"], ["changes", "Type changes"], ["payments", "Payments and refunds"], ["plans", "Plans and fees"], ["coupons", "Coupons"], ["gateway", "Payment gateway"]] },
   { title: "Engagement", items: [["quizzes", "Quizzes"], ["rewards", "Invites and rewards"], ["awards", "Awards"], ["myinvites", "My invite link"]] },
   { title: "Website", items: [["updates", "Updates"], ["gallery", "Gallery"], ["policies", "Rules and policies"], ["pledge", "Member pledge"]] },
   { title: "Platform", items: [["events", "Events and experts"], ["opportunities", "Opportunities"]] },
@@ -620,7 +621,7 @@ export default function AdminApp() {
   useEffect(() => {
     if (!role) return;
     sb().rpc("staff_todo").then(({ data }) => {
-      if (data) setTodo({ events: Math.max(data.events ?? 0, data.expert_replies ?? 0), rewards: data.rewards ?? 0, chapters: data.chapters ?? 0 });
+      if (data) setTodo({ events: Math.max(data.events ?? 0, data.expert_replies ?? 0), rewards: data.rewards ?? 0, chapters: data.chapters ?? 0, corrections: data.changes ?? 0 });
     });
   }, [role, navKey]);
   useEffect(() => {
@@ -659,6 +660,7 @@ export default function AdminApp() {
     people: is("membership_desk"),
     documents: is("membership_desk"),
     changes: is("membership_desk", "finance"),
+    corrections: is("membership_desk", "chapter_manager", "event_manager"),
     chapters: is("chapter_manager", "membership_desk"),
     payments: is("finance", "membership_desk", "support"),
     plans: is("finance"),
@@ -750,6 +752,7 @@ export default function AdminApp() {
           {current === "people" && <People role={role} />}
           {current === "documents" && <Documents />}
           {current === "changes" && <Changes role={role} />}
+          {current === "corrections" && <Corrections onOpen={allowed.people ? (id) => setTab("people", { open: id }) : undefined} onCount={() => sb().rpc("staff_todo").then(({ data }) => data && setTodo((x) => ({ ...x, corrections: data.changes ?? 0 })))} />}
           {current === "chapters" && <Chapters />}
           {current === "payments" && <Payments role={role} />}
           {current === "plans" && <Plans session={session} />}
