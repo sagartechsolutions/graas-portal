@@ -20,7 +20,7 @@ export default function LiveMark({ motion = "wave", className = "" }: { motion?:
       <svg viewBox={BOX} className="lm-dot">
         <circle {...MARK_DOT} />
       </svg>
-      <svg viewBox={BOX}>
+      <svg viewBox={BOX} className="lm-base">
         <rect {...MARK_BASE} />
       </svg>
     </span>
