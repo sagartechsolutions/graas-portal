@@ -17,13 +17,16 @@
 @keyframes lm-ride { 0%, 12% { transform: translateY(0); } 34% { transform: translateY(41.33%); } 58%, 100% { transform: translateY(0); } }
 @keyframes lm-ring-loop { 0%, 56% { transform: scale(1); opacity: 0; } 59% { transform: scale(1); opacity: 0.7; } 82%, 100% { transform: scale(2.6); opacity: 0; } }
 
-/* Opening: bars rise one after another, the dot lands, a ring goes out. Once. */
-.lm-rise > .lm-bar { animation: lm-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both; }
-.lm-rise > .lm-bar:nth-child(2) { animation-delay: 150ms; }
-.lm-rise > .lm-bar:nth-child(3) { animation-delay: 240ms; }
-.lm-rise > .lm-bar:nth-child(4) { animation-delay: 330ms; }
-.lm-rise > .lm-dot { animation: lm-land 340ms cubic-bezier(0.34, 1.4, 0.64, 1) 600ms both; }
-.lm-rise > .lm-ring { animation: lm-ring 480ms ease-out 860ms both; }
+/* Opening: it starts from plain white, so the first thing a phone paints is never a still picture (Sagar, 16 Dec).
+   The line runs out, the bars rise one after another, the dot lands, a ring goes out. Once. */
+.lm-rise > .lm-base { transform-origin: 4.2% 94%; animation: lm-run 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.lm-rise > .lm-bar { animation: lm-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both; }
+.lm-rise > .lm-bar:nth-child(2) { animation-delay: 130ms; }
+.lm-rise > .lm-bar:nth-child(3) { animation-delay: 220ms; }
+.lm-rise > .lm-bar:nth-child(4) { animation-delay: 310ms; }
+.lm-rise > .lm-dot { animation: lm-land 340ms cubic-bezier(0.34, 1.4, 0.64, 1) 580ms both; }
+.lm-rise > .lm-ring { animation: lm-ring 480ms ease-out 840ms both; }
+@keyframes lm-run { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes lm-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes lm-land { from { transform: translateY(-34%) scale(0.4); opacity: 0; } 40% { opacity: 1; } to { transform: none; opacity: 1; } }
 @keyframes lm-ring { 0% { transform: scale(1); opacity: 0; } 1% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(2.8); opacity: 0; } }
@@ -39,15 +42,16 @@
     height: 100lvh;
     /* Centred in the part you can see, also while the browser's address bar is showing. */
     padding-bottom: calc(100lvh - 100svh);
-    display: grid;
+    display: grid !important; /* hidden in the HTML itself, so it can never show before these styles are here */
     place-content: center;
     justify-items: center;
     background: #ffffff;
-    animation: splash-out 220ms ease-out 1420ms forwards;
+    animation: splash-out 200ms ease-out 1500ms forwards;
   }
 }
 /* The logo leaves first, then the white, so it never sits on top of the page's words. */
-.splash-mark, .splash-name { animation: splash-gone 140ms ease-in 1300ms forwards; }
+.splash-mark { animation: splash-gone 140ms ease-in 1380ms forwards; }
+.splash-name { animation: splash-name 320ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both, splash-gone 140ms ease-in 1380ms forwards; }
 .splash-mark { width: clamp(7rem, min(50vw, 36vh), 17rem); }
 /* The name as outlines, so it is sharp at once and does not wait for a font. */
 .splash-name {
@@ -58,9 +62,13 @@
 }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 @keyframes splash-gone { to { opacity: 0; } }
+@keyframes splash-name { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
 
-/* Phones set to "reduce motion" get the same clear logo, standing still. */
+/* Phones set to "reduce motion": nothing moves, but the opening logo still builds up, part by part, by fading in. */
 @media (prefers-reduced-motion: reduce) {
-  .lm > svg { animation: none !important; }
+  .lm-wave > svg, .lm > .lm-ring { animation: none !important; }
   .lm > .lm-ring { opacity: 0; }
+  .lm-rise > .lm-base, .lm-rise > .lm-bar, .lm-rise > .lm-dot { animation-name: lm-fade; animation-duration: 300ms; animation-timing-function: ease-out; animation-fill-mode: both; }
+  .splash-name { animation-name: lm-fade, splash-gone; }
 }
+@keyframes lm-fade { from { opacity: 0; } to { opacity: 1; } }

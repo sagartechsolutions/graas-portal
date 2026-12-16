@@ -7,15 +7,15 @@ if(t==="back_forward"||(t!=="reload"&&d.referrer.indexOf(location.origin+"/")===
 else setTimeout(function(){h.setAttribute("data-opened","")},4000)}catch(e){}`;
 
 /**
- * The opening screen on phones and tablets: the logo builds itself in full colour over about a second, then the page
- * is there (about 1.6 seconds in all). The page loads underneath meanwhile. Only HTML and CSS: it starts with the first
+ * The opening screen on phones and tablets: from plain white the logo builds itself in full colour, then the page is
+ * there (about 1.7 seconds in all). The page loads underneath meanwhile. Only HTML and CSS: it starts with the first
  * thing the phone paints and goes away by itself even if no script ever runs. Styles in src/app/splash.css.
  */
 export default function Splash() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
-      <div className="splash" aria-hidden="true">
+      <div className="splash" aria-hidden="true" style={{ display: "none" }}>
         <LiveMark motion="rise" className="splash-mark" />
         <span className="splash-name" />
       </div>
