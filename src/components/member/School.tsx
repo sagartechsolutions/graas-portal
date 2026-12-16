@@ -8,6 +8,9 @@ import { loginOf } from "@/lib/login";
 import { STATUS_LABEL, shortDate } from "@/lib/money";
 import Icon from "@/components/ui/Icon";
 import { initials, isMinor, isSchoolCourse, usePhoto } from "./Details";
+import Robot from "@/components/lab/Robot";
+import { SERIES, doneCount, type Lab } from "@/lib/lab";
+import { Badge } from "@/components/lab/kit";
 
 /*
  * The school student's account (16 Dec 2026, Sagar: "remove unnecessary fields from the school student's login").
@@ -28,7 +31,42 @@ function Note({ tone, children }: { tone: "good" | "bad" | "warn"; children: Rea
   );
 }
 
-export function SchoolHome({ a, state, missing, go }: { a: any; state: string; missing: string[]; go: (tab: string) => void }) {
+/** The Robo Lab on the student's first page: their robot, the badges so far and one clear next step. */
+function LabCard({ lab, go }: { lab: Lab; go: (tab: string) => void }) {
+  const n = doneCount(lab), next = SERIES.find((s) => !lab.series[s.id]);
+  return (
+    <section className="card lab-blueprint overflow-hidden">
+      <div className="grid items-center gap-5 p-5 sm:p-8 md:grid-cols-[13rem_1fr]">
+        <button type="button" onClick={() => go("lab")} className="mx-auto w-[min(44vw,12rem)]" aria-label="Open the Robo Lab">
+          <Robot cfg={lab.robot} alive />
+        </button>
+        <div>
+          <h3 className="text-[clamp(1.5rem,1.2rem+1.3vw,2.2rem)] font-bold leading-tight tracking-tight">{n === 5 ? "You finished the Robo Lab!" : lab.robot?.name ? `${lab.robot.name} is waiting in the Robo Lab` : "Build a robot in the Robo Lab"}</h3>
+          <p className="mt-2 max-w-xl text-ink2">{n === 5 ? "Your certificate is ready. Come back every day for a new question." : "Games, puzzles and quick questions about robots. Five badges give you a GRAAS certificate, and nobody can fail."}</p>
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label={`${n} of 5 badges earned`}>
+            {SERIES.map((s) => (
+              <li key={s.id}>
+                <Badge id={s.id} earned={!!lab.series[s.id]} size={54} />
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-primary mt-5" onClick={() => go("lab")}>
+            {!next ? "Open the lab" : n ? `Continue: ${next.title}` : "Start playing"}
+          </button>
+        </div>
+      </div>
+      {!lab.today_done && (
+        <button type="button" onClick={() => go("lab")} className="flex w-full items-center gap-3 border-t border-line bg-white px-5 py-4 text-left font-semibold sm:px-8">
+          <Icon name="calendar" size={20} />
+          <span className="flex-1">Today&apos;s question is open{lab.streak > 0 ? `. You have answered ${lab.streak} ${lab.streak === 1 ? "day" : "days"} in a row` : ""}</span>
+          <Icon name="arrow" size={20} />
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function SchoolHome({ a, state, missing, go, lab }: { a: any; state: string; missing: string[]; go: (tab: string) => void; lab?: Lab | null }) {
   const p = a.profile,
     m = a.membership;
   const photo = usePhoto(p.id, p.photo_updated_at);
@@ -76,6 +114,8 @@ export function SchoolHome({ a, state, missing, go }: { a: any; state: string; m
 
       {state === "expired" && <Note tone="warn">Your membership ended on {shortDate(m.ends_on)}. It is free to continue: ask your teacher or write to GRAAS from Help.</Note>}
       {state === "suspended" && <Note tone="bad">Your membership is paused. Ask your teacher or write to GRAAS from Help.</Note>}
+
+      {lab && state === "active" && <LabCard lab={lab} go={go} />}
 
       {left > 0 && state === "active" && (
         <section className="card p-5 sm:p-7">

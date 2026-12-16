@@ -1,0 +1,60 @@
+/* GRAAS Robo Lab (components/lab): the school students' games. Movement is switched off for "reduce motion". */
+.lab-blueprint { background-color: #f6faf8; background-image: linear-gradient(#e3ebe6 1px, transparent 1px), linear-gradient(90deg, #e3ebe6 1px, transparent 1px); background-size: 24px 24px; }
+/* In the base layer, so a size set on the robot itself (w-20 and so on) wins. */
+@layer base {
+  .lab-robot { display: block; width: 100%; height: auto; overflow: visible; }
+}
+.lab-slot { position: absolute; border: 3px dashed #b7babf; border-radius: 14px; background: rgb(255 255 255 / 0.35); }
+.lab-slot-on { border-color: #000e21; background: rgb(255 197 61 / 0.22); }
+.lab-slot-help { border: 4px solid #02ae3e; background: rgb(2 174 62 / 0.2); animation: lab-pulse 900ms ease-in-out infinite; }
+.lab-wall { background: #26324f repeating-linear-gradient(45deg, transparent 0 8px, rgb(255 255 255 / 0.09) 8px 16px); }
+
+.lab-range { width: 100%; height: 2.75rem; margin: 0; appearance: none; background: transparent; touch-action: pan-y; cursor: pointer; }
+.lab-range::-webkit-slider-runnable-track { height: 12px; border-radius: 99px; background: #e2e4e9; }
+.lab-range::-moz-range-track { height: 12px; border-radius: 99px; background: #e2e4e9; }
+.lab-range::-webkit-slider-thumb { appearance: none; width: 34px; height: 34px; margin-top: -11px; border: 4px solid #000e21; border-radius: 50%; background: #02ae3e; }
+.lab-range::-moz-range-thumb { width: 28px; height: 28px; border: 4px solid #000e21; border-radius: 50%; background: #02ae3e; }
+
+.lab-robot g, .lab-robot circle, .lab-robot ellipse { transform-box: fill-box; }
+.lab-alive .lab-body { animation: lab-bob 2.6s ease-in-out infinite; }
+.lab-alive .lab-eyes { transform-origin: 50% 50%; animation: lab-blink-eye 4.2s linear infinite; }
+.lab-alive .lab-wave { transform-origin: 0% 100%; animation: lab-wave 2.6s ease-in-out infinite; }
+.lab-alive .lab-blink { animation: lab-glow 1.3s ease-in-out infinite; }
+.lab-alive .lab-prop { transform-origin: 50% 50%; animation: lab-prop 160ms linear infinite alternate; }
+.lab-dance .lab-body { transform-origin: 50% 100%; animation: lab-dance 900ms ease-in-out infinite; }
+@keyframes lab-bob { 50% { transform: translateY(-4px); } }
+@keyframes lab-blink-eye { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes lab-wave { 0%, 60%, 100% { transform: rotate(0); } 70%, 88% { transform: rotate(-14deg); } 79% { transform: rotate(8deg); } }
+@keyframes lab-glow { 50% { opacity: 0.45; } }
+@keyframes lab-prop { from { transform: scaleX(1); } to { transform: scaleX(0.35); } }
+@keyframes lab-dance { 0%, 100% { transform: rotate(-5deg); } 25% { transform: translateY(-9px); } 50% { transform: rotate(5deg); } 75% { transform: translateY(-9px); } }
+
+.lab-shake { animation: lab-shake 380ms ease-in-out; }
+@keyframes lab-shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.lab-ping { animation: lab-ping 800ms ease-out infinite; }
+@keyframes lab-ping { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(26px); } }
+.lab-hop { animation: lab-hop 700ms ease-in-out infinite; }
+@keyframes lab-hop { 50% { transform: translateY(-7px); } }
+.lab-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: lab-flame 420ms ease-in-out infinite alternate; }
+@keyframes lab-flame { to { transform: scale(0.92, 1.08); } }
+.lab-fadein { animation: lab-fadein 500ms ease-out both; }
+@keyframes lab-fadein { from { opacity: 0; } }
+.lab-path { animation: lab-path 2.6s ease-in-out both; }
+@keyframes lab-path { from { offset-distance: 0%; } to { offset-distance: 90%; } }
+.lab-spin { animation: lab-spin 700ms linear infinite; }
+@keyframes lab-spin { to { transform: rotate(360deg); } }
+.lab-flow { stroke-dasharray: 10 6; animation: lab-flow 420ms linear infinite; }
+@keyframes lab-flow { to { stroke-dashoffset: -16; } }
+.lab-pulse { animation: lab-pulse 900ms ease-in-out infinite; }
+@keyframes lab-pulse { 50% { box-shadow: 0 0 0 9px rgb(2 174 62 / 0.28); } }
+.lab-pop { animation: lab-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes lab-pop { from { opacity: 0; transform: scale(0.3) rotate(-30deg); } }
+
+.lab-confetti { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.lab-confetti i { position: absolute; top: -16px; width: 10px; height: 15px; border-radius: 3px; opacity: 0; animation: lab-fall 2.3s cubic-bezier(0.3, 0.4, 0.6, 1) both; }
+@keyframes lab-fall { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 520px) rotate(var(--r)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-robot *, .lab-shake, .lab-ping, .lab-hop, .lab-flame, .lab-spin, .lab-flow, .lab-pulse, .lab-slot-help, .lab-pop { animation: none !important; }
+  .lab-confetti { display: none; }
+}

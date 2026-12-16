@@ -6,7 +6,7 @@ import { LogoMark } from "@/components/site/Logo";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 
-type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null };
+type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null; lab?: { no: string; on: string } | null };
 const TONE: Record<string, { label: string; cls: string; text: string }> = {
   active: { label: "Active member", cls: "bg-go-soft text-go-deep", text: "This membership is current." },
   expired: { label: "Membership expired", cls: "bg-[#fff4e5] text-[#8a4b00]", text: "This membership has ended and has not been renewed." },
@@ -74,7 +74,7 @@ export default function VerifyApp() {
                   <dt className="text-sm text-ink2">{res.kind === "chapter" ? "Chapter" : "Name"}</dt>
                   <dd className="text-2xl font-semibold tracking-tight">{res.kind === "chapter" ? res.name : (res.organisation ?? res.name)}</dd>
                   {res.kind !== "chapter" && res.organisation && <dd className="text-ink2">Represented by {res.name}</dd>}
-                  {res.masked && <dd className="text-sm text-ink2">Only initials are shown to protect a young member&apos;s privacy.</dd>}
+                  {res.masked && <dd className="text-sm text-ink2">The surname is shortened to protect a young member&apos;s privacy.</dd>}
                   {res.kind === "chapter" && <dd className="text-ink2">{res.members ?? 0} members</dd>}
                   {res.kind !== "chapter" && res.chapter && <dd className="text-ink2">Member of {res.chapter}</dd>}
                 </div>
@@ -94,6 +94,14 @@ export default function VerifyApp() {
                   <dt className="text-sm text-ink2">Valid until</dt>
                   <dd className="font-medium">{res.valid_until ? shortDate(res.valid_until) : "No end date"}</dd>
                 </div>
+                {res.lab?.no && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-sm text-ink2">GRAAS Robo Lab certificate</dt>
+                    <dd className="font-medium">
+                      <span className="readout">{res.lab.no}</span>, completed on {shortDate(res.lab.on)}
+                    </dd>
+                  </div>
+                )}
               </dl>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
                 <p className="text-sm text-ink2">{t.text} Checked against GRAAS records just now.</p>

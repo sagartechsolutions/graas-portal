@@ -326,6 +326,46 @@ export function SchoolParticipation({ name, memberNo, e, certNo, day, url, photo
   );
 }
 
+/** For the GRAAS Robo Lab: everyone who completes the five series gets it. No marks are printed: nobody fails. */
+export function LabCertificate({ lab, ...props }: DocProps & { lab: { certificate_no: string | null; completed_at: string | null } }) {
+  const { m, p, title, url, photo } = useDoc(props);
+  const on = lab.completed_at ? new Date(lab.completed_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : null;
+  return (
+    <Landscape
+      photo={photo}
+      name={title}
+      title="Certificate of Participation"
+      line={
+        <>
+          for taking part in the <b className="font-semibold text-ink">GRAAS Robo Lab</b> and completing all five series: building a robot, sensors, circuits, coding and the robot arm.
+        </>
+      }
+      facts={
+        <>
+          <Fact u={mu} label="Member type" grow={1.05}>
+            School Student
+          </Fact>
+          <Fact u={mu} label="Class" grow={0.7}>
+            {p.study_year ?? "School"}
+          </Fact>
+          <Fact u={mu} label="School" grow={2.2}>
+            {[p.organisation ?? m.organisation, p.city].filter(Boolean).join(", ")}
+          </Fact>
+        </>
+      }
+      panel={[
+        ["Certificate number", lab.certificate_no ?? ""],
+        ["Membership number", m.member_no],
+        ["Completed on", on ? shortDate(on) : ""],
+      ]}
+      seal={`seal-school-lab-${m.id}`}
+      issued="Issued digitally"
+      url={url}
+      verify="Scan to verify, or visit graas.org.in/verify"
+    />
+  );
+}
+
 /* ---------- pledge certificate, A4 portrait ---------- */
 
 export function SchoolPledge(props: DocProps & { pledge: { title: string; intro: string; points: string[] } }) {

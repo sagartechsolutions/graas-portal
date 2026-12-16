@@ -9,6 +9,8 @@ import { isIndividual, isMinor, isSchoolStudent, usePhoto } from "@/components/m
 import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips";
 import { Certificate, ChapterCertificate, IdCards, ParticipationCertificate, PledgeCertificate } from "@/components/member/MemberDocs";
 import { usePledge } from "@/components/member/Pledge";
+import { LabCertificate } from "@/components/member/SchoolDocs";
+import { SERIES } from "@/lib/lab";
 import ProfileView, { strength } from "@/components/member/ProfileView";
 import Resume from "@/components/member/Resume";
 import { Receipt, missingForCertificate } from "@/components/member/AccountApp";
@@ -309,6 +311,18 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
           </Grid>
         </Plate>
       )}
+      {isSchoolStudent(m, p) && r.lab && (
+        <Plate title="GRAAS Robo Lab" note={`${Object.keys(r.lab.series ?? {}).length} of 5 series done`}>
+          <Grid>
+            {SERIES.map((s) => {
+              const d = r.lab.series?.[s.id];
+              return <Item key={s.id} k={s.title} v={d ? `Done ${shortDate(d.completed_at)}, ${d.first_right} of ${d.asked} right the first time` : "Not yet"} />;
+            })}
+            <Item k="Certificate" v={r.lab.certificate_no ? `${r.lab.certificate_no}, ${shortDate(r.lab.completed_at)}` : "Opens after all five series"} />
+            <Item k="Question of the day" v={`Answered on ${r.lab.days} ${r.lab.days === 1 ? "day" : "days"}`} />
+          </Grid>
+        </Plate>
+      )}
       {(r.chapter || ce) && (
         <Plate title="Chapter student">
           <Grid>
@@ -362,6 +376,7 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
     { id: "id", title: "Member ID card", note: idM ? "Bank-card size, both sides" : "No member number yet", ok: !!idM },
     { id: "membership", title: "Membership certificate", note: live ? "A4 landscape" : "Needs an active membership", ok: !!live && !!a },
     { id: "pledge", title: "Pledge certificate", note: !p.pledged_at ? "Pledge not taken" : live ? "A4 portrait" : "Needs an active membership", ok: !!live && !!a && !!p.pledged_at },
+    ...(live?.plan?.code === "school-student" ? [{ id: "lab", title: "Robo Lab certificate", note: r.lab?.certificate_no ? "A4 landscape" : `${Object.keys(r.lab?.series ?? {}).length} of 5 series done`, ok: !!r.lab?.certificate_no }] : []),
     ...attended.map((x: any) => ({ id: `ev:${x.registration.id}`, title: "Event certificate", note: x.event.title, ok: true })),
     ...chapters.map((c: any) => ({ id: `ch:${c.id}`, title: "Chapter certificate", note: c.label, ok: true })),
   ];
@@ -405,6 +420,7 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
           {cur.id === "id" && a && <IdCards a={a} org={org} />}
           {cur.id === "membership" && live && <Certificate a={{ profile: p, membership: live }} org={org} />}
           {cur.id === "pledge" && live && (pledge ? <PledgeCertificate a={{ profile: p, membership: live }} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing the certificate" />)}
+          {cur.id === "lab" && live && r.lab && <LabCertificate a={{ profile: p, membership: live }} org={org} lab={r.lab} />}
           {ev && <ParticipationCertificate name={p.full_name} memberNo={live?.member_no ?? null} e={ev.event} regId={ev.registration.id} photo={photo} school={isSchoolStudent(live ?? idM, p) ? { study_year: p.study_year, organisation: p.organisation } : null} />}
           {ch && <ChapterCertificate c={ch} />}
         </div>

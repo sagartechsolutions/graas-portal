@@ -2,6 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Session } from "@supabase/supabase-js";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -22,6 +23,9 @@ import Documents from "./Documents";
 import HostSession from "./HostSession";
 import ProfileHome from "./ProfileHome";
 import { SchoolDetails, SchoolHome } from "./School";
+import { LabCertificate } from "./SchoolDocs";
+import { useLab } from "@/components/lab/useLab";
+import type { Lab } from "@/lib/lab";
 import MemberOpps from "@/components/opps/MemberOpps";
 import OrgOpps from "@/components/opps/OrgOpps";
 import MemberEvents from "@/components/events/MemberEvents";
@@ -29,6 +33,9 @@ import { ChangeEmailBox, VerifyCard } from "./Verify";
 import { LockedPage, UnlockCard, UnpaidBar } from "./Unlock";
 import DeviceSetting from "./DeviceSetting";
 import Loader from "@/components/site/Loader";
+
+/* The games load only for a school student who opens the lab. */
+const RoboLab = dynamic(() => import("@/components/lab/RoboLab"), { loading: () => <Loader size="card" label="Opening the lab" /> });
 
 type Channels = { email: boolean; whatsapp: boolean; email_required: boolean; phone_required: boolean };
 type Account = { profile: any; membership: any | null; orders: any[]; tickets: any[]; referrals: number; pay_online: boolean; is_staff: boolean; today: string; channels?: Channels; options?: ProfileOptions; my_chapter?: any; chapter_member?: any };
@@ -1246,15 +1253,16 @@ function OtherLogin({ kind, email }: { kind: "staff" | "chapter"; email: string 
   );
 }
 
-function Certificates({ a, org, state, go }: { a: Account; org: any; state: string; go: (t: string) => void }) {
+function Certificates({ a, org, state, go, lab, first }: { a: Account; org: any; state: string; go: (t: string) => void; lab?: Lab | null; first?: "lab" | null }) {
   const m = a.membership;
   const missing = missingForCertificate(a);
   const pledge = usePledge(a.profile.pledge_version);
-  const [doc, setDoc] = useState<"membership" | "pledge" | "id">(state === "active" ? "membership" : "id");
-  const items: { id: "membership" | "pledge" | "id"; title: string; note: string; ready: boolean }[] = [
+  const [doc, setDoc] = useState<"membership" | "pledge" | "id" | "lab">(first && lab ? first : state === "active" ? "membership" : "id");
+  const items: { id: "membership" | "pledge" | "id" | "lab"; title: string; note: string; ready: boolean; wait?: string }[] = [
     { id: "membership", title: "Membership certificate", note: "A4 landscape", ready: state === "active" && missing.length === 0 },
     { id: "pledge", title: "Pledge certificate", note: "A4 portrait, confirms membership", ready: state === "active" && missing.length === 0 && !!a.profile.pledged_at },
     { id: "id", title: "Member ID card", note: "Bank-card size, both sides", ready: true },
+    ...(lab ? [{ id: "lab" as const, title: "Robo Lab certificate", note: "A4 landscape", ready: state === "active" && missing.length === 0 && !!lab.certificate_no, wait: lab.certificate_no ? undefined : `${Object.keys(lab.series).length} of 5 series done` }] : []),
   ];
   const cur = items.find((x) => x.id === doc)!;
   return (
@@ -1276,7 +1284,7 @@ function Certificates({ a, org, state, go }: { a: Account; org: any; state: stri
             </span>
             <span>
               <b className="block font-semibold">{x.title}</b>
-              <span className="text-sm text-ink2">{x.ready ? x.note : "Not ready yet"}</span>
+              <span className="text-sm text-ink2">{x.ready ? x.note : (x.wait ?? "Not ready yet")}</span>
             </span>
           </button>
         ))}
@@ -1303,6 +1311,14 @@ function Certificates({ a, org, state, go }: { a: Account; org: any; state: stri
           )}
           <IdCards a={a} org={org} />
           <p className="max-w-2xl text-ink2 print:hidden">Anyone can scan the code on the back, or type your member number at graas.org.in/verify, to confirm that this membership is current.</p>
+        </div>
+      ) : doc === "lab" && !lab?.certificate_no ? (
+        <div className="card grid justify-items-start gap-4 p-6 sm:p-8">
+          <h2 className="h-card !text-2xl">Robo Lab certificate</h2>
+          <p className="text-ink2">Complete all five series in the Robo Lab and this certificate opens. You cannot fail: a wrong answer shows you the right one.</p>
+          <button type="button" className="btn btn-primary" onClick={() => go("lab")}>
+            Go to the Robo Lab
+          </button>
         </div>
       ) : state !== "active" ? (
         <div className="card p-6 sm:p-8">
@@ -1337,7 +1353,7 @@ function Certificates({ a, org, state, go }: { a: Account; org: any; state: stri
             <h2 className="h-card !text-2xl">{cur.title}</h2>
             <PrintButton label="Print or save as PDF" />
           </div>
-          {doc === "membership" ? <Certificate a={a} org={org} /> : pledge ? <PledgeCertificate a={a} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing your certificate" />}
+          {doc === "membership" ? <Certificate a={a} org={org} /> : doc === "lab" && lab ? <LabCertificate a={a} org={org} lab={lab} /> : pledge ? <PledgeCertificate a={a} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing your certificate" />}
         </div>
       )}
     </div>
@@ -1355,6 +1371,10 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
   const [org, setOrg] = useState<any>(null);
   const [receipt, setReceipt] = useState<any>(null);
   const [challenges, setChallenges] = useState(0);
+  const [certFirst, setCertFirst] = useState<"lab" | null>(null);
+  // The Robo Lab is only for school student members (the database checks it again).
+  const labOn = a?.membership?.plan?.code === "school-student" && effectiveStatus(a.membership, a.today) === "active";
+  const lab = useLab(labOn);
 
   useEffect(() => {
     const go = (e: Event) => setTab(String((e as CustomEvent).detail ?? ""));
@@ -1435,6 +1455,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
       title: "My GRAAS",
       items: [
         { id: "home", label: "My page", show: true },
+        { id: "lab", label: "Robo Lab", show: labOn },
         { id: "certificates", label: "ID and certificates", show: hasId },
         { id: "events", label: "Events", show: true },
         { id: "opportunities", label: "Challenges", show: challenges > 0 },
@@ -1485,6 +1506,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
   const current = all.some((t) => t.id === tab) ? tab : school || (hasId && state === "active") ? "home" : "overview";
   const label = all.find((t) => t.id === current)?.label ?? "";
   const open = (id: string) => {
+    setCertFirst(null);
     setTab(id);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -1564,13 +1586,24 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
           )}
           {current === "home" && school && (
             <>
-              <SchoolHome a={a} state={state} missing={missingForCertificate(a)} go={open} />
+              <SchoolHome a={a} state={state} missing={missingForCertificate(a)} go={open} lab={labOn ? lab.lab : null} />
               {state === "active" && !a.profile.pledged_at && (
                 <div id="take-pledge" className="mt-5 scroll-mt-24">
                   <TakePledge name={a.profile.full_name ?? ""} onDone={(msg) => reload(msg)} />
                 </div>
               )}
             </>
+          )}
+          {current === "lab" && (
+            <RoboLab
+              a={a}
+              api={lab}
+              go={open}
+              openCertificate={() => {
+                open("certificates");
+                setCertFirst("lab");
+              }}
+            />
           )}
           {current === "home" && !school && (hasId ? <ProfileHome a={a} state={state} go={open} /> : <LockedPage kind="profile" name={(orgMember ? a.profile.organisation : a.profile.full_name) || a.profile.full_name || ""} planName={m?.plan?.name ?? ""} org={orgMember} fee={fee} onPay={goPay} />)}
           {current === "overview" && <Overview a={a} plans={plans} state={state} reload={reload} />}
@@ -1580,7 +1613,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
           {current === "events" && <MemberEvents a={a} />}
           {current === "host" && m && <HostSession a={a} school={school} />}
           {current === "opportunities" && m && (orgMember ? <OrgOpps /> : <MemberOpps a={a} goProfile={() => open("career")} />)}
-          {current === "certificates" && (hasId ? <Certificates a={a} org={org} state={state} go={open} /> : <LockedPage kind="certificates" name={(orgMember ? a.profile.organisation : a.profile.full_name) || a.profile.full_name || ""} planName={m?.plan?.name ?? ""} org={orgMember} fee={fee} onPay={goPay} />)}
+          {current === "certificates" && (hasId ? <Certificates key={certFirst ?? "all"} a={a} org={org} state={state} go={open} lab={labOn ? lab.lab : null} first={certFirst} /> : <LockedPage kind="certificates" name={(orgMember ? a.profile.organisation : a.profile.full_name) || a.profile.full_name || ""} planName={m?.plan?.name ?? ""} org={orgMember} fee={fee} onPay={goPay} />)}
           {current === "payments" &&
             (receipt ? (
               <div className="grid gap-5">

@@ -148,7 +148,7 @@ export default function PublicProfile({ no }: { no: string }) {
                 <p className="text-sm text-white/70">{chapter ? "GRAAS chapter" : org ? "GRAAS institutional member" : "GRAAS member"}</p>
                 <h1 className="mt-1 text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-tight tracking-tight">{shownName}</h1>
                 {org && !chapter && r.name && <p className="mt-1 text-white/80">Represented by {r.name}</p>}
-                {r.masked && <p className="mt-1 text-sm text-white/70">Only initials are shown to protect a young member&apos;s privacy.</p>}
+                {r.masked && <p className="mt-1 text-sm text-white/70">The surname is shortened to protect a young member&apos;s privacy.</p>}
                 {!chapter && r.chapter && <p className="mt-1 text-white/80">Member of {r.chapter}</p>}
                 {chapter && r.organisation && <p className="mt-1 text-white/80">{[r.organisation, r.branch, r.city].filter(Boolean).join(" · ")}</p>}
               </div>
@@ -180,6 +180,7 @@ export default function PublicProfile({ no }: { no: string }) {
             <div className="flex flex-wrap gap-2">
               {r.state === "active" && <Badge ok>Membership verified</Badge>}
               {r.pledged && <Badge ok>Took the GRAAS member pledge</Badge>}
+              {r.lab?.no && <Badge ok>Completed the GRAAS Robo Lab on {shortDate(r.lab.on)}, certificate {r.lab.no}</Badge>}
               {Number(r.verified_docs) > 0 && <Badge ok>{r.verified_docs} {Number(r.verified_docs) === 1 ? "certificate" : "certificates"} verified by GRAAS</Badge>}
               {Number(r.events_attended) > 0 && <Badge ok>Attended {r.events_attended} GRAAS {Number(r.events_attended) === 1 ? "event" : "events"}</Badge>}
             </div>
