@@ -1,23 +1,13 @@
-import { LogoShapes } from "./Logo";
+import LiveMark from "./LiveMark";
 
 /**
- * The GRAAS loading screen: the official logo, sharp at any size, with its bars rising one after another and the green
- * dot landing on top. A pale copy of the full logo stays behind the moving one, so the logo is clear at every moment.
+ * The GRAAS loading screen: the official logo, sharp at any size, its bars dipping and rising in a wave with the green
+ * dot riding on top. The whole logo is in full colour at every moment, from the first one.
  * It is plain HTML and CSS, so it shows and moves before any script has loaded on a slow phone.
  * "page" fills the screen area, "card" sits in a panel, "line" is a small one beside a word.
  */
 export default function Loader({ label = "Loading", size = "page", className = "" }: { label?: string; size?: "page" | "card" | "line"; className?: string }) {
-  const mark = (
-    <svg viewBox="70 22 402 366" className="gl-mark" aria-hidden="true">
-      <g opacity="0.16">
-        <LogoShapes />
-      </g>
-      <circle className="gl-ring" cx="397" cy="64" r="18.5" fill="none" stroke="#02ae3e" strokeWidth="7" />
-      <g className="gl-live">
-        <LogoShapes />
-      </g>
-    </svg>
-  );
+  const mark = <LiveMark />;
   if (size === "line")
     return (
       <span role="status" className={`inline-flex items-center gap-2.5 text-ink2 ${className}`}>

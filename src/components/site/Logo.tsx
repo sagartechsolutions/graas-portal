@@ -4,20 +4,29 @@ import type { CSSProperties } from "react";
  * The GRAAS mark: four rising bars and the green dot, traced from the official logo.
  * `tone="light"` is for dark backgrounds, where the navy bar would disappear.
  */
+/** The four bars, left to right, and the dot. Kept in one place so every drawing of the logo uses the same shapes. */
+export const MARK_BARS = [
+  { d: "M114 364V279L139.5 246L165 279V364Z", fill: "#b7babf" },
+  { d: "M200 364V220L225 186L250 220V364Z", fill: "#8e919a" },
+  { d: "M284 364V167L309.5 132L335 167V364Z", fill: "#5a616b" },
+  { d: "M372 364V123L397.5 89L423 123V364Z", fill: "#000e21" },
+];
+export const MARK_DOT = { cx: 397, cy: 64, r: 18.5, fill: "#02ae3e" };
+export const MARK_BASE = { x: 87, y: 364, width: 368, height: 7, rx: 3.5, fill: "#010d21" };
+
 /** The mark's shapes in its own coordinates (viewBox "80 38 382 340"), for use inside other drawings such as seals. */
 export function LogoShapes({ tone = "dark", animate = false }: { tone?: "dark" | "light"; animate?: boolean }) {
-  const fills = tone === "dark" ? ["#b7babf", "#8e919a", "#5a616b", "#000e21"] : ["rgba(255,255,255,.38)", "rgba(255,255,255,.58)", "rgba(255,255,255,.8)", "#ffffff"];
-  const base = tone === "dark" ? "#010d21" : "#ffffff";
+  const fills = tone === "dark" ? MARK_BARS.map((b) => b.fill) : ["rgba(255,255,255,.38)", "rgba(255,255,255,.58)", "rgba(255,255,255,.8)", "#ffffff"];
+  const base = tone === "dark" ? MARK_BASE.fill : "#ffffff";
   return (
     <>
       <g className={animate ? "bars-rise" : undefined}>
-        <path d="M114 364V279L139.5 246L165 279V364Z" fill={fills[0]} />
-        <path d="M200 364V220L225 186L250 220V364Z" fill={fills[1]} />
-        <path d="M284 364V167L309.5 132L335 167V364Z" fill={fills[2]} />
-        <path d="M372 364V123L397.5 89L423 123V364Z" fill={fills[3]} />
-        <circle className="bars-dot" cx="397" cy="64" r="18.5" fill="#02ae3e" />
+        {MARK_BARS.map((b, i) => (
+          <path key={b.d} d={b.d} fill={fills[i]} />
+        ))}
+        <circle className="bars-dot" {...MARK_DOT} />
       </g>
-      <rect x="87" y="364" width="368" height="7" rx="3.5" fill={base} />
+      <rect {...MARK_BASE} fill={base} />
     </>
   );
 }

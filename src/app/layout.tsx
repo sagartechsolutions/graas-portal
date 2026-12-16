@@ -4,12 +4,14 @@ import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./globals.css";
+import "./splash.css";
 import AuthWatch from "@/components/site/AuthWatch";
 import Footer from "@/components/site/Footer";
 import Header from "@/components/site/Header";
 import IdleGuard from "@/components/site/IdleGuard";
 import RouteLoader from "@/components/site/RouteLoader";
 import ScrollReset from "@/components/site/ScrollReset";
+import Splash from "@/components/site/Splash";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://graas.org.in"),
@@ -28,8 +30,9 @@ export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width"
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased" data-scroll-behavior="smooth">
+    <html lang="en" className="h-full antialiased" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
+        <Splash />
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-white">
           Skip to content
         </a>
