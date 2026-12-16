@@ -220,11 +220,11 @@ function Jobs({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () => void }) {
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
-        <div className="overflow-hidden rounded-3xl bg-mist">
+        <div className="overflow-hidden rounded-3xl border border-line bg-mist md:self-start">
           <svg viewBox="0 0 420 150" className="block w-full" role="img" aria-label={w.jobs[i][0]}>
             {j.scene(ok)}
           </svg>
-          <div className="flex items-center gap-3 bg-white p-4 ring-1 ring-inset ring-line">
+          <div className="flex items-center gap-3 border-t border-line bg-white p-4">
             <Robot cfg={cfg} alive className="w-14 shrink-0" />
             <p className="text-lg font-semibold leading-snug">{w.jobs[i][0]}</p>
           </div>
