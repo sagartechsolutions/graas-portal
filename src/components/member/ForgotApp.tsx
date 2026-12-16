@@ -37,7 +37,7 @@ export default function ForgotApp() {
     e?.preventDefault();
     setErr(null);
     setNote("");
-    if (byId && !/^[a-z][a-z.]{1,30}[0-9]{0,5}$/i.test(who.trim())) return setErr({ field: "who", text: "Check the user ID. It looks like aarav.patil." });
+    if (byId && !/^[a-z][a-z.]{1,30}[0-9]{0,5}$/i.test(who.trim())) return setErr({ field: "who", text: "Check the user ID printed on your login slip." });
     if (via === "email" && !byId && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(who.trim())) return setErr({ field: "who", text: "Enter your email address or user ID." });
     if (via === "whatsapp" && !/^([6-9][0-9]{9}|[1-9][0-9]{10,14})$/.test(normPhone(who))) return setErr({ field: "who", text: "Enter your 10-digit mobile number." });
     setBusy(true);
