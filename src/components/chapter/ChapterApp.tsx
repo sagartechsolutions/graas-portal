@@ -18,7 +18,7 @@ import { VerifyCard } from "@/components/member/Verify";
 import Icon, { IconTile } from "@/components/ui/Icon";
 import { browserClient, portal, signOutAndReset } from "@/lib/browser";
 import { INDIAN_STATES, inr, shortDate } from "@/lib/money";
-import ChapterCertificates from "./ChapterCertificates";
+import ChapterCertificates, { LogoCard } from "./ChapterCertificates";
 import { readFileTable, rowsFromTable, type RosterRow } from "./sheet";
 import Loader from "@/components/site/Loader";
 
@@ -86,7 +86,7 @@ function ApprovedDetails({ d, onSaved }: { d: D; onSaved: (msg: string) => void 
     </label>
   );
   return (
-    <div className="grid gap-5">
+    <div className="grid content-start gap-5">
       <div className="card p-5 sm:p-7">
         <FixedDetails
           kind="chapter"
@@ -128,7 +128,7 @@ function ApprovedDetails({ d, onSaved }: { d: D; onSaved: (msg: string) => void 
           </label>
           {text("pincode", "PIN code", 6)}
         </FixedDetails>
-        <p className="mt-4 text-sm text-ink2">Your own name and photo belong to your account. To correct your name, write to connect@graas.org.in.</p>
+        <p className="mt-4 text-sm text-ink2">To correct your own name, write to connect@graas.org.in.</p>
       </div>
       <form onSubmit={save} className="card grid gap-4 p-5 sm:p-7" noValidate>
         <h2 className="h-card !text-2xl">Contact</h2>
@@ -1206,7 +1206,7 @@ export default function ChapterApp() {
                 </button>
               ))}
             </div>
-            {tab !== "details" && <AsksBanner kinds={["letter", "chapter"]} go={() => setTab("details")} />}
+            {tab !== "details" && <AsksBanner kinds={["letter", "chapter", "photo"]} go={() => setTab("details")} />}
             {tab === "overview" && (
               <div className="grid gap-5">
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1313,9 +1313,12 @@ export default function ChapterApp() {
             {tab === "details" && (
               <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
                 <ApprovedDetails d={d} onSaved={(m) => reload(m)} />
-                <div className="card content-start self-start p-5 sm:p-7">
-                  <h2 className="h-card mb-4 !text-2xl">Principal&apos;s letter</h2>
-                  <LetterBox d={d} onSaved={(m) => reload(m)} />
+                <div className="grid content-start gap-5">
+                  <div className="card p-5 sm:p-7">
+                    <h2 className="h-card mb-4 !text-2xl">Principal&apos;s letter</h2>
+                    <LetterBox d={d} onSaved={(m) => reload(m)} />
+                  </div>
+                  {c.status === "approved" && <LogoCard c={c} reload={reload} />}
                 </div>
               </div>
             )}

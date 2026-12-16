@@ -42,7 +42,7 @@ export function ChangesProvider({ on = true, children }: { on?: boolean; childre
 
 const NAMES: Record<string, string> = {
   full_name: "Full name", dob: "Date of birth", gender: "Gender", organisation: "College, school or company", designation: "Designation", course: "Course", course_other: "Course name", branch: "Branch", branch_other: "Branch name", study_year: "Year",
-  guardian_name: "Parent or guardian", guardian_phone: "Parent's mobile", institution: "Institution", principal_name: "Principal", head_designation: "Coordinator's designation", head_department: "Department", address: "Address", city: "City", state: "State", pincode: "PIN code",
+  guardian_name: "Parent or guardian", guardian_phone: "Parent's mobile", institution: "Institution", principal_name: "Principal", head_designation: "Coordinator's designation", head_department: "Department", address: "Address", city: "City", state: "State", pincode: "PIN code", logo: "Logo",
   headline: "Headline", bio: "About", expertise: "Expertise", linkedin: "LinkedIn", website: "Website", kind: "Type", title: "Title", summary: "Summary", description: "Description", speaker_name: "Speaker", speaker_title: "Speaker's title", speaker_bio: "About the speaker",
   starts_at: "Starts", ends_at: "Ends", mode: "Online or offline", audience: "Who can register", chapter_only: "Chapter members only", certificate: "Gives a certificate", topics: "Topics",
 };
@@ -52,6 +52,7 @@ export function fieldValue(k: string, v: any): string {
   if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return "Empty";
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (Array.isArray(v)) return v.map((x) => (k === "audience" ? x[0].toUpperCase() + x.slice(1) : x)).join(", ");
+  if (k === "logo") return "A picture";
   if (k === "dob") return shortDate(v);
   if (k === "starts_at" || k === "ends_at") return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(v));
   return String(v).replace(/_/g, k === "kind" || k === "mode" ? " " : "_");
@@ -92,11 +93,11 @@ export function AskedNote({ kind }: { kind: string }) {
 }
 
 /** The request that is waiting, with a way to take it back; or the last answer when it was a no. */
-export function ChangeState({ kind, target }: { kind: string; target?: string }) {
+export function ChangeState({ kind, target, only }: { kind: string; target?: string; only?: (r: Change) => boolean }) {
   const { c, reload } = useFixed();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const mine = (c?.requests ?? []).filter((r) => r.kind === kind && (!target || r.target === target));
+  const mine = (c?.requests ?? []).filter((r) => r.kind === kind && (!target || r.target === target) && (!only || only(r)));
   const r = mine[0];
   if (!r) return null;
   async function cancel() {
@@ -116,12 +117,12 @@ export function ChangeState({ kind, target }: { kind: string; target?: string })
     return (
       <div className="grid gap-3 rounded-2xl bg-[#fff4e5] p-4 sm:p-5">
         <p>
-          <b className="font-semibold">{r.after.remove ? "Your request to remove it" : kind === "photo" ? "Your new photo" : kind === "letter" ? "Your new letter" : "Your change"} is with GRAAS.</b>{" "}
+          <b className="font-semibold">{r.after.remove || r.after.logo === null ? "Your request to remove it" : r.after.logo ? "Your new logo" : kind === "photo" ? "Your new photo" : kind === "letter" ? "Your new letter" : "Your change"} is with GRAAS.</b>{" "}
           <span className="text-ink2">
             Sent {shortDate(r.created_at)}, <span className="readout">{r.ref}</span>. Until it is approved, everything stays as it is.
           </span>
         </p>
-        <Diff before={r.before} after={r.after} />
+        {!("logo" in r.after) && <Diff before={r.before} after={r.after} />}
         <button type="button" className="btn btn-ghost !min-h-10 justify-self-start" disabled={busy} onClick={cancel}>
           {busy ? "Cancelling…" : "Cancel this request"}
         </button>

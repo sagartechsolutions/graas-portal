@@ -7,7 +7,7 @@ import "@fontsource/ibm-plex-serif/400-italic.css";
 import "@fontsource/ibm-plex-serif/600.css";
 import type { ReactNode } from "react";
 import { shortDate } from "@/lib/money";
-import { usePhoto } from "./Details";
+import { useLogo, usePhoto } from "./Details";
 import { Drawing, Frame, Sheet, type Art, type Family } from "./CertKit";
 import { CardShell, INK, Lockup, Portrait, RobotArm, SERIF, Seal, cu, mu, pu, useDoc, type DocProps } from "./DocKit";
 import Qr from "./Qr";
@@ -190,7 +190,7 @@ const SOCIETY = "Global Robotics And Automation Society";
 /** Photo of a person (upright) or logo of an organisation (wide), top right. */
 function Picture({ url, name, org = false }: { url: string | null; name: string; org?: boolean }) {
   return (
-    <div className="absolute bg-white" style={{ right: mu(25), top: mu(org ? 25 : 22), width: mu(org ? 40 : 27), height: mu(org ? 24 : 33), border: `${mu(0.35)} solid ${INK}`, padding: mu(1.1) }}>
+    <div className="absolute bg-white" style={{ right: mu(25), top: mu(org ? 23.5 : 22), width: mu(org ? 42 : 27), height: mu(org ? 30 : 33), border: `${mu(0.35)} solid ${INK}`, padding: mu(1.1) }}>
       <Portrait url={url} name={name} org={org} style={{ width: "100%", height: "100%", fontSize: mu(9) }} />
     </div>
   );
@@ -231,6 +231,7 @@ export function ChapterCertificate({ c }: { c: any }) {
   const branch = branchOf(c);
   const school = c.kind === "school";
   const typeName = school ? "School Chapter" : "College Chapter";
+  const logo = useLogo(c.logo_path);
   return (
     <Sheet
       id={`chap-${c.id}`}
@@ -242,13 +243,15 @@ export function ChapterCertificate({ c }: { c: any }) {
       name={c.institution ?? ""}
       record={[["Chapter number", c.code], ["Valid from", shortDate(c.approved_at)], ["Valid until", c.valid_until ? shortDate(c.valid_until) : "No end date"]]}
       corner={
+        // With a logo, the coordinator is named under the sentence instead.
+        c.logo_path ? <Picture url={logo} name={c.institution ?? ""} org /> :
         <div className="absolute bg-white" style={{ right: mu(25), top: mu(25), width: mu(54), minHeight: mu(25), border: `${mu(0.3)} solid ${INK}`, padding: `${mu(1.6)} ${mu(2.4)}` }}>
           <p style={{ fontSize: mu(2.35), color: "#5a616b" }}>Chapter coordinator</p>
           <p className="font-semibold" style={{ fontSize: mu(String(c.head_name ?? "").length > 24 ? 3.2 : 3.6), lineHeight: 1.25, marginTop: mu(0.8) }}>{c.head_name}</p>
           {c.head_designation && <p className="text-ink2" style={{ fontSize: mu(2.9), lineHeight: 1.3, marginTop: mu(0.7) }}>{c.head_designation}</p>}
         </div>
       }
-      facts={[placeOf(c)]}
+      facts={[c.logo_path && c.head_name ? `Coordinator: ${c.head_name}${c.head_designation ? `, ${c.head_designation}` : ""}` : null, placeOf(c)]}
       url={`${siteOrigin()}/m/${c.code}`}
       hint="chapter number"
       foot={`Issued digitally on ${shortDate(c.certificate_issued_at ?? c.approved_at)}. Valid while the chapter is active.`}

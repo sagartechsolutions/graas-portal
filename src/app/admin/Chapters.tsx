@@ -114,7 +114,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     const { data, error } = await sb().rpc("staff_chapter_certificate", { p_id: c.id, p_action: action, p_note: note.trim() || null });
     setBusy(false);
     if (error || !data?.ok) return setMsg({ tone: "bad", text: data?.error ?? error?.message ?? "That did not work." });
-    setMsg({ tone: "good", text: action === "issue" ? "Both certificates are issued. The coordinator gets one email and can print them." : action === "coordinator_issue" ? "Coordinator certificate issued. The coordinator gets an email and can print it." : "Certificate withdrawn. The coordinator sees the reason." });
+    setMsg({ tone: "good", text: action === "issue" ? "Both certificates are issued. The coordinator gets one email, adds the logo and photo, and can print them." : action === "coordinator_issue" ? "Coordinator certificate issued. The coordinator gets an email, adds a photo, and can print it." : "Certificate withdrawn. The coordinator sees the reason." });
     setNote("");
     setCert("");
     setOwn(data);
@@ -174,7 +174,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
         {c.status === "approved" && (
           <div className="grid gap-2">
             <p className="text-sm text-ink2">The coordinator cannot change the approved letter or details. You can ask for a new one; the answer comes to Change requests.</p>
-            <AskFor target={c.id} kinds={[["letter", "Ask for a new letter"], ["chapter", "Ask to correct the details"]]} />
+            <AskFor target={c.id} kinds={[["letter", "Ask for a new letter"], ["chapter", "Ask to correct the details or logo"]]} />
           </div>
         )}
         {c.staff_note && <p className="whitespace-pre-line rounded-xl bg-mist px-4 py-3 text-sm">{c.staff_note}</p>}
@@ -240,14 +240,14 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
           <div className="print:hidden">
             <p className="text-lg font-semibold">Certificates</p>
             <p className="text-sm text-ink2">
-              A separate approval: the coordinator cannot open a certificate until you issue it. &quot;Approve and issue both&quot; gives the chapter and its coordinator theirs in one step.
+              A separate approval: the coordinator cannot open a certificate until you issue it. &quot;Approve and issue both&quot; gives the chapter and its coordinator theirs in one step. The logo and photo are asked for before each one opens.
               {c.certificate_requested_at && (!c.certificate_issued_at || c.certificate_requested_at > c.certificate_issued_at) ? ` Asked for on ${shortDate(c.certificate_requested_at)}.` : ""}
             </p>
           </div>
           <div className="grid gap-3 print:hidden">
             {[
-              { id: "chapter" as const, title: "Chapter certificate", who: label(c), at: c.certificate_issued_at, on: "issue" as const, off: "withdraw" as const },
-              { id: "own" as const, title: "Coordinator certificate", who: `${c.head_name ?? ""}${c.head_designation ? `, ${c.head_designation}` : ""}`, at: own?.cert?.issued_at, on: "coordinator_issue" as const, off: "coordinator_withdraw" as const },
+              { id: "chapter" as const, title: "Chapter certificate", who: label(c), at: c.certificate_issued_at, opened: c.certificate_opened_at, has: !!c.logo_path, what: "logo", on: "issue" as const, off: "withdraw" as const },
+              { id: "own" as const, title: "Coordinator certificate", who: `${c.head_name ?? ""}${c.head_designation ? `, ${c.head_designation}` : ""}`, at: own?.cert?.issued_at, opened: own?.cert?.opened_at, has: !!own?.photo_at, what: "photo", on: "coordinator_issue" as const, off: "coordinator_withdraw" as const },
             ].map((x) => (
               <div key={x.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
                 <div className="min-w-0">
@@ -255,6 +255,10 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                     {x.title} <Badge tone={x.at ? "good" : "warn"}>{x.at ? `Issued ${shortDate(x.at)}` : "Not issued"}</Badge>
                   </p>
                   <p className="text-sm text-ink2">{x.who}</p>
+                  <p className="mt-1 text-sm text-ink2">
+                    {x.has ? `With the ${x.what}.` : `No ${x.what} yet.`}{" "}
+                    {x.opened ? `Generated ${shortDate(x.opened)}, so a new ${x.what} now comes to Change requests.` : x.has ? "The coordinator can still change it until the certificate is generated." : `The coordinator is asked for it before the certificate opens.`}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className="btn btn-quiet !min-h-10" onClick={() => setCert(cert === x.id ? "" : x.id)}>{cert === x.id ? "Hide" : "See it"}</button>

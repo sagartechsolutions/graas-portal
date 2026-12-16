@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Loader from "@/components/site/Loader";
 import { Diff, type Change } from "@/components/member/Fixed";
-import { photoPath, usePhoto } from "@/components/member/Details";
+import { photoPath, useLogo, usePhoto } from "@/components/member/Details";
 import { phoneText } from "@/lib/format";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, lbl, sb, small, type Tone } from "./shared";
@@ -65,6 +65,24 @@ function PhotoPair({ r, onBlob }: { r: Row; onBlob: (b: Blob | null) => void }) 
   );
 }
 
+/** The logo on the certificate now and the one sent. */
+function LogoPair({ r }: { r: Row }) {
+  const now = useLogo(r.before.logo), next = useLogo(r.status === "declined" ? null : r.after.logo);
+  return (
+    <div className="grid max-w-md grid-cols-2 gap-4">
+      {[["Now", now, r.before.logo ? (r.status === "approved" ? "No longer kept" : "Loading") : "No logo"], ["New", next, r.after.logo === null ? "Remove the logo" : r.status === "declined" ? "No longer kept" : "Loading"]].map(([t, url, empty]) => (
+        <figure key={t} className="grid gap-1.5">
+          <figcaption className="text-sm text-ink2">{t}</figcaption>
+          <div className="flex h-32 items-center justify-center overflow-hidden rounded-2xl bg-white p-3 ring-1 ring-line">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {url ? <img src={url} alt={`${t}: logo`} className="max-h-full max-w-full object-contain" /> : <span className="text-center text-sm text-ink2">{empty}</span>}
+          </div>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
 export function RequestCard({ r, onDone, onOpen }: { r: Row; onDone: (text: string) => void; onOpen?: (id: string) => void }) {
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
@@ -105,7 +123,7 @@ export function RequestCard({ r, onDone, onOpen }: { r: Row; onDone: (text: stri
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge>{KIND[r.kind]}</Badge>
+          <Badge>{"logo" in r.after ? "Logo" : KIND[r.kind]}</Badge>
           {!waiting && <Badge tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge>}
         </div>
       </header>
@@ -130,6 +148,8 @@ export function RequestCard({ r, onDone, onOpen }: { r: Row; onDone: (text: stri
             </button>
           )}
         </div>
+      ) : "logo" in r.after ? (
+        <LogoPair r={r} />
       ) : (
         <Diff before={r.before} after={r.after} />
       )}
@@ -261,7 +281,7 @@ const IDEAS: Record<string, string> = {
   photo: "The photo is not clear. Please send a recent, front-facing photo of your face.",
   details: "Please check the spelling of your name against your marksheet and send the correct one.",
   letter: "The letter is not signed and stamped by the principal. Please send the signed letter.",
-  chapter: "Please check the principal's name and the college address.",
+  chapter: "Please check the principal's name and the college address. If the logo is wrong or missing, please send the official one.",
   expert: "Please add your present company and designation.",
 };
 /** Ask a person for a corrected detail, a new photo or a new letter. Their answer comes back to Change requests. */

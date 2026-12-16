@@ -266,6 +266,95 @@ export async function removePhoto(userId: string): Promise<string | null> {
   return null;
 }
 
+/* ---------- the logo of a college or school, on its chapter certificate ---------- */
+
+/** A short-lived link to the chapter's logo. Null when there is none. */
+export function useLogo(path: string | null | undefined) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    const get = path ? browserClient().storage.from("chapter-docs").createSignedUrl(path, 3600) : Promise.resolve({ data: null });
+    get.then(({ data }: any) => live && setUrl(data?.signedUrl ?? null));
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  return url;
+}
+
+/** Cuts the empty border around a logo, scales it to 900 px at most and saves it as a PNG. The logo itself is never altered. */
+async function readyLogo(file: File): Promise<Blob | string> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return "Choose a JPG, PNG or WebP picture of the logo.";
+  if (file.size > 12 * 1024 * 1024) return "That picture is larger than 12 MB. Choose a smaller one.";
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => bad(new Error());
+      i.src = src;
+    });
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+    const a = document.createElement("canvas");
+    a.width = w;
+    a.height = h;
+    const x = a.getContext("2d", { willReadFrequently: true })!;
+    x.drawImage(img, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    let l = w, r = -1, t = h, b = -1;
+    for (let i = 0, p = 3; i < w * h; i++, p += 4)
+      if (d[p] > 12 && (d[p - 3] < 244 || d[p - 2] < 244 || d[p - 1] < 244)) {
+        const px = i % w, py = (i / w) | 0;
+        if (px < l) l = px;
+        if (px > r) r = px;
+        if (py < t) t = py;
+        if (py > b) b = py;
+      }
+    if (r < 0) return "This picture is empty or fully white. Choose the logo on a white or clear background.";
+    const cw = r - l + 1, ch = b - t + 1;
+    if (Math.max(cw, ch) < 160) return "The logo is too small to print well. Use one at least 160 pixels wide, better 500 or more.";
+    const s = Math.min(1, 900 / Math.max(cw, ch));
+    const out = document.createElement("canvas");
+    out.width = Math.round(cw * s);
+    out.height = Math.round(ch * s);
+    const o = out.getContext("2d")!;
+    o.imageSmoothingQuality = "high";
+    o.drawImage(a, l, t, cw, ch, 0, 0, out.width, out.height);
+    return await new Promise<Blob | string>((ok) => out.toBlob((z) => ok(z ?? "Could not prepare the logo. Please try another file."), "image/png"));
+  } catch {
+    return "That file could not be opened as a picture.";
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+/** Saves the logo while it is open, or sends it to GRAAS once the certificate is generated. Returns what went wrong, or null. */
+export async function saveLogo(chapterId: string, file: File, ask: boolean): Promise<string | null> {
+  const blob = await readyLogo(file);
+  if (typeof blob === "string") return blob;
+  const sb = browserClient();
+  const box = sb.storage.from("chapter-docs");
+  const path = `${chapterId}/${ask ? "new-logo" : "logo"}-${Date.now()}.png`;
+  const up = await box.upload(path, blob, { contentType: "image/png" });
+  if (up.error) return "The logo could not be uploaded. Please try again.";
+  const { data } = ask ? await sb.rpc("change_request_save", { p_kind: "chapter", p_after: { logo: path } }) : await sb.rpc("chapter_set_logo", { p_path: path });
+  if (!data?.ok) {
+    await box.remove([path]);
+    return data?.error ?? "The logo could not be saved. Please try again.";
+  }
+  if (data.old) await box.remove([data.old]);
+  return null;
+}
+
+export async function removeLogo(): Promise<string | null> {
+  const sb = browserClient();
+  const { data } = await sb.rpc("chapter_set_logo", { p_path: null });
+  if (!data?.ok) return data?.error ?? "Could not remove the logo. Please try again.";
+  if (data.old) await sb.storage.from("chapter-docs").remove([data.old]);
+  return null;
+}
+
 /** Initials for when there is no photo. */
 export function initials(name: string | null | undefined) {
   const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
