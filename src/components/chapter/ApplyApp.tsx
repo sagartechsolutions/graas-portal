@@ -24,6 +24,7 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
+    keepInvite(params.get("ref"));
     browserClient()
       .auth.getSession()
       .then(({ data }) => {

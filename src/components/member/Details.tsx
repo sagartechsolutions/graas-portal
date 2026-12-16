@@ -355,6 +355,29 @@ export async function removeLogo(): Promise<string | null> {
   return null;
 }
 
+/* GRAAS staff add a logo or photo that reached them another way, for example by email. */
+export async function staffLogo(chapterId: string, file: File): Promise<string | null> {
+  const blob = await readyLogo(file);
+  if (typeof blob === "string") return blob;
+  const sb = browserClient(), box = sb.storage.from("chapter-docs"), path = `${chapterId}/logo-${Date.now()}.png`;
+  if ((await box.upload(path, blob, { contentType: "image/png" })).error) return "The logo could not be uploaded. Please try again.";
+  const { data } = await sb.rpc("staff_chapter_logo", { p_id: chapterId, p_path: path });
+  if (!data?.ok) {
+    await box.remove([path]);
+    return data?.error ?? "The logo could not be saved. Please try again.";
+  }
+  if (data.old) await box.remove([data.old]);
+  return null;
+}
+export async function staffPhoto(userId: string, file: File): Promise<string | null> {
+  const blob = await readyPhoto(file);
+  if (typeof blob === "string") return blob;
+  const sb = browserClient();
+  if ((await sb.storage.from("member-photos").upload(photoPath(userId), blob, { upsert: true, contentType: "image/jpeg", cacheControl: "60" })).error) return "The photo could not be uploaded. Please try again.";
+  const { data } = await sb.rpc("staff_set_photo", { p_user: userId });
+  return data?.ok ? null : (data?.error ?? "The photo could not be saved. Please try again.");
+}
+
 /** Initials for when there is no photo. */
 export function initials(name: string | null | undefined) {
   const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);

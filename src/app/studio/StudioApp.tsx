@@ -255,6 +255,7 @@ export default function StudioApp() {
     setD(ex.data ?? {});
   }, []);
   useEffect(() => {
+    keepInvite(new URLSearchParams(window.location.search).get("ref"));
     sb()
       .auth.getSession()
       .then(({ data }) => setSession(data.session));

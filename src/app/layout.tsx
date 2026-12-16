@@ -12,6 +12,7 @@ import IdleGuard from "@/components/site/IdleGuard";
 import RouteLoader from "@/components/site/RouteLoader";
 import ScrollReset from "@/components/site/ScrollReset";
 import Splash from "@/components/site/Splash";
+import { SHARE_IMAGE } from "@/lib/share";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://graas.org.in"),
@@ -23,7 +24,9 @@ export const metadata: Metadata = {
     siteName: "GRAAS",
     title: "GRAAS | Global Robotics And Automation Society",
     description: "A global society for robotics and automation: students, schools, colleges, professionals and industry in one network.",
+    images: [SHARE_IMAGE],
   },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };

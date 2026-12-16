@@ -162,8 +162,8 @@ export default function Benefits() {
           </Tile>
           <Tile
             span="lg:col-span-5"
-            title="Quizzes and skill series"
-            body="GRAAS Skill Series for college students, Robo Lab for school students, and quizzes through the year for every member. Each one ends in a certificate."
+            title="Robo Lab, quizzes and skill series"
+            body="GRAAS Robo Lab for school students, college students and professionals, each at their own level, a Skill Series for college students, and quizzes for every member. Each one ends in a certificate."
             href="/membership#engagement"
             linkLabel="What you can do"
           >

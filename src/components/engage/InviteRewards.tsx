@@ -7,6 +7,7 @@ import { LEVELS, levelOf } from "@/lib/levels";
 import Icon from "@/components/ui/Icon";
 import { browserClient } from "@/lib/browser";
 import { inviteLink } from "@/lib/invite";
+import InviteMessage from "./InviteMessage";
 import { shortDate } from "@/lib/money";
 
 const sb = () => browserClient();
@@ -40,7 +41,6 @@ export default function InviteRewards({ staff = false }: { staff?: boolean }) {
   const link = inviteLink(d.code), pts = d.rules ?? {};
   const active = d.invited.filter((x: any) => x.state === "active").length;
   const level = levelOf(active), next = LEVELS.find((l) => active < l.at);
-  const text = `I am part of GRAAS, the Global Robotics And Automation Society: robotics sessions, quizzes, certificates and a verified member ID. Join with my invite: ${link}`;
   const copy = async (what: string, v: string) => {
     try {
       await navigator.clipboard.writeText(v);
@@ -57,7 +57,7 @@ export default function InviteRewards({ staff = false }: { staff?: boolean }) {
     ["An expert you invited is approved", pts.invite_expert],
     ["You take a GRAAS quiz", pts.quiz],
     ["You earn a Certificate of Merit in a quiz", pts.quiz_merit],
-    ["You complete the Skill Series", pts.skill],
+    ["You complete the Skill Series or the Robo Lab", pts.skill],
   ].filter(([, n]) => Number(n) > 0) as [string, number][];
   const shown = all ? d.invited : d.invited.slice(0, 8);
   return (
@@ -69,8 +69,7 @@ export default function InviteRewards({ staff = false }: { staff?: boolean }) {
           <p className="mt-2 max-w-xl text-white/80">{staff ? "Use your own link whenever you bring someone in, so GRAAS can see who came through whom." : "Share your link with classmates, colleagues, your college or a company. You get points when they become active, and you can see each of them below."}</p>
           <p className="readout mt-5 break-all rounded-2xl bg-white/10 px-4 py-3 text-[0.95rem]">{link}</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <a className="btn btn-light" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(text)}`}>Share on WhatsApp</a>
-            <button type="button" className="btn !border-white/30 !bg-transparent text-white ring-1 ring-white/30" onClick={() => copy("link", link)}>{copied === "link" ? "Copied" : "Copy link"}</button>
+            <button type="button" className="btn btn-light" onClick={() => copy("link", link)}>{copied === "link" ? "Copied" : "Copy link"}</button>
             <button type="button" className="btn !border-white/30 !bg-transparent text-white ring-1 ring-white/30" onClick={() => copy("code", d.code)}>{copied === "code" ? "Copied" : <>Code <span className="readout">{d.code}</span></>}</button>
           </div>
         </section>
@@ -94,6 +93,8 @@ export default function InviteRewards({ staff = false }: { staff?: boolean }) {
           </div>
         </section>
       </div>
+
+      <InviteMessage code={d.code} staff={staff} young={d.young} />
 
       <section className="card p-5 sm:p-7">
         <h2 className="h-card !text-xl">People you invited</h2>
@@ -172,7 +173,7 @@ export default function InviteRewards({ staff = false }: { staff?: boolean }) {
           <h2 className="h-card !text-xl">Points history</h2>
           {d.ledger.length === 0 ? <p className="mt-2 text-ink2">Your points will be listed here.</p> : (
             <ul className="mt-3 max-h-80 divide-y divide-line overflow-y-auto pr-1">
-              {d.ledger.map((l: any, i: number) => <li key={i} className="flex items-baseline justify-between gap-4 py-2.5"><span>{LEDGER[l.kind] ?? "Points"}{l.note ? `: ${l.note}` : ""}<span className="block text-sm text-ink2">{shortDate(l.created_at)}</span></span><b className={`readout font-semibold ${l.points > 0 ? "text-go-deep" : ""}`}>{l.points > 0 ? "+" : "−"}{Math.abs(l.points)}</b></li>)}
+              {d.ledger.map((l: any, i: number) => <li key={i} className="flex items-baseline justify-between gap-4 py-2.5"><span>{l.kind === "skill" && l.note ? l.note : `${LEDGER[l.kind] ?? "Points"}${l.note ? `: ${l.note}` : ""}`}<span className="block text-sm text-ink2">{shortDate(l.created_at)}</span></span><b className={`readout font-semibold ${l.points > 0 ? "text-go-deep" : ""}`}>{l.points > 0 ? "+" : "−"}{Math.abs(l.points)}</b></li>)}
             </ul>
           )}
           <AddCode onDone={load} />

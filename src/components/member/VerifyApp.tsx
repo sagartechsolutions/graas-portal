@@ -7,8 +7,8 @@ import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 
 type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null; lab?: { no: string; on: string } | null };
-type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill" | "event" | "coordinator"; state?: string; until?: string | null; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
-const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", event: "GRAAS event certificate", skill: "GRAAS Skill Series certificate", coordinator: "GRAAS chapter coordinator" };
+type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill" | "event" | "coordinator" | "lab"; state?: string; until?: string | null; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
+const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", event: "GRAAS event certificate", skill: "GRAAS Skill Series certificate", coordinator: "GRAAS chapter coordinator", lab: "GRAAS Robo Lab certificate" };
 /** A coordinator's certificate holds while the person is in office and the chapter is active. */
 const OFFICE: Record<string, { label: string; text: string }> = {
   active: { label: "In office", text: "" },
@@ -34,8 +34,8 @@ export default function VerifyApp() {
   const check = useCallback(async (value: string) => {
     if (!value.trim()) return;
     setBusy(true);
-    // Awards, quizzes, events and the Skill Series have their own numbers; everything else is a member or a chapter.
-    const own = /^\s*GRAAS-(AWD|QZ|SK|PC|CC)-/i.test(value);
+    // Awards, quizzes, events, the Skill Series and the Robo Lab benches have their own numbers; everything else is a member or a chapter.
+    const own = /^\s*GRAAS-(AWD|QZ|SK|RP|PC|CC)-/i.test(value);
     const { data } = await browserClient().rpc(own ? "verify_certificate" : "verify_member", { p_no: value });
     setCert(own && data?.found ? (data as Cert) : null);
     setRes(own && data?.found ? null : ((data as Result) ?? { found: false }));

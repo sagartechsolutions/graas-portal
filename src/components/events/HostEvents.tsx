@@ -9,6 +9,7 @@ import { inr } from "@/lib/money";
 import { payOnline } from "@/lib/pay";
 import { EV_STATUS, EventCard, REG_STATUS, fmtWhen } from "./EvBits";
 import EventForm from "./EventForm";
+import RecordEditor from "@/components/records/RecordEditor";
 import Loader from "@/components/site/Loader";
 import { ChangeState, useFixed } from "@/components/member/Fixed";
 
@@ -100,6 +101,8 @@ export function Registrations({ e, onClose, staff = false }: { e: any; onClose: 
 export default function HostEvents({ mode, events, reload }: { mode: "chapter" | "expert"; events: any[]; reload: () => void }) {
   const [form, setForm] = useState<any>(null);
   const [regs, setRegs] = useState<any>(null);
+  const [record, setRecord] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
   const [flash, setFlash] = useState("");
   const { reload: again } = useFixed();
   async function act(e: any, action: string) {
@@ -115,6 +118,7 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
     reload();
   }
   if (form) return <EventForm mode={mode} initial={form === "new" ? undefined : form} onCancel={() => setForm(null)} onDone={(m) => { setForm(null); setFlash(m); reload(); again(); }} />;
+  if (record) return <RecordEditor event={record} back={mode === "chapter" ? "All chapter events" : "All sessions"} onBack={() => setRecord(null)} />;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -156,6 +160,11 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
                   {["approved", "completed", "paused"].includes(e.status) && (
                     <button type="button" className="btn btn-ghost !min-h-9 !py-1.5" onClick={() => setRegs(e)}>
                       Registrations and attendance
+                    </button>
+                  )}
+                  {["approved", "completed"].includes(e.status) && new Date(e.starts_at).getTime() <= now && (
+                    <button type="button" className="btn btn-ghost !min-h-9 !py-1.5" onClick={() => setRecord(e.id)}>
+                      Photos and report
                     </button>
                   )}
                   {!["cancelled", "completed", "removed"].includes(e.status) && !(e.status !== "draft" && e.past) && (

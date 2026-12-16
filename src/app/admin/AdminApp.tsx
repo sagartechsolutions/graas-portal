@@ -20,6 +20,8 @@ import { MyLogin, PledgeEditor } from "./Platform";
 import { Opportunities } from "./Opportunities";
 import { Events } from "./Events";
 import { Documents } from "./Documents";
+import { Records } from "./Records";
+import GraasProfile from "@/components/records/GraasProfile";
 import { People } from "./Record";
 import { Awards, type AwardDraft } from "./Awards";
 import { Demo } from "./Demo";
@@ -579,6 +581,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   { title: "Engagement", items: [["quizzes", "Quizzes"], ["rewards", "Invites and rewards"], ["awards", "Awards"], ["myinvites", "My invite link"]] },
   { title: "Website", items: [["updates", "Updates"], ["gallery", "Gallery"], ["policies", "Rules and policies"], ["pledge", "Member pledge"]] },
   { title: "Platform", items: [["events", "Events and experts"], ["opportunities", "Opportunities"]] },
+  { title: "Records", items: [["records", "Activity records"], ["profile", "GRAAS profile"]] },
   { title: "People", items: [["leads", "Enquiries"], ["helpdesk", "Help requests"]] },
   { title: "Messages", items: [["messages", "Email and WhatsApp"], ["broadcast", "Send an update"]] },
   { title: "System", items: [["staff", "Staff"], ["settings", "Settings"], ["activity", "Activity log"], ["mylogin", "My login"]] },
@@ -679,6 +682,8 @@ export default function AdminApp() {
     pledge: role === "super_admin",
     opportunities: is("moderator", "membership_desk"),
     events: is("event_manager", "finance"),
+    records: is("event_manager", "chapter_manager", "membership_desk", "communications"),
+    profile: is("event_manager", "chapter_manager", "membership_desk", "communications"),
     demo: true,
     quizzes: is("event_manager", "communications", "moderator"),
     rewards: is("communications", "membership_desk", "support"),
@@ -777,6 +782,8 @@ export default function AdminApp() {
           {current === "pledge" && <PledgeEditor />}
           {current === "opportunities" && <Opportunities session={session} />}
           {current === "events" && <Events session={session} role={role} />}
+          {current === "records" && <Records toProfile={() => setTab("profile")} />}
+          {current === "profile" && <GraasProfile toRecords={() => setTab("records")} />}
           {current === "demo" && <Demo />}
           {current === "quizzes" && <Quizzes session={session} role={role} onAward={allowed.awards ? giveAward : undefined} />}
           {current === "rewards" && <Rewards session={session} role={role} onAward={allowed.awards ? giveAward : undefined} />}

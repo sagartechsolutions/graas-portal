@@ -17,7 +17,7 @@ import Qr from "./Qr";
  */
 
 export type Family = "person" | "institution" | "industry" | "chapter" | "learning" | "award";
-export type Art = "arm" | "campus" | "factory" | "network" | "lead" | "stage" | "quiz" | "steps" | "laurel";
+export type Art = "arm" | "campus" | "factory" | "network" | "lead" | "stage" | "quiz" | "steps" | "bench" | "laurel";
 
 const GO = "#02ae3e";
 const MID = "#8e919a";
@@ -456,6 +456,33 @@ function Steps({ style }: { style?: CSSProperties }) {
   );
 }
 
+/** The Robo Lab at engineering level: a two-link arm on a bench, and a screen with the curve of a move that settles on its target. */
+function Bench({ style }: { style?: CSSProperties }) {
+  return (
+    <svg viewBox="0 0 400 262" style={style} aria-hidden="true">
+      <path d="M222 92h150a8 8 0 0 1 8 8v96a8 8 0 0 1-8 8H222a8 8 0 0 1-8-8v-96a8 8 0 0 1 8-8Z" {...line} />
+      <path d="M284 204l-5 26h36l-5-26M264 230h66" {...line} />
+      <path d="M232 106v80h130" {...thin} strokeWidth="1.400" />
+      <path d="M232 132h130" stroke={GO} strokeWidth="1.500" strokeDasharray="5 4" fill="none" />
+      <path d="M232 186c14-2 18-70 32-70s16 24 28 24 13-10 24-10 13 2 46 2" {...line} fill="none" strokeWidth="2.200" />
+      <path d="M52 230l9-30h50l9 30Z" {...line} />
+      <path d="M78 186 60 104l22-5 18 82Z" {...line} />
+      <path d="M66 92 150 64l6 16-84 28Z" {...line} />
+      <circle cx="88" cy="192" r="15" {...line} />
+      <circle cx="88" cy="192" r="5" {...thin} />
+      <circle cx="70" cy="101" r="12.500" {...line} />
+      <circle cx="70" cy="101" r="4" {...thin} />
+      <path d="M152 66l12-4 4 18-11 4M166 64l14 4M170 78l13-2M180 68v6M183 76v6" {...line} fill="none" />
+      <path d="M168 196h30v34h-30Z" {...line} />
+      <path d="M168 206h30" {...thin} />
+      <circle cx="183" cy="218" r="5" fill={GO} />
+      <path d="M14 230h372" {...line} />
+      <path d="M14 238h372" {...thin} />
+      <path d="M40 238v18M360 238v18" {...line} />
+    </svg>
+  );
+}
+
 /** A trophy cup between two laurel branches, with the same leaves as the border of an award. */
 function Laurel({ style }: { style?: CSSProperties }) {
   // One branch on a circle around the cup; the other is its mirror image.
@@ -506,6 +533,7 @@ export function Drawing({ art, u = mu, k = 1, left, bottom }: { art: Art; u?: (n
     case "stage": return <Stage style={st(80, 0.5, -1)} />;
     case "quiz": return <QuizArt style={st(76, 0, -1)} />;
     case "steps": return <Steps style={st(76, 1, -1.2)} />;
+    case "bench": return <Bench style={st(76, 1, -1.2)} />;
     case "laurel": return <Laurel style={st(66, 5, -1)} />;
     default: return <RobotArm sw={1.9} style={st(62)} />;
   }

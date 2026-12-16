@@ -196,6 +196,13 @@ function Picture({ url, name, org = false }: { url: string | null; name: string;
   );
 }
 
+/** Admin preview only: shows where the logo or photo will stand. It is never printed. */
+const Missing = ({ what, org = false }: { what: string; org?: boolean }) => (
+  <div className="absolute grid place-items-center bg-[#fff8ec] text-center font-medium text-[#8a4b00] print:hidden" style={{ right: mu(25), top: mu(org ? 23.5 : 22), width: mu(org ? 42 : 27), height: mu(org ? 30 : 33), border: `${mu(0.45)} dashed #d08a1d`, padding: mu(2), fontSize: mu(3), lineHeight: 1.35 }}>
+    <span>{what}<br />not added yet</span>
+  </div>
+);
+
 export function Certificate(props: DocProps) {
   const { m, p, audience, isOrg, title, rows, url, photo, typeName, school } = useDoc(props);
   if (school) return <SchoolCertificate {...props} />;
@@ -227,7 +234,7 @@ const branchOf = (c: any): string | null => (c.kind === "college" ? (c.branch ==
 const placeOf = (c: any) => [c.city, c.state && c.state !== "Outside India" ? c.state : null].filter(Boolean).join(", ");
 const siteOrigin = () => (typeof window === "undefined" ? "https://graas.org.in" : window.location.origin);
 
-export function ChapterCertificate({ c }: { c: any }) {
+export function ChapterCertificate({ c, preview = false }: { c: any; preview?: boolean }) {
   const branch = branchOf(c);
   const school = c.kind === "school";
   const typeName = school ? "School Chapter" : "College Chapter";
@@ -245,11 +252,14 @@ export function ChapterCertificate({ c }: { c: any }) {
       corner={
         // With a logo, the coordinator is named under the sentence instead.
         c.logo_path ? <Picture url={logo} name={c.institution ?? ""} org /> :
-        <div className="absolute bg-white" style={{ right: mu(25), top: mu(25), width: mu(54), minHeight: mu(25), border: `${mu(0.3)} solid ${INK}`, padding: `${mu(1.6)} ${mu(2.4)}` }}>
+        <>
+        {preview && <Missing what={`Logo of the ${school ? "school" : "college"}`} org />}
+        <div className={`absolute bg-white ${preview ? "hidden print:block" : ""}`} style={{ right: mu(25), top: mu(25), width: mu(54), minHeight: mu(25), border: `${mu(0.3)} solid ${INK}`, padding: `${mu(1.6)} ${mu(2.4)}` }}>
           <p style={{ fontSize: mu(2.35), color: "#5a616b" }}>Chapter coordinator</p>
           <p className="font-semibold" style={{ fontSize: mu(String(c.head_name ?? "").length > 24 ? 3.2 : 3.6), lineHeight: 1.25, marginTop: mu(0.8) }}>{c.head_name}</p>
           {c.head_designation && <p className="text-ink2" style={{ fontSize: mu(2.9), lineHeight: 1.3, marginTop: mu(0.7) }}>{c.head_designation}</p>}
         </div>
+        </>
       }
       facts={[c.logo_path && c.head_name ? `Coordinator: ${c.head_name}${c.head_designation ? `, ${c.head_designation}` : ""}` : null, placeOf(c)]}
       url={`${siteOrigin()}/m/${c.code}`}
@@ -268,7 +278,7 @@ export function ChapterCertificate({ c }: { c: any }) {
 }
 
 export type CoordinatorCert = { no: string; issued_at: string; name: string; designation?: string | null };
-export function CoordinatorCertificate({ c, cert }: { c: any; cert: CoordinatorCert }) {
+export function CoordinatorCertificate({ c, cert, preview = false }: { c: any; cert: CoordinatorCert; preview?: boolean }) {
   const branch = branchOf(c);
   const photo = usePhoto(c.head_user, c.coordinator?.photo_at);
   return (
@@ -281,7 +291,7 @@ export function CoordinatorCertificate({ c, cert }: { c: any; cert: CoordinatorC
       heading="Certificate of Appointment"
       name={cert.name}
       record={[["Certificate number", cert.no], ["Issued on", shortDate(cert.issued_at)], ["Valid until", c.valid_until ? shortDate(c.valid_until) : "No end date"]]}
-      corner={photo ? <Picture url={photo} name={cert.name} /> : null}
+      corner={photo ? <Picture url={photo} name={cert.name} /> : preview && !c.coordinator?.photo_at ? <Missing what="Photo of the coordinator" /> : null}
       facts={[cert.designation, placeOf(c), c.code]}
       url={`${siteOrigin()}/verify?id=${cert.no}`}
       hint="certificate number"

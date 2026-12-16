@@ -62,7 +62,7 @@ export const MEMBER_TYPES: MemberType[] = [
     tone: "#b7babf",
     series: "STU",
     groups: [
-      { title: "Learn from people who build", icon: "learn", items: ["Industry-leader lectures: plant heads and automation leads on real projects and careers", "Live sessions and webinars, online and offline, free or at the member price", "GRAAS Skill Series: five short parts on robots, sensors, PLC, drives and software, with badges and a certificate", "Courses that end in a project and an assessment, not just a video", "Tracks in PLC and SCADA, ROS, machine vision, IoT and AI for automation"] },
+      { title: "Learn from people who build", icon: "learn", items: ["Industry-leader lectures: plant heads and automation leads on real projects and careers", "Live sessions and webinars, online and offline, free or at the member price", "GRAAS Robo Lab: five working benches for robot arm, motor control, PLC, machine vision and robot cell, with a certificate", "GRAAS Skill Series: five short parts on robots, sensors, PLC, drives and software, with badges and a certificate", "Courses that end in a project and an assessment, not just a video", "Tracks in PLC and SCADA, ROS, machine vision, IoT and AI for automation"] },
       { title: "Build with a team", icon: "build", items: ["A GRAAS chapter in your own branch: start one or join one", "Hands-on workshops, build sessions and project reviews", "Team up across colleges for bigger projects"] },
       { title: "Compete and get noticed", icon: "trophy", items: ["Robot competitions, hackathons and inter-college challenges", "GRAAS quizzes through the year, with a Certificate of Merit for high scores", "A student track at GRAASCON, the GRAAS conference", "Results and certificates that anyone can verify with a scan"] },
       { title: "A way into industry", icon: "briefcase", items: ["Jobs, internships, projects and problem statements from verified companies, in one place", "Apply with your GRAAS profile and a one-click resume", "Companies see your number only after you both accept", "Industrial visits and guest lectures"] },
@@ -86,7 +86,7 @@ export const MEMBER_TYPES: MemberType[] = [
     tone: "#8e919a",
     series: "PRO",
     groups: [
-      { title: "Keep your skills current", icon: "learn", items: ["Advanced live sessions and webinars on PLC, SCADA, robotics, ROS and machine vision", "GRAAS quizzes through the year, each with a certificate", "Industry-leader lectures, free or at the member price", "Jobs and projects from member companies, matched to your skills"] },
+      { title: "Keep your skills current", icon: "learn", items: ["Advanced live sessions and webinars on PLC, SCADA, robotics, ROS and machine vision", "GRAAS Robo Lab at professional level: five working benches, with a certificate", "GRAAS quizzes through the year, each with a certificate", "Industry-leader lectures, free or at the member price", "Jobs and projects from member companies, matched to your skills"] },
       { title: "Speak, mentor, judge", icon: "mic", items: ["Host your own paid or free sessions as a GRAAS expert", "Mentor student teams and chapters", "Judge competitions and project reviews"] },
       { title: "A network that matters", icon: "people", items: ["Meet engineers, faculty and companies at GRAAS events", "An opt-in professional directory", "GRAASCON, the yearly conference"] },
       { title: "Recognised standing", icon: "certificate", items: ["A verified member ID with a QR code", "A membership certificate", "Credit as speaker, mentor or judge on GRAAS programmes", "GRAAS awards, and points for colleagues who join through you"] },
@@ -171,7 +171,7 @@ export const MATRIX: { label: string; cells: (boolean | string)[] }[] = [
   { label: "Live sessions and webinars", cells: ["Free, school level", "Free or member price", "Free or member price", "For its students", "Member price"] },
   { label: "Industry-leader lectures", cells: [true, true, true, true, true] },
   { label: "Participation certificate for each event", cells: [true, true, true, true, true] },
-  { label: "GRAAS Robo Lab, with a certificate", cells: [true, false, false, false, false] },
+  { label: "GRAAS Robo Lab, with a certificate", cells: ["School level", "Engineering level", "Professional level", false, false] },
   { label: "GRAAS Skill Series, with badges and a certificate", cells: [false, true, false, false, false] },
   { label: "GRAAS quizzes, with a certificate for each", cells: [true, true, true, true, true] },
   { label: "Invite link, points and rewards", cells: [true, true, true, true, true] },

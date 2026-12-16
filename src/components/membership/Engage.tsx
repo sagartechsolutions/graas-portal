@@ -5,9 +5,11 @@ import Reveal from "@/components/ui/Reveal";
 import { SectionHead } from "@/components/sections/Blocks";
 import { getRewardRules } from "@/lib/data";
 import { LEVELS } from "@/lib/levels";
+import { BenchArt } from "@/components/prolab/BenchArt";
+import { PRO_PARTS } from "@/lib/prolab";
 import { SKILL_PARTS } from "@/lib/skills";
 
-const RULES: [string, string][] = [["invite_active", "A person you invited becomes a paid member"], ["invite_free", "A person you invited becomes a free member"], ["invite_chapter", "A chapter you invited is approved"], ["invite_expert", "An expert you invited is approved"], ["skill", "You complete the Skill Series"], ["quiz_merit", "You earn a Certificate of Merit"], ["quiz", "You take a quiz"]];
+const RULES: [string, string][] = [["invite_active", "A person you invited becomes a paid member"], ["invite_free", "A person you invited becomes a free member"], ["invite_chapter", "A chapter you invited is approved"], ["invite_expert", "An expert you invited is approved"], ["skill", "You complete the Skill Series or the Robo Lab"], ["quiz_merit", "You earn a Certificate of Merit"], ["quiz", "You take a quiz"]];
 const USES: [string, string][] = [["sparkle", "Merchandise and gifts"], ["mic", "Passes to paid sessions"], ["trophy", "A physical trophy"], ["certificate", "Special certificates"]];
 
 export function SkillArt() {
@@ -18,6 +20,16 @@ export function SkillArt() {
           <Icon name={p.icon} size={26} />
         </span>
       ))}
+    </div>
+  );
+}
+export function LabArt() {
+  return (
+    <div aria-hidden="true" className="grid-faint grid h-full grid-cols-3 content-center gap-2.5 p-5">
+      {PRO_PARTS.map((p) => (
+        <span key={p.id} className="rounded-2xl border border-line bg-white px-2 py-1.5 [&_svg]:h-16 sm:[&_svg]:h-[4.5rem]"><BenchArt id={p.id} color={p.color} /></span>
+      ))}
+      <span className="grid place-items-center rounded-2xl border-2 border-go bg-go-soft text-go-deep"><Icon name="certificate" size={34} /></span>
     </div>
   );
 }
@@ -58,9 +70,10 @@ export default async function Engage() {
   const pts = RULES.filter(([k]) => (rules.points[k] ?? 0) > 0);
   const tiles = [
     { title: "GRAAS Robo Lab", who: "School students", text: "Build and name a robot, then play five series: parts, sensors, power, coding and the robot arm. In English, Marathi or Hindi, with badges and a certificate.", art: <Photo src="/photos/up-robo-lab" alt="" sizes="(min-width: 1024px) 560px, 100vw" className="h-full w-full" />, span: "lg:col-span-6" },
-    { title: "GRAAS Skill Series", who: "College students", text: "Five short parts on robots, sensing, PLC, drives and software. Read the notes, answer six questions, earn a badge. All five earn a certificate.", art: <SkillArt />, span: "lg:col-span-6" },
-    { title: "GRAAS quizzes", who: "Every member", text: "GRAAS announces quizzes through the year. Take them online, in your own time. Everyone who takes part gets a certificate, and high scores earn a Certificate of Merit.", art: <QuizArt />, span: "lg:col-span-6" },
-    { title: "GRAAS awards", who: "Every member and chapter", text: "Star of the Month, Ambassador, Best Chapter and more. Each award comes with a certificate that anyone can check by its number or QR code.", art: <AwardArt />, span: "lg:col-span-6" },
+    { title: "GRAAS Robo Lab, engineering level", who: "College students and professionals", text: "Five working benches: move a robot arm, tune a motor, build PLC logic, teach a camera to sort, plan a robot cell. The tasks and questions fit your level. All five earn a certificate.", art: <LabArt />, span: "lg:col-span-6" },
+    { title: "GRAAS Skill Series", who: "College students", text: "Five short parts on robots, sensing, PLC, drives and software. Read the notes, answer six questions, earn a badge. All five earn a certificate.", art: <SkillArt />, span: "lg:col-span-4" },
+    { title: "GRAAS quizzes", who: "Every member", text: "GRAAS announces quizzes through the year. Take them online, in your own time. Everyone who takes part gets a certificate, and high scores earn a Certificate of Merit.", art: <QuizArt />, span: "lg:col-span-4" },
+    { title: "GRAAS awards", who: "Every member and chapter", text: "Star of the Month, Ambassador, Best Chapter and more. Each award comes with a certificate that anyone can check by its number or QR code.", art: <AwardArt />, span: "lg:col-span-4" },
   ];
   return (
     <section id="engagement" className="section scroll-mt-20">

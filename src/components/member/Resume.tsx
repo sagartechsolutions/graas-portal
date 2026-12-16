@@ -21,8 +21,8 @@ import Loader from "@/components/site/Loader";
    places. Printing sends only the pages (one per sheet) to the printer. */
 
 export type Tpl = "modern" | "classic" | "executive" | "compact" | "creative" | "technical";
-export type ResumePrefs = { template: Tpl; show_photo: boolean; show_qr: boolean; show_brand: boolean; one_page: boolean; accent: string; hide: string[]; skills: string[] };
-export const DEFAULT_PREFS: ResumePrefs = { template: "modern", show_photo: true, show_qr: true, show_brand: true, one_page: false, accent: "navy", hide: [], skills: [] };
+export type ResumePrefs = { template: Tpl; show_photo: boolean; show_qr: boolean; one_page: boolean; accent: string; hide: string[]; skills: string[] };
+export const DEFAULT_PREFS: ResumePrefs = { template: "modern", show_photo: true, show_qr: true, one_page: false, accent: "navy", hide: [], skills: [] };
 /* At most this many skills go on a resume, so the side panel (and its QR code) always fits. */
 export const RESUME_SKILLS = 12;
 
@@ -515,15 +515,14 @@ function Sheet({ c, tpl, accent, prefs, photo, first, n, total, blocks, sheetRef
           {flow}
         </div>
       )}
-      {prefs.show_brand && (
-        <p className="absolute flex items-center" style={{ left: mm(g.side ? g.side + g.x : g.x), bottom: mm(5), gap: mm(1.6), fontSize: f(2.2), color: "#6b7280" }}>
-          <LogoMark style={{ width: mm(4.6), height: "auto", display: "block" }} />
-          <span>
-            <b className="font-semibold text-[#000e21]">Global Robotics And Automation Society</b>
-            {c.active ? ` · Verified at graas.org.in/m/${c.m.member_no}` : " · graas.org.in"}
-          </span>
-        </p>
-      )}
+      {/* The GRAAS line is part of every resume, on every page (Sagar, 17 Dec 2026). */}
+      <p className="absolute flex items-center" style={{ left: mm(g.side ? g.side + g.x : g.x), bottom: mm(5), gap: mm(1.6), fontSize: f(2.2), color: "#6b7280" }}>
+        <LogoMark style={{ width: mm(4.6), height: "auto", display: "block" }} />
+        <span>
+          <b className="font-semibold text-[#000e21]">Global Robotics And Automation Society</b>
+          {c.active ? ` · Verified at graas.org.in/m/${c.m.member_no}` : " · graas.org.in"}
+        </span>
+      </p>
       {total > 1 && (
         <p className="absolute" style={{ right: mm(g.x), bottom: mm(5.5), fontSize: f(2.3), color: "#8e919a" }}>
           Page {n} of {total}
@@ -721,7 +720,6 @@ export default function Resume({ a, goDocuments, staff }: { a: any; goDocuments?
           <div className="grid gap-2.5">
             <Toggle on={prefs.show_photo} set={(v) => set({ show_photo: v })} label="Show my photo" />
             <Toggle on={prefs.show_qr} set={(v) => set({ show_qr: v })} label="Show the GRAAS QR code" hint={c.active ? "Anyone who scans it sees that your membership is genuine." : "Appears once your membership is active."} />
-            <Toggle on={prefs.show_brand} set={(v) => set({ show_brand: v })} label="Show the GRAAS mark" hint="A small line at the foot of each page: Global Robotics And Automation Society, with your verified profile address." />
             <Toggle on={prefs.one_page} set={(v) => set({ one_page: v })} label="Try to keep to one page" hint="Text shrinks a little before a second page is added." />
           </div>
           {allSkills.length > 0 && !prefs.hide.includes("skills") && (

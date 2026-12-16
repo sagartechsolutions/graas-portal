@@ -11,7 +11,7 @@ import { shortDate } from "@/lib/money";
 import { Badge, Msg, downloadCsv, lbl, refreshSite, sb, small, type Tone } from "./shared";
 
 const KINDS: [string, string][] = [["merchandise", "Merchandise"], ["gift", "Gift"], ["session", "Session pass"], ["trophy", "Physical trophy"], ["certificate", "Certificate"], ["membership", "Membership"], ["experience", "Experience"]];
-const RULES: [string, string][] = [["invite_active", "Invited person becomes a paid member"], ["invite_free", "Invited person becomes a free member (school, chapter free seat, given by GRAAS)"], ["invite_chapter", "Invited chapter is approved"], ["invite_expert", "Invited expert is approved"], ["quiz", "Takes a quiz"], ["quiz_merit", "Certificate of Merit in a quiz"], ["skill", "Completes the Skill Series"]];
+const RULES: [string, string][] = [["invite_active", "Invited person becomes a paid member"], ["invite_free", "Invited person becomes a free member (school, chapter free seat, given by GRAAS)"], ["invite_chapter", "Invited chapter is approved"], ["invite_expert", "Invited expert is approved"], ["quiz", "Takes a quiz"], ["quiz_merit", "Certificate of Merit in a quiz"], ["skill", "Completes the Skill Series or the Robo Lab (students and professionals)"]];
 const CLAIM: Record<string, [string, Tone]> = { requested: ["New", "warn"], approved: ["Approved", "good"], sent: ["Sent", "good"], completed: ["Complete", "plain"], declined: ["Declined", "bad"], cancelled: ["Cancelled", "plain"] };
 
 /** Who brought whom, what they earned, what they asked for, and the reward list. */

@@ -28,11 +28,13 @@ import { SchoolDetails, SchoolHome } from "./School";
 import { LabCertificate } from "./SchoolDocs";
 import { useLab } from "@/components/lab/useLab";
 import Awards, { useAwards } from "@/components/engage/Awards";
-import { SkillCertificate } from "@/components/engage/EngageDocs";
+import { ProLabCertificate, SkillCertificate } from "@/components/engage/EngageDocs";
 import InviteRewards from "@/components/engage/InviteRewards";
 import Promos from "@/components/engage/Promos";
 import Quizzes from "@/components/engage/Quizzes";
 import { useSkill } from "@/components/engage/SkillSeries";
+import { useProLab } from "@/components/prolab/useProLab";
+import type { ProLab as ProLabState, ProLevel } from "@/lib/prolab";
 import type { Skill } from "@/lib/skills";
 import type { Lab } from "@/lib/lab";
 import MemberOpps from "@/components/opps/MemberOpps";
@@ -44,6 +46,7 @@ import DeviceSetting from "./DeviceSetting";
 import Loader from "@/components/site/Loader";
 
 /* The games load only for a school student who opens the lab. */
+const ProLab = dynamic(() => import("@/components/prolab/ProLab"), { loading: () => <Loader size="card" label="Robo Lab" /> });
 const SkillSeries = dynamic(() => import("@/components/engage/SkillSeries"), { loading: () => <Loader size="card" label="Skill series" /> });
 const RoboLab = dynamic(() => import("@/components/lab/RoboLab"), { loading: () => <Loader size="card" label="Robo Lab" /> });
 
@@ -1365,18 +1368,20 @@ function OtherLogin({ kind, email }: { kind: "staff" | "chapter"; email: string 
   );
 }
 
-type DocId = "membership" | "pledge" | "id" | "lab" | "skill";
-function Certificates({ a, org, state, go, lab, skill, first }: { a: Account; org: any; state: string; go: (t: string) => void; lab?: Lab | null; skill?: Skill | null; first?: "lab" | "skill" | null }) {
+type DocId = "membership" | "pledge" | "id" | "lab" | "skill" | "prolab";
+type CertFirst = "lab" | "skill" | "prolab" | null;
+function Certificates({ a, org, state, go, lab, skill, pro, level, first }: { a: Account; org: any; state: string; go: (t: string) => void; lab?: Lab | null; skill?: Skill | null; pro?: ProLabState | null; level: ProLevel; first?: CertFirst }) {
   const m = a.membership;
   const missing = missingForCertificate(a);
   const pledge = usePledge(a.profile.pledge_version);
   const photo = usePhoto(a.profile.id, a.profile.photo_updated_at);
-  const [doc, setDoc] = useState<DocId>(first && (first === "lab" ? lab : skill) ? first : state === "active" ? "membership" : "id");
+  const [doc, setDoc] = useState<DocId>(first && { lab, skill, prolab: pro }[first] ? first : state === "active" ? "membership" : "id");
   const items: { id: DocId; title: string; note: string; ready: boolean; wait?: string }[] = [
     { id: "membership", title: "Membership certificate", note: "A4 landscape", ready: state === "active" && missing.length === 0 },
     { id: "pledge", title: "Pledge certificate", note: "A4 portrait, confirms membership", ready: state === "active" && missing.length === 0 && !!a.profile.pledged_at },
     { id: "id", title: "Member ID card", note: "Bank-card size, both sides", ready: true },
     ...(lab ? [{ id: "lab" as const, title: "Robo Lab certificate", note: "A4 landscape", ready: state === "active" && missing.length === 0 && !!lab.certificate_no, wait: lab.certificate_no ? undefined : `${Object.keys(lab.series).length} of 5 series done` }] : []),
+    ...(pro ? [{ id: "prolab" as const, title: "Robo Lab certificate", note: "A4 landscape", ready: state === "active" && missing.length === 0 && !!pro.certificate_no, wait: pro.certificate_no ? undefined : `${Object.keys(pro.parts).length} of 5 benches done` }] : []),
     ...(skill ? [{ id: "skill" as const, title: "Skill Series certificate", note: "A4 landscape", ready: state === "active" && missing.length === 0 && !!skill.certificate_no, wait: skill.certificate_no ? undefined : `${Object.keys(skill.series).length} of 5 parts done` }] : []),
   ];
   const cur = items.find((x) => x.id === doc)!;
@@ -1435,6 +1440,14 @@ function Certificates({ a, org, state, go, lab, skill, first }: { a: Account; or
             Go to the Robo Lab
           </button>
         </div>
+      ) : doc === "prolab" && !pro?.certificate_no ? (
+        <div className="card grid justify-items-start gap-4 p-6 sm:p-8">
+          <h2 className="h-card !text-2xl">Robo Lab certificate</h2>
+          <p className="text-ink2">Complete all five benches in the Robo Lab and this certificate opens. Nobody fails: there is a hint for each task, and a wrong answer shows you the right one.</p>
+          <button type="button" className="btn btn-primary" onClick={() => go("prolab")}>
+            Go to the Robo Lab
+          </button>
+        </div>
       ) : doc === "skill" && !skill?.certificate_no ? (
         <div className="card grid justify-items-start gap-4 p-6 sm:p-8">
           <h2 className="h-card !text-2xl">Skill Series certificate</h2>
@@ -1476,7 +1489,7 @@ function Certificates({ a, org, state, go, lab, skill, first }: { a: Account; or
             <h2 className="h-card !text-2xl">{cur.title}</h2>
             <PrintButton label="Print or save as PDF" />
           </div>
-          {doc === "membership" ? <Certificate a={a} org={org} /> : doc === "lab" && lab ? <LabCertificate a={a} org={org} lab={lab} /> : doc === "skill" && skill?.certificate_no ? <SkillCertificate name={a.profile.full_name} no={skill.certificate_no} on={skill.completed_at} memberNo={m?.member_no} college={a.profile.organisation} photo={photo} /> : pledge ? <PledgeCertificate a={a} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing your certificate" />}
+          {doc === "membership" ? <Certificate a={a} org={org} /> : doc === "lab" && lab ? <LabCertificate a={a} org={org} lab={lab} /> : doc === "prolab" && pro?.certificate_no ? <ProLabCertificate level={(pro.level ?? level)} name={a.profile.full_name} no={pro.certificate_no} on={pro.completed_at} memberNo={m?.member_no} college={a.profile.organisation} photo={photo} /> : doc === "skill" && skill?.certificate_no ? <SkillCertificate name={a.profile.full_name} no={skill.certificate_no} on={skill.completed_at} memberNo={m?.member_no} college={a.profile.organisation} photo={photo} /> : pledge ? <PledgeCertificate a={a} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing your certificate" />}
         </div>
       )}
     </div>
@@ -1494,7 +1507,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
   const [org, setOrg] = useState<any>(null);
   const [receipt, setReceipt] = useState<any>(null);
   const [challenges, setChallenges] = useState(0);
-  const [certFirst, setCertFirst] = useState<"lab" | "skill" | null>(null);
+  const [certFirst, setCertFirst] = useState<CertFirst>(null);
   // The Robo Lab is only for school student members (the database checks it again).
   const labOn = a?.membership?.plan?.code === "school-student" && effectiveStatus(a.membership, a.today) === "active";
   const lab = useLab(labOn);
@@ -1502,6 +1515,10 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
   const activeNow = !!a?.membership && effectiveStatus(a.membership, a.today) === "active";
   const skillOn = activeNow && a?.membership?.plan?.audience === "student" && !labOn;
   const skill = useSkill(skillOn);
+  // The Robo Lab at engineering level is for college students and professionals.
+  const proLevel: ProLevel = a?.membership?.plan?.audience === "professional" ? "professional" : "college";
+  const proOn = skillOn || (activeNow && proLevel === "professional");
+  const pro = useProLab(proOn);
   const awards = useAwards(!!a?.membership);
 
   useEffect(() => {
@@ -1619,6 +1636,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
     {
       title: "Learn and share",
       items: [
+        { id: "prolab", label: "Robo Lab", show: proOn },
         { id: "skills", label: "Skill Series", show: skillOn },
         { id: "quizzes", label: "Quizzes", show: activeNow },
         { id: "events", label: "Events", show: true },
@@ -1668,7 +1686,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
                               Locked
                             </span>
                           )}
-                          {["skills", "invite"].includes(t.id) && current !== t.id && <span className="rounded-full bg-go-soft px-2 py-0.5 text-[0.7rem] font-semibold text-go-deep">New</span>}
+                          {["prolab", "invite"].includes(t.id) && current !== t.id && <span className="rounded-full bg-go-soft px-2 py-0.5 text-[0.7rem] font-semibold text-go-deep">New</span>}
                         </button>
                       </li>
                     ))}
@@ -1721,10 +1739,20 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
               <TakePledge name={a.profile.full_name ?? ""} onDone={(msg) => reload(msg)} />
             </div>
           )}
-          {current === "home" && activeNow && <Promos go={open} skill={skillOn ? skill.skill : null} school={school} />}
+          {current === "home" && activeNow && <Promos go={open} skill={skillOn ? skill.skill : null} pro={proOn ? pro.lab : null} school={school} />}
           {current === "invite" && <InviteRewards />}
           {current === "quizzes" && <Quizzes a={a} />}
           {current === "awards" && <Awards list={awards} photo={orgMember ? undefined : { id: a.profile.id, stamp: a.profile.photo_updated_at }} />}
+          {current === "prolab" && (
+            <ProLab
+              api={pro}
+              level={proLevel}
+              openCertificate={() => {
+                open("certificates");
+                setCertFirst("prolab");
+              }}
+            />
+          )}
           {current === "skills" && (
             <SkillSeries
               api={skill}
@@ -1763,7 +1791,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
           {current === "events" && <MemberEvents a={a} />}
           {current === "host" && m && <HostSession a={a} school={school} />}
           {current === "opportunities" && m && (orgMember ? <OrgOpps /> : <MemberOpps a={a} goProfile={() => open("career")} />)}
-          {current === "certificates" && (hasId ? <Certificates key={certFirst ?? "all"} a={a} org={org} state={state} go={open} lab={labOn ? lab.lab : null} skill={skillOn ? skill.skill : null} first={certFirst} /> : <LockedPage kind="certificates" name={(orgMember ? a.profile.organisation : a.profile.full_name) || a.profile.full_name || ""} planName={m?.plan?.name ?? ""} org={orgMember} fee={fee} onPay={goPay} />)}
+          {current === "certificates" && (hasId ? <Certificates key={certFirst ?? "all"} a={a} org={org} state={state} go={open} lab={labOn ? lab.lab : null} skill={skillOn ? skill.skill : null} pro={proOn ? pro.lab : null} level={proLevel} first={certFirst} /> : <LockedPage kind="certificates" name={(orgMember ? a.profile.organisation : a.profile.full_name) || a.profile.full_name || ""} planName={m?.plan?.name ?? ""} org={orgMember} fee={fee} onPay={goPay} />)}
           {current === "payments" &&
             (receipt ? (
               <div className="grid gap-5">

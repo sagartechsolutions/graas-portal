@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { Sheet, type Art } from "@/components/member/CertKit";
 import { INK, Portrait, mu } from "@/components/member/DocKit";
 import { shortDate } from "@/lib/money";
+import { LEVEL_NAME, type ProLevel } from "@/lib/prolab";
 
-/* Certificates for awards, quizzes and the Skill Series, on the same sheet as every GRAAS certificate (CertKit.tsx).
+/* Certificates for awards, quizzes, the Skill Series and the Robo Lab at engineering level, on the same sheet as every GRAAS certificate (CertKit.tsx).
    Learning certificates have a signal-wave border, awards a garland of leaves. The QR opens the check page for that
    certificate. */
 
@@ -99,6 +100,27 @@ export function SkillCertificate({ name, no, on, memberNo, college, photo }: { n
       line={
         <>
           has completed all five parts of the <b className="font-semibold text-ink">GRAAS Skill Series</b>: robots and motion, sensing and vision, PLC and automation, drives and electronics, and robot software.
+        </>
+      }
+    />
+  );
+}
+
+export function ProLabCertificate({ name, no, on, memberNo, college, photo, level }: { name: string; no: string; on: string | null; memberNo?: string | null; college?: string | null; photo?: string | null; level: ProLevel }) {
+  return (
+    <EngageCertificate
+      no={no}
+      plate="GRAAS Robo Lab"
+      art="bench"
+      seal="ROBO LAB"
+      heading="Certificate of Completion"
+      name={name}
+      record={[memberNo ? ["Membership number", memberNo] : ["Date", on ? shortDate(on) : null]]}
+      facts={[college, on && `Completed on ${shortDate(on)}`]}
+      photo={photo}
+      line={
+        <>
+          has completed all five benches of the <b className="font-semibold text-ink">GRAAS Robo Lab</b>, {LEVEL_NAME[level]}: robot arm reach, motor control, PLC logic, machine vision and robot cell planning.
         </>
       }
     />

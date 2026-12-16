@@ -8,6 +8,7 @@ import { shortDate } from "@/lib/money";
 import { Badge, Msg, downloadCsv, lbl, sb, small, type Tone } from "./shared";
 import { AskFor } from "./Corrections";
 import { ChapterAdd, ChapterManage } from "./Manage";
+import { staffLogo, staffPhoto } from "@/components/member/Details";
 import { ChapterCertificate, CoordinatorCertificate } from "@/components/member/MemberDocs";
 
 const STATUS: Record<string, [string, Tone]> = {
@@ -108,6 +109,21 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     load();
   }
   const [cert, setCert] = useState<"" | "chapter" | "own">("");
+  // A logo or photo that reached GRAAS another way, for example by email.
+  async function picture(kind: "chapter" | "own", e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setMsg(null);
+    setBusy(true);
+    const problem = kind === "chapter" ? await staffLogo(c.id, file) : await staffPhoto(c.head_user, file);
+    setBusy(false);
+    if (problem) return setMsg({ tone: "bad", text: problem });
+    setMsg({ tone: "good", text: kind === "chapter" ? "The logo is saved. It is now on the chapter certificate." : "The photo is saved. It is now on the coordinator's certificate and account." });
+    setCert(kind);
+    if (kind === "own") sb().rpc("staff_coordinator_certificate", { p_id: c.id }).then(({ data }) => data?.ok && setOwn(data));
+    onChanged();
+  }
   async function certificate(action: "issue" | "withdraw" | "coordinator_issue" | "coordinator_withdraw") {
     setMsg(null);
     setBusy(true);
@@ -261,6 +277,10 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <label className={`btn btn-quiet !min-h-10 cursor-pointer focus-within:ring-2 focus-within:ring-ink ${busy ? "pointer-events-none opacity-60" : ""}`}>
+                    {x.has ? `Change the ${x.what}` : `Add the ${x.what}`}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => picture(x.id, e)} />
+                  </label>
                   <button type="button" className="btn btn-quiet !min-h-10" onClick={() => setCert(cert === x.id ? "" : x.id)}>{cert === x.id ? "Hide" : "See it"}</button>
                   {cert === x.id && x.at && <button type="button" className="btn btn-quiet !min-h-10" onClick={() => window.print()}>Print</button>}
                   {c.status === "approved" && !x.at && <button type="button" className={`btn ${x.id === "chapter" || c.certificate_issued_at ? "btn-go" : "btn-quiet"} !min-h-10`} disabled={busy} onClick={() => certificate(x.on)}>{x.id === "chapter" && !own?.cert ? "Approve and issue both" : "Approve and issue"}</button>}
@@ -270,8 +290,9 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
             ))}
             <p className="text-sm text-ink2">When you change the coordinator, the old coordinator&apos;s certificate ends by itself and the check page says so. The new coordinator needs a new one.</p>
           </div>
-          {cert === "chapter" && <ChapterCertificate c={c} />}
-          {cert === "own" && <CoordinatorCertificate c={{ ...c, coordinator: own }} cert={own?.cert ?? { no: "Given when issued", issued_at: new Date().toISOString(), name: c.head_name, designation: c.head_designation }} />}
+          {cert && !(cert === "chapter" ? c.logo_path : own?.photo_at) && <Msg tone="warn">The {cert === "chapter" ? "logo" : "photo"} is not added yet, so its place is marked here. The mark is not printed. {cert === "chapter" ? "Without a logo, the name of the coordinator stands there." : "Without a photo, this place stays empty."}</Msg>}
+          {cert === "chapter" && <ChapterCertificate c={c} preview />}
+          {cert === "own" && <CoordinatorCertificate preview c={{ ...c, coordinator: own }} cert={own?.cert ?? { no: "Given when issued", issued_at: new Date().toISOString(), name: c.head_name, designation: c.head_designation }} />}
         </div>
       )}
 

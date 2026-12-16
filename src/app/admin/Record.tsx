@@ -11,7 +11,9 @@ import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips
 import { Certificate, ChapterCertificate, CoordinatorCertificate, IdCards, ParticipationCertificate, PledgeCertificate } from "@/components/member/MemberDocs";
 import { usePledge } from "@/components/member/Pledge";
 import { LabCertificate } from "@/components/member/SchoolDocs";
+import { ProLabCertificate, SkillCertificate } from "@/components/engage/EngageDocs";
 import { SERIES } from "@/lib/lab";
+import { LEVEL_NAME, PRO_PARTS, type ProLevel } from "@/lib/prolab";
 import { LANGS } from "@/lib/lab-lang/card";
 import ProfileView, { strength } from "@/components/member/ProfileView";
 import Resume from "@/components/member/Resume";
@@ -329,6 +331,17 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
           </Grid>
         </Plate>
       )}
+      {!isSchoolStudent(m, p) && m && Object.keys(r.engagement?.pro_lab?.parts ?? {}).length > 0 && (
+        <Plate title="GRAAS Robo Lab" note={`${Object.keys(r.engagement.pro_lab.parts).length} of 5 benches done, ${LEVEL_NAME[(r.engagement.pro_lab.level ?? "college") as ProLevel]}`}>
+          <Grid>
+            {PRO_PARTS.map((s) => {
+              const d = r.engagement.pro_lab.parts[s.id];
+              return <Item key={s.id} k={s.title} v={d ? `Done ${shortDate(d.completed_at)}, ${d.first_right} of ${d.asked} right the first time` : "Not yet"} />;
+            })}
+            <Item k="Certificate" v={r.engagement.pro_lab.certificate_no ? `${r.engagement.pro_lab.certificate_no}, ${shortDate(r.engagement.pro_lab.completed_at)}` : "Opens after all five benches"} />
+          </Grid>
+        </Plate>
+      )}
       {(r.chapter || ce) && (
         <Plate title="Chapter student">
           <Grid>
@@ -383,6 +396,8 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
     { id: "membership", title: "Membership certificate", note: live ? "A4 landscape" : "Needs an active membership", ok: !!live && !!a },
     { id: "pledge", title: "Pledge certificate", note: !p.pledged_at ? "Pledge not taken" : live ? "A4 portrait" : "Needs an active membership", ok: !!live && !!a && !!p.pledged_at },
     ...(live?.plan?.code === "school-student" ? [{ id: "lab", title: "Robo Lab certificate", note: r.lab?.certificate_no ? "A4 landscape" : `${Object.keys(r.lab?.series ?? {}).length} of 5 series done`, ok: !!r.lab?.certificate_no }] : []),
+    ...(r.engagement?.pro_lab?.certificate_no ? [{ id: "prolab", title: "Robo Lab certificate", note: "A4 landscape", ok: true }] : []),
+    ...(r.engagement?.skill?.certificate_no ? [{ id: "skill", title: "Skill Series certificate", note: "A4 landscape", ok: true }] : []),
     ...attended.map((x: any) => ({ id: `ev:${x.registration.id}`, title: "Event certificate", note: x.event.title, ok: true })),
     ...chapters.map((c: any) => ({ id: `ch:${c.id}`, title: "Chapter certificate", note: c.label, ok: true })),
     ...chapters.filter((c: any) => c.coordinator?.cert).map((c: any) => ({ id: `co:${c.id}`, title: "Coordinator certificate", note: c.label, ok: true })),
@@ -391,6 +406,7 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
   const [doc, setDoc] = useState(first);
   const cur = items.find((x) => x.id === doc) ?? items[0];
   const photo = p.photo_updated_at ? { id: p.id, stamp: p.photo_updated_at } : undefined;
+  const shot = usePhoto(p.id, p.photo_updated_at);
   const ev = doc.startsWith("ev:") ? attended.find((x: any) => `ev:${x.registration.id}` === doc) : null;
   const co = doc.startsWith("co:") ? chapters.find((c: any) => `co:${c.id}` === doc) : null;
   const ch = doc.startsWith("ch:") ? chapters.find((c: any) => `ch:${c.id}` === doc) : null;
@@ -429,6 +445,8 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
           {cur.id === "membership" && live && <Certificate a={{ profile: p, membership: live }} org={org} />}
           {cur.id === "pledge" && live && (pledge ? <PledgeCertificate a={{ profile: p, membership: live }} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing the certificate" />)}
           {cur.id === "lab" && live && r.lab && <LabCertificate a={{ profile: p, membership: live }} org={org} lab={r.lab} />}
+          {cur.id === "prolab" && <ProLabCertificate level={r.engagement.pro_lab.level ?? "college"} name={p.full_name} no={r.engagement.pro_lab.certificate_no} on={r.engagement.pro_lab.completed_at} memberNo={idM?.member_no} college={p.organisation} photo={shot} />}
+          {cur.id === "skill" && <SkillCertificate name={p.full_name} no={r.engagement.skill.certificate_no} on={r.engagement.skill.completed_at} memberNo={idM?.member_no} college={p.organisation} photo={shot} />}
           {ev && <ParticipationCertificate name={p.full_name} memberNo={live?.member_no ?? null} e={ev.event} regId={ev.registration.id} photo={photo} school={isSchoolStudent(live ?? idM, p) ? { study_year: p.study_year, organisation: p.organisation } : null} />}
           {ch && <ChapterCertificate c={ch} />}
           {co && <CoordinatorCertificate c={co} cert={co.coordinator.cert} />}
