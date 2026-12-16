@@ -427,7 +427,7 @@ input[type="range"].jog::-moz-range-thumb {
   }
   @page { margin: 12mm; }
   /* Member ID: both sides at bank-card size (85.6 x 54 mm), with a thin cutting edge. */
-  .print-id { display: flex !important; flex-wrap: wrap; gap: 8mm; width: 186mm; }
+  .print-id { display: flex !important; flex-wrap: wrap; gap: 8mm; width: 186mm; padding: 1.5mm; }
   .print-id .id-side { width: 85.6mm !important; }
   .print-id .id-side > div { box-shadow: none !important; outline: 0.2mm dashed #8e919a; outline-offset: 0.6mm; }
   .print-id figure { margin: 0; }

@@ -9,15 +9,17 @@ import Qr from "./Qr";
 
 /*
  * School students' own documents (16 Dec 2026, Sagar: "for school students the membership certificate and other
- * certificates should be a different format"). A different family from the formal set: a navy wave panel with the
- * student's round photo, a friendly robot in the same line art, and the member type "School Student" stated on every
- * document. Same rules as the formal set: the official logo unchanged, no signatures, a QR that verifies at
+ * certificates should be a different format"; later the same day: no dark areas, outlines only, because dark colour is
+ * costly to print). A different family from the formal set, drawn in lines on white: a wave of green, amber and navy
+ * lines beside the student's round photo, a friendly robot in the same line art, and the member type "School Student"
+ * stated on every document. Everything sits inside the 8 mm an ordinary printer cannot reach. Same rules as the formal set: the official logo unchanged, no signatures, a QR that verifies at
  * graas.org.in, container units so each one prints at true size on A4 (or card size).
  */
 
 const GO = "#02ae3e";
 const DEEP = "#067a2e";
 const SUN = "#ffc53d"; // the one accent that belongs only to the school set
+const FINE = "#c9ced6"; // light lines: frames, tracks, contours
 
 /** A friendly robot waving hello. `flag` puts a small pennant in its other hand. */
 function Buddy({ style, line = INK, flag = true }: { style?: CSSProperties; line?: string; flag?: boolean }) {
@@ -32,14 +34,14 @@ function Buddy({ style, line = INK, flag = true }: { style?: CSSProperties; line
       <rect x="172" y="68" width="14" height="30" rx="6" fill={SUN} {...s} />
       {/* head and face */}
       <rect x="66" y="44" width="108" height="80" rx="24" fill="#fff" {...s} />
-      <rect x="79" y="59" width="82" height="50" rx="16" fill={INK} />
-      <circle cx="102" cy="80" r="8" fill="#5ee08a" />
-      <circle cx="138" cy="80" r="8" fill="#5ee08a" />
-      <circle cx="104.5" cy="77.5" r="2.6" fill="#fff" />
-      <circle cx="140.5" cy="77.5" r="2.6" fill="#fff" />
-      <path d="M108 95c6 6 18 6 24 0" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+      <rect x="79" y="59" width="82" height="50" rx="16" fill="#fff" stroke={line} strokeWidth="3" />
+      <circle cx="102" cy="79" r="7.5" fill={GO} stroke={line} strokeWidth="2.6" />
+      <circle cx="138" cy="79" r="7.5" fill={GO} stroke={line} strokeWidth="2.6" />
+      <circle cx="104.2" cy="76.8" r="2.2" fill="#fff" />
+      <circle cx="140.2" cy="76.8" r="2.2" fill="#fff" />
+      <path d="M109 94c6 6 16 6 22 0" fill="none" stroke={line} strokeWidth="3.6" strokeLinecap="round" />
       {/* neck */}
-      <rect x="106" y="124" width="28" height="12" fill="#dfe3e8" {...s} />
+      <rect x="106" y="124" width="28" height="12" fill="#fff" {...s} />
       {/* waving arm */}
       <path d="M174 158c18-4 30-18 33-38" fill="none" {...s} strokeWidth={15} />
       <path d="M174 158c18-4 30-18 33-38" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
@@ -56,17 +58,17 @@ function Buddy({ style, line = INK, flag = true }: { style?: CSSProperties; line
       <circle cx="39" cy="197" r="9" fill="#fff" {...s} />
       {/* body */}
       <rect x="66" y="136" width="108" height="76" rx="20" fill="#fff" {...s} />
-      <rect x="84" y="152" width="50" height="34" rx="9" fill="#e7f6ec" stroke={line} strokeWidth="3" />
+      <rect x="84" y="152" width="50" height="34" rx="9" fill="#fff" stroke={line} strokeWidth="3" />
       <path d="M92 175l9-11 9 7 14-13" fill="none" stroke={DEEP} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx="151" cy="158" r="5" fill={SUN} stroke={line} strokeWidth="2.6" />
       <circle cx="151" cy="174" r="5" fill={GO} stroke={line} strokeWidth="2.6" />
       <path d="M86 198h66" stroke="#b7babf" strokeWidth="4" strokeLinecap="round" />
       {/* base and wheels */}
-      <path d="M82 212h76l10 18H72Z" fill="#dfe3e8" {...s} />
-      <circle cx="90" cy="236" r="19" fill={INK} />
-      <circle cx="90" cy="236" r="7" fill="#fff" />
-      <circle cx="150" cy="236" r="19" fill={INK} />
-      <circle cx="150" cy="236" r="7" fill="#fff" />
+      <path d="M82 212h76l10 18H72Z" fill="#fff" {...s} />
+      <circle cx="90" cy="236" r="18" fill="#fff" {...s} strokeWidth={5} />
+      <circle cx="90" cy="236" r="6" fill="#fff" stroke={line} strokeWidth="3" />
+      <circle cx="150" cy="236" r="18" fill="#fff" {...s} strokeWidth={5} />
+      <circle cx="150" cy="236" r="6" fill="#fff" stroke={line} strokeWidth="3" />
     </svg>
   );
 }
@@ -82,22 +84,41 @@ function gearD(cx: number, cy: number, r: number, teeth: number, h: number) {
   return d + "Z";
 }
 
-/** Circuit tracks on the navy panel: straight runs with one bend and a pad at the end. */
-const TRACKS = [
-  "M5 0V9M11 0v5M73 0v6M79 0v11",
-  "M6 210v-32l9-9v-18", "M19 210v-14l8-8v-20", "M61 210v-22l8-8v-24", "M47 210v-12l6-6v-16", "M33 210v-20",
-];
-const PADS: [number, number][] = [[5, 10], [11, 6], [73, 7], [79, 12], [15, 150], [27, 167], [69, 155], [53, 175], [33, 189]];
+/** Circuit tracks on the photo side: straight runs with one bend and a pad at the end. */
+const TRACKS = ["M16 202v-22l8-8v-16", "M26 202v-11l7-7v-17", "M62 202v-19l7-7v-18", "M52 202v-9l6-6v-15", "M41 202v-17", "M16 8v9M23 8v5M66 8v5M73 8v10"];
+const PADS: [number, number][] = [[24, 154], [33, 165], [69, 156.5], [58, 170.5], [41, 183], [16, 19], [23, 15], [66, 15], [73, 20]];
+
+/** The wave down the sheet. `dx` moves it sideways and `k` flattens it, so copies of it fan out like contour lines. */
+const wave = (x: number, dx: number, k = 1) =>
+  `M${[[0, 0], [12, 48], [-11, 92], [0, 132], [8, 162], [-3, 188], [3, 210]].map(([a, y], i) => `${i === 1 ? "C" : ""}${(x + dx + a * k).toFixed(2)} ${y}`).join(" ")}`;
+/** The same wave lying across the top of an upright sheet. */
+const crest = (y: number, dy: number, k = 1) =>
+  `M${[[0, 7], [30, -1], [56, 8], [96, -2], [132, -11], [168, 14], [210, 0]].map(([x, b], i) => `${i === 1 ? "C" : ""}${x} ${(y + dy + b * k).toFixed(2)}`).join(" ")}`;
 
 /* ---------- the landscape sheet shared by the membership and participation certificates ---------- */
 
 function Photo({ url, name, u, size }: { url: string | null; name: string; u: (n: number) => string; size: number }) {
   return (
-    <div className="relative" style={{ width: u(size), height: u(size), borderRadius: "50%", padding: u(size * 0.035), background: GO }}>
-      <div style={{ width: "100%", height: "100%", borderRadius: "50%", padding: u(size * 0.03), background: "#fff" }}>
-        <Portrait url={url} name={name} org={false} style={{ width: "100%", height: "100%", borderRadius: "50%", fontSize: u(size * 0.3) }} />
-      </div>
+    <div className="relative" style={{ width: u(size), height: u(size) }}>
+      {/* an orbit with three small stops, then a green line, then the photo */}
+      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <circle cx="50" cy="50" r="48" fill="none" stroke={FINE} strokeWidth="0.9" strokeDasharray="1.6 2.6" strokeLinecap="round" />
+        <circle cx="50" cy="50" r="43" fill="#fff" stroke={GO} strokeWidth="2.2" />
+        {([[-52, GO], [28, SUN], [158, INK]] as [number, string][]).map(([a, c]) => (
+          <circle key={a} cx={50 + 48 * Math.cos((a * Math.PI) / 180)} cy={50 + 48 * Math.sin((a * Math.PI) / 180)} r="2.6" fill="#fff" stroke={c} strokeWidth="1.6" />
+        ))}
+      </svg>
+      <Portrait url={url} name={name} org={false} style={{ position: "absolute", inset: "10%", borderRadius: "50%", fontSize: u(size * 0.3) }} />
     </div>
+  );
+}
+
+/** The member type, as an outlined label. */
+function TypePill({ u, size, style }: { u: (n: number) => string; size: number; style?: CSSProperties }) {
+  return (
+    <p className="relative rounded-full bg-white font-bold" style={{ border: `${u(size * 0.19)} solid ${SUN}`, color: INK, fontSize: u(size), padding: `${u(size * 0.28)} ${u(size * 1.3)}`, ...style }}>
+      School Student
+    </p>
   );
 }
 
@@ -105,7 +126,7 @@ function Fact({ u, label, children, grow = 1 }: { u: (n: number) => string; labe
   // Long school names get smaller letters instead of being cut.
   const size = typeof children === "string" && children.length > 110 ? 2.9 : typeof children === "string" && children.length > 62 ? 3.25 : 3.9;
   return (
-    <div className="min-w-0 bg-white text-left" style={{ flex: `${grow} 1 0`, border: `${u(0.3)} solid #d9dde3`, borderRadius: u(2.4), padding: `${u(2.3)} ${u(3.4)}` }}>
+    <div className="min-w-0 bg-white text-left" style={{ flex: `${grow} 1 0`, border: `${u(0.35)} solid ${FINE}`, borderRadius: u(2.4), padding: `${u(2.3)} ${u(3.4)}` }}>
       <p style={{ fontSize: u(2.7), color: "#5a616b" }}>{label}</p>
       <p className="font-semibold" style={{ fontSize: u(size), lineHeight: 1.2, marginTop: u(0.6), display: "-webkit-box", WebkitLineClamp: size < 3.9 ? 3 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
         {children}
@@ -123,44 +144,54 @@ function Landscape({ photo, name, title, line, facts, panel, seal, issued, url, 
         <div style={{ containerType: "inline-size" }}>
           <div className="cert-sheet relative aspect-[297/210] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
             <svg viewBox="0 0 297 210" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              {/* quiet gears behind the text */}
-              <g fill="none" stroke={INK} opacity="0.055" strokeWidth="0.9">
-                <path d={gearD(262, 34, 27, 14, 5)} />
-                <circle cx="262" cy="34" r="12" />
-                <path d={gearD(222, 14, 12, 10, 3.5)} />
-                <path d={gearD(112, 196, 17, 12, 4)} />
-                <circle cx="112" cy="196" r="7" />
-              </g>
-              {/* the panel: sun, green and navy waves */}
-              <path d="M0 0H91C103 48 80 92 91 132 99 162 88 188 94 210H0Z" fill={SUN} />
-              <path d="M0 0H88.5C100.5 48 77.5 92 88.5 132 96.5 162 85.5 188 91.5 210H0Z" fill={GO} />
-              <path d="M0 0H84C96 48 73 92 84 132 92 162 81 188 87 210H0Z" fill={INK} />
-              <g fill="none" stroke="#fff" strokeWidth="0.45" opacity="0.2">
-                {TRACKS.map((d) => (
-                  <path key={d} d={d} />
+              <defs>
+                <clipPath id={`${seal}-frame`}>
+                  <rect x="8" y="8" width="281" height="194" rx="7" />
+                </clipPath>
+              </defs>
+              <g clipPath={`url(#${seal}-frame)`} fill="none">
+                {/* quiet gears rolling along the foot of the frame, clear of every word */}
+                <g stroke="#d9dde3" strokeWidth="0.6">
+                  <path d={gearD(157, 203, 11, 12, 2.6)} />
+                  <circle cx="157" cy="203" r="5" />
+                  <path d={gearD(222, 203.5, 9, 10, 2.3)} />
+                  <circle cx="222" cy="203.5" r="4" />
+                </g>
+                {/* circuit tracks beside the photo */}
+                <g stroke={FINE} strokeWidth="0.45" strokeLinejoin="round">
+                  {TRACKS.map((d) => (
+                    <path key={d} d={d} />
+                  ))}
+                </g>
+                {PADS.map(([x, y], i) => (
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r="1.5" fill="#fff" stroke={[GO, SUN, "#8e919a"][i % 3]} strokeWidth="0.7" />
                 ))}
+                {/* the wave: fine contours, then navy, green and amber lines */}
+                <g stroke={FINE} strokeWidth="0.25">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <path key={i} d={wave(84, -i * 1.15, 1 - i * 0.17)} />
+                  ))}
+                </g>
+                <path d={wave(84, 0)} stroke={INK} strokeWidth="0.5" />
+                <path d={wave(84, 2.6)} stroke={GO} strokeWidth="1.6" />
+                <path d={wave(84, 5.2)} stroke={SUN} strokeWidth="1" />
               </g>
-              {PADS.map(([x, y], i) => (
-                <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" fill={i % 3 === 0 ? GO : i % 3 === 1 ? SUN : "#fff"} opacity={i % 3 === 2 ? 0.45 : 0.9} />
-              ))}
-              {/* a fine frame on the open side */}
-              <path d="M101 8H283a6 6 0 0 1 6 6V196a6 6 0 0 1-6 6H103" fill="none" stroke="#d9dde3" strokeWidth="0.5" />
-              <path d="M270 8h13a6 6 0 0 1 6 6v13M289 183v13a6 6 0 0 1-6 6h-13" fill="none" stroke={GO} strokeWidth="1.1" strokeLinecap="round" />
+              {/* the frame, with green corners */}
+              <rect x="8" y="8" width="281" height="194" rx="7" fill="none" stroke={INK} strokeWidth="0.45" />
+              <path d="M8 34V15a7 7 0 0 1 7-7H34M263 8h19a7 7 0 0 1 7 7v19M289 176v19a7 7 0 0 1-7 7h-19M34 202H15a7 7 0 0 1-7-7v-19" fill="none" stroke={GO} strokeWidth="1.3" strokeLinecap="round" />
             </svg>
 
             {/* panel: logo, photo, type and numbers, robot */}
-            <div className="absolute flex flex-col items-center text-center text-white" style={{ left: 0, top: 0, width: mu(82), height: "100%", paddingTop: mu(17) }}>
-              <Lockup u={mu} scale={1.2} tone="light" />
-              <div style={{ marginTop: mu(9) }}>
-                <Photo url={photo} name={name} u={mu} size={48} />
+            <div className="absolute flex flex-col items-center text-center" style={{ left: mu(8), top: 0, width: mu(74), height: "100%", paddingTop: mu(25) }}>
+              <Lockup u={mu} scale={1.16} />
+              <div style={{ marginTop: mu(7) }}>
+                <Photo url={photo} name={name} u={mu} size={52} />
               </div>
-              <p className="rounded-full font-bold" style={{ marginTop: mu(5), background: SUN, color: INK, fontSize: mu(3.7), padding: `${mu(1.3)} ${mu(5)}` }}>
-                School Student
-              </p>
-              <dl style={{ marginTop: mu(5.5), display: "grid", gap: mu(2.2) }}>
+              <TypePill u={mu} size={3.7} style={{ marginTop: mu(4) }} />
+              <dl style={{ marginTop: mu(5), display: "grid", gap: mu(2) }}>
                 {panel.map(([k, v]) => (
                   <div key={k}>
-                    <dt style={{ fontSize: mu(2.45), color: "rgba(255,255,255,.68)" }}>{k}</dt>
+                    <dt style={{ fontSize: mu(2.45), color: "#5a616b" }}>{k}</dt>
                     <dd className="readout font-medium" style={{ fontSize: mu(3.6) }}>
                       {v}
                     </dd>
@@ -302,7 +333,7 @@ export function SchoolPledge(props: DocProps & { pledge: { title: string; intro:
   const pledged = p.pledged_at ? String(p.pledged_at).slice(0, 10) : m.starts_on;
   const pts = props.pledge.points;
   const tight = pts.join(" ").length > 640 || pts.length > 7;
-  const cell = { fontSize: pu(2.35), color: "rgba(255,255,255,.7)" } as const;
+  const cell = { fontSize: pu(2.35), color: "#5a616b" } as const;
   return (
     <div className="overflow-x-auto pb-2">
       <style>{"@media print { @page { size: A4 portrait; margin: 0; } }"}</style>
@@ -310,29 +341,41 @@ export function SchoolPledge(props: DocProps & { pledge: { title: string; intro:
         <div style={{ containerType: "inline-size" }}>
           <div className="cert-sheet relative aspect-[210/297] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
             <svg viewBox="0 0 210 297" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              <g fill="none" stroke={INK} opacity="0.05" strokeWidth="0.9">
-                <path d={gearD(188, 190, 24, 14, 5)} />
-                <circle cx="188" cy="190" r="10" />
-                <path d={gearD(14, 236, 18, 12, 4)} />
-                <circle cx="14" cy="236" r="7" />
+              <defs>
+                <clipPath id={`pledge-frame-${m.id}`}>
+                  <rect x="8" y="8" width="194" height="281" rx="7" />
+                </clipPath>
+              </defs>
+              <g clipPath={`url(#pledge-frame-${m.id})`} fill="none">
+                <g stroke="#d9dde3" strokeWidth="0.6">
+                  <path d={gearD(185, 101, 10, 12, 2.6)} />
+                  <circle cx="185" cy="101" r="4.6" />
+                  <path d={gearD(80, 290, 12, 12, 3)} />
+                  <circle cx="80" cy="290" r="5.5" />
+                </g>
+                <g stroke={FINE} strokeWidth="0.45" strokeLinejoin="round">
+                  <path d="M104 8v6l8 8h13M116 8v4l5 5h9M8 63h22l5-5h12M202 18h-9M202 26h-6M108 62h12l6-6h10" />
+                </g>
+                {([[126.5, 22], [131.5, 17], [48.5, 58], [191.5, 18], [194.5, 26], [137.5, 56]] as [number, number][]).map(([x, y], i) => (
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r="1.5" fill="#fff" stroke={[GO, SUN, "#8e919a"][i % 3]} strokeWidth="0.7" />
+                ))}
+                <g stroke={FINE} strokeWidth="0.25">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <path key={i} d={crest(72, -i * 1.1, 1 - i * 0.18)} />
+                  ))}
+                </g>
+                <path d={crest(72, 0)} stroke={INK} strokeWidth="0.5" />
+                <path d={crest(72, 2.6)} stroke={GO} strokeWidth="1.6" />
+                <path d={crest(72, 5.2)} stroke={SUN} strokeWidth="1" />
               </g>
-              <path d="M0 0H210V75C168 89 132 64 96 73 56 83 30 74 0 82Z" fill={SUN} />
-              <path d="M0 0H210V72.5C168 86.5 132 61.5 96 70.5 56 80.5 30 71.5 0 79.5Z" fill={GO} />
-              <path d="M0 0H210V68C168 82 132 57 96 66 56 76 30 67 0 75Z" fill={INK} />
-              <g fill="none" stroke="#fff" strokeWidth="0.45" opacity="0.18">
-                <path d="M0 58H34l6-6h22M0 66h14M210 10h-12M210 62h-10M104 0v12l8 8h14M118 0v5l7 7h12M96 60h14l7-7h14" />
-              </g>
-              {([[62, 52], [14, 66], [197, 10], [199, 62], [127, 20], [138, 12], [132, 53]] as [number, number][]).map(([x, y], i) => (
-                <circle key={`${x}-${y}`} cx={x} cy={y} r="1.2" fill={i % 2 ? SUN : GO} />
-              ))}
-              <path d="M8 92V283a6 6 0 0 0 6 6H196a6 6 0 0 0 6-6V92" fill="none" stroke="#d9dde3" strokeWidth="0.5" />
-              <path d="M8 270v13a6 6 0 0 0 6 6h13M183 289h13a6 6 0 0 0 6-6v-13" fill="none" stroke={GO} strokeWidth="1.1" strokeLinecap="round" />
+              <rect x="8" y="8" width="194" height="281" rx="7" fill="none" stroke={INK} strokeWidth="0.45" />
+              <path d="M8 34V15a7 7 0 0 1 7-7H34M176 8h19a7 7 0 0 1 7 7v19M202 263v19a7 7 0 0 1-7 7h-19M34 289H15a7 7 0 0 1-7-7v-19" fill="none" stroke={GO} strokeWidth="1.3" strokeLinecap="round" />
             </svg>
 
             {/* header: logo, numbers, photo */}
-            <div className="absolute text-white" style={{ left: pu(15), top: pu(14) }}>
-              <Lockup u={pu} scale={1.25} tone="light" />
-              <div className="flex" style={{ gap: pu(8), marginTop: pu(8) }}>
+            <div className="absolute" style={{ left: pu(17), top: pu(19) }}>
+              <Lockup u={pu} scale={1.25} />
+              <div className="flex" style={{ gap: pu(8), marginTop: pu(7) }}>
                 <div>
                   <p style={cell}>Membership number</p>
                   <p className="readout font-medium" style={{ fontSize: pu(3.4) }}>
@@ -347,11 +390,9 @@ export function SchoolPledge(props: DocProps & { pledge: { title: string; intro:
                 </div>
               </div>
             </div>
-            <div className="absolute flex flex-col items-center" style={{ right: pu(17), top: pu(18) }}>
-              <Photo url={photo} name={title} u={pu} size={46} />
-              <p className="relative rounded-full font-bold" style={{ marginTop: pu(-4.5), background: SUN, color: INK, fontSize: pu(3.1), padding: `${pu(1.1)} ${pu(4)}` }}>
-                School Student
-              </p>
+            <div className="absolute flex flex-col items-center" style={{ right: pu(18), top: pu(15) }}>
+              <Photo url={photo} name={title} u={pu} size={47} />
+              <TypePill u={pu} size={3.1} style={{ marginTop: pu(-4.2) }} />
             </div>
 
             {/* title and statement */}
@@ -372,14 +413,14 @@ export function SchoolPledge(props: DocProps & { pledge: { title: string; intro:
             </div>
 
             {/* the pledge */}
-            <div className="absolute" style={{ left: pu(17), right: pu(17), top: pu(146), background: "#f3faf5", borderRadius: pu(4), padding: `${pu(5)} ${pu(6.5)} ${pu(5.5)}` }}>
+            <div className="absolute" style={{ left: pu(17), right: pu(17), top: pu(146), border: `${pu(0.45)} solid ${FINE}`, background: "#fff", borderRadius: pu(4), padding: `${pu(5)} ${pu(6.5)} ${pu(5.5)}` }}>
               <p className="font-semibold" style={{ fontSize: pu(4) }}>
                 {props.pledge.intro}
               </p>
               <ol style={{ marginTop: pu(3.2), display: "grid", gap: pu(tight ? 2 : 3.1) }}>
                 {pts.map((x, i) => (
                   <li key={x} className="flex items-start" style={{ gap: pu(3), fontSize: pu(tight ? 3.2 : 3.65), lineHeight: 1.4 }}>
-                    <span className="readout flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: pu(5.4), height: pu(5.4), fontSize: pu(2.7), background: i % 2 ? SUN : INK, color: i % 2 ? INK : "#fff", marginTop: pu(-0.4) }}>
+                    <span className="readout flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: pu(5.4), height: pu(5.4), fontSize: pu(2.7), border: `${pu(0.5)} solid ${i % 2 ? SUN : GO}`, background: "#fff", color: INK, marginTop: pu(-0.4) }}>
                       {i + 1}
                     </span>
                     <span className="text-ink2">
@@ -415,7 +456,9 @@ export function SchoolPledge(props: DocProps & { pledge: { title: string; intro:
 
 /* ---------- ID card, 85.6 x 54 mm ---------- */
 
-const CARD_WAVE = "M0 0H29.5C34 14 26 26 30 38 32 45 29 50 30.5 54H0Z";
+const cardWave = (dx: number, k = 1) =>
+  `M${[[0, 0], [4.5, 14], [-3.5, 26], [0.5, 38], [2.5, 45], [-0.5, 50], [1, 54]].map(([a, y], i) => `${i === 1 ? "C" : ""}${(29 + dx + a * k).toFixed(2)} ${y}`).join(" ")}`;
+const cardCrest = (dy: number) => `M0 ${46.5 + dy}C20 ${43 + dy} 34 ${49 + dy} 52 ${46 + dy} 66 ${43.5 + dy} 76 ${47 + dy} 85.6 ${44.5 + dy}`;
 
 export function SchoolIdFront(props: DocProps) {
   const { m, p, title, photo } = useDoc(props);
@@ -424,20 +467,25 @@ export function SchoolIdFront(props: DocProps) {
   return (
     <CardShell>
       <svg viewBox="0 0 85.6 54" className="absolute inset-0 h-full w-full" aria-hidden="true">
-        <path d={CARD_WAVE} fill={SUN} transform="translate(2.2 0)" />
-        <path d={CARD_WAVE} fill={GO} transform="translate(1.3 0)" />
-        <path d={CARD_WAVE} fill={INK} />
-        <g fill="none" stroke="#fff" strokeWidth="0.25" opacity="0.22">
-          <path d="M3 0v8l3 3v5M8 0v4l3 3v3M25 0v7l-3 3v4M3 54v-6l3-3v-4M22 54v-4l3-3v-5" />
+        <g fill="none">
+          <g stroke={FINE} strokeWidth="0.22">
+            <path d="M3.5 0v5l2.5 2.5v2.5M8 0v3l2 2M25 0v4l-2.5 2.5v2M4 54v-5l2.5-2.5v-2.5M23 54v-3.5l2.5-2.5v-3" />
+            <path d={gearD(80, 4, 8, 12, 1.8)} stroke="#e6e9ed" strokeWidth="0.3" />
+          </g>
+          <g stroke={FINE} strokeWidth="0.12">
+            {[1, 2, 3, 4].map((i) => (
+              <path key={i} d={cardWave(-i * 0.45, 1 - i * 0.2)} />
+            ))}
+          </g>
+          <path d={cardWave(0)} stroke={INK} strokeWidth="0.25" />
+          <path d={cardWave(1.1)} stroke={GO} strokeWidth="0.75" />
+          <path d={cardWave(2.2)} stroke={SUN} strokeWidth="0.5" />
         </g>
-        <path d={gearD(80, 4, 8, 12, 1.8)} fill="none" stroke={INK} strokeWidth="0.35" opacity="0.07" />
       </svg>
-      <div className="absolute flex flex-col items-center text-center text-white" style={{ left: 0, top: 0, width: cu(28.5), height: "100%", paddingTop: cu(7.5) }}>
-        <Photo url={photo} name={title} u={cu} size={21} />
-        <p className="rounded-full font-bold" style={{ marginTop: cu(2.4), background: SUN, color: INK, fontSize: cu(1.85), padding: `${cu(0.6)} ${cu(2)}` }}>
-          School Student
-        </p>
-        <p className="readout font-medium" style={{ fontSize: cu(1.95), marginTop: cu(2.6) }}>
+      <div className="absolute flex flex-col items-center text-center" style={{ left: 0, top: 0, width: cu(28.5), height: "100%", paddingTop: cu(8) }}>
+        <Photo url={photo} name={title} u={cu} size={23.5} />
+        <TypePill u={cu} size={1.85} style={{ marginTop: cu(1.6) }} />
+        <p className="readout font-medium" style={{ fontSize: cu(1.95), marginTop: cu(2.2) }}>
           {m.member_no}
         </p>
       </div>
@@ -482,9 +530,11 @@ export function SchoolIdBack(props: DocProps) {
   return (
     <CardShell>
       <svg viewBox="0 0 85.6 54" className="absolute inset-0 h-full w-full" aria-hidden="true">
-        <path d="M0 44C20 40.5 34 46.5 52 43.5 66 41 76 44.5 85.6 42V54H0Z" fill={SUN} />
-        <path d="M0 45C20 41.5 34 47.5 52 44.5 66 42 76 45.5 85.6 43V54H0Z" fill={GO} />
-        <path d="M0 46.5C20 43 34 49 52 46 66 43.5 76 47 85.6 44.5V54H0Z" fill={INK} />
+        <g fill="none">
+          <path d={cardCrest(-2.2)} stroke={SUN} strokeWidth="0.5" />
+          <path d={cardCrest(-1.1)} stroke={GO} strokeWidth="0.75" />
+          <path d={cardCrest(0)} stroke={INK} strokeWidth="0.25" />
+        </g>
       </svg>
       <div className="absolute" style={{ left: cu(4.5), top: cu(4.5), width: cu(24), height: cu(24), border: `${cu(0.3)} solid #d9dde3`, borderRadius: cu(1.6), padding: cu(1) }}>
         <Qr value={url} size={200} style={{ width: "100%", height: "100%", display: "block" }} />
@@ -519,8 +569,8 @@ export function SchoolIdBack(props: DocProps) {
       <p className="absolute text-ink2" style={{ left: cu(4.5), right: cu(4.5), top: cu(33.6), fontSize: cu(1.6), lineHeight: 1.4 }}>
         This card belongs to the Global Robotics And Automation Society and is valid only with a current membership. If you find it, please return it to {contact}.
       </p>
-      <div className="absolute flex items-center justify-between text-white" style={{ left: cu(4.5), right: cu(4.5), bottom: cu(1.7) }}>
-        <Lockup u={cu} scale={0.4} tone="light" full={false} />
+      <div className="absolute flex items-center justify-between" style={{ left: cu(4.5), right: cu(4.5), bottom: cu(1.7) }}>
+        <Lockup u={cu} scale={0.4} full={false} />
         <p className="readout" style={{ fontSize: cu(1.9) }}>
           graas.org.in
         </p>
