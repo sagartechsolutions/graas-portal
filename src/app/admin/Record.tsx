@@ -8,7 +8,7 @@ import { phoneHref, phoneText } from "@/lib/format";
 import { STATUS_LABEL, effectiveStatus, inr, shortDate } from "@/lib/money";
 import { isIndividual, isMinor, isSchoolStudent, usePhoto } from "@/components/member/Details";
 import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips";
-import { Certificate, ChapterCertificate, IdCards, ParticipationCertificate, PledgeCertificate } from "@/components/member/MemberDocs";
+import { Certificate, ChapterCertificate, CoordinatorCertificate, IdCards, ParticipationCertificate, PledgeCertificate } from "@/components/member/MemberDocs";
 import { usePledge } from "@/components/member/Pledge";
 import { LabCertificate } from "@/components/member/SchoolDocs";
 import { SERIES } from "@/lib/lab";
@@ -385,12 +385,14 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
     ...(live?.plan?.code === "school-student" ? [{ id: "lab", title: "Robo Lab certificate", note: r.lab?.certificate_no ? "A4 landscape" : `${Object.keys(r.lab?.series ?? {}).length} of 5 series done`, ok: !!r.lab?.certificate_no }] : []),
     ...attended.map((x: any) => ({ id: `ev:${x.registration.id}`, title: "Event certificate", note: x.event.title, ok: true })),
     ...chapters.map((c: any) => ({ id: `ch:${c.id}`, title: "Chapter certificate", note: c.label, ok: true })),
+    ...chapters.filter((c: any) => c.coordinator?.cert).map((c: any) => ({ id: `co:${c.id}`, title: "Coordinator certificate", note: c.label, ok: true })),
   ];
   const first = items.find((x) => x.ok)?.id ?? "id";
   const [doc, setDoc] = useState(first);
   const cur = items.find((x) => x.id === doc) ?? items[0];
   const photo = p.photo_updated_at ? { id: p.id, stamp: p.photo_updated_at } : undefined;
   const ev = doc.startsWith("ev:") ? attended.find((x: any) => `ev:${x.registration.id}` === doc) : null;
+  const co = doc.startsWith("co:") ? chapters.find((c: any) => `co:${c.id}` === doc) : null;
   const ch = doc.startsWith("ch:") ? chapters.find((c: any) => `ch:${c.id}` === doc) : null;
 
   return (
@@ -429,6 +431,7 @@ function IdAndCertificates({ r, org }: { r: any; org: any }) {
           {cur.id === "lab" && live && r.lab && <LabCertificate a={{ profile: p, membership: live }} org={org} lab={r.lab} />}
           {ev && <ParticipationCertificate name={p.full_name} memberNo={live?.member_no ?? null} e={ev.event} regId={ev.registration.id} photo={photo} school={isSchoolStudent(live ?? idM, p) ? { study_year: p.study_year, organisation: p.organisation } : null} />}
           {ch && <ChapterCertificate c={ch} />}
+          {co && <CoordinatorCertificate c={co} cert={co.coordinator.cert} />}
         </div>
       )}
     </div>

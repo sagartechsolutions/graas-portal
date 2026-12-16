@@ -219,7 +219,7 @@ function Landscape({ photo, name, title, line, facts, panel, seal, issued, url, 
               <p className="font-bold tracking-[-0.015em]" style={{ fontSize: mu(name.length > 32 ? 9 : name.length > 24 ? 11 : 13.6), lineHeight: 1.1, marginTop: mu(3), color: DEEP }}>
                 {name}
               </p>
-              <div className="mx-auto text-ink2" style={{ fontSize: mu(4.7), lineHeight: 1.5, marginTop: mu(4.6), maxWidth: mu(174) }}>
+              <div className="mx-auto text-ink2" style={{ fontSize: mu(4.7), lineHeight: 1.5, marginTop: mu(4.6), maxWidth: mu(174), textWrap: "balance" }}>
                 {line}
               </div>
               <div className="flex" style={{ gap: mu(3), marginTop: mu(8) }}>
@@ -259,7 +259,7 @@ export function SchoolCertificate(props: DocProps) {
       title="Certificate of Membership"
       line={
         <>
-          who is a <b className="font-semibold text-ink">School Student Member</b> of GRAAS, learning to build, code and explore robots with students, teachers and engineers across the Society.
+          as a <b className="whitespace-nowrap font-semibold text-ink">School Student Member</b> of GRAAS, to build, code and explore robots with friends and teachers.
         </>
       }
       facts={
@@ -337,7 +337,7 @@ export function LabCertificate({ lab, ...props }: DocProps & { lab: { certificat
       title="Certificate of Participation"
       line={
         <>
-          for taking part in the <b className="font-semibold text-ink">GRAAS Robo Lab</b> and completing all five series: building a robot, sensors, circuits, coding and the robot arm.
+          for completing all five series of the <b className="whitespace-nowrap font-semibold text-ink">GRAAS Robo Lab</b>: building a robot, sensors, circuits, coding and the robot arm.
         </>
       }
       facts={

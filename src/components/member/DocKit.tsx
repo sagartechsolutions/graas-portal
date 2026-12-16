@@ -108,7 +108,7 @@ export function RobotArm({ stroke = INK, fill = "#ffffff", detail = "#8e919a", a
 }
 
 /** The round seal: guilloche edge, lettering, and the official GRAAS mark in the centre. */
-export function Seal({ id, ring = true, style }: { id: string; ring?: boolean; style?: CSSProperties }) {
+export function Seal({ id, ring = true, word = "MEMBERSHIP", style }: { id: string; ring?: boolean; word?: string; style?: CSSProperties }) {
   return (
     <svg viewBox="0 0 100 100" style={style} aria-hidden="true">
       <circle cx="50" cy="50" r="49" fill="#fff" />
@@ -122,7 +122,7 @@ export function Seal({ id, ring = true, style }: { id: string; ring?: boolean; s
           </defs>
           <text fontSize="4.6" fontWeight="600" fill={INK} letterSpacing="0.83" style={{ fontFamily: "var(--font-sans)" }}>
             <textPath href={`#${id}`} startOffset="0" textLength="221" lengthAdjust="spacing">
-              GLOBAL ROBOTICS AND AUTOMATION SOCIETY • MEMBERSHIP •
+              GLOBAL ROBOTICS AND AUTOMATION SOCIETY • {word} •
             </textPath>
           </text>
           <svg x="33" y="34" width="34" height="31" viewBox="80 38 382 340">

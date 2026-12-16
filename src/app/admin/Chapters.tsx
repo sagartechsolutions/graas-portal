@@ -8,7 +8,7 @@ import { shortDate } from "@/lib/money";
 import { Badge, Msg, downloadCsv, lbl, sb, small, type Tone } from "./shared";
 import { AskFor } from "./Corrections";
 import { ChapterAdd, ChapterManage } from "./Manage";
-import { ChapterCertificate } from "@/components/member/MemberDocs";
+import { ChapterCertificate, CoordinatorCertificate } from "@/components/member/MemberDocs";
 
 const STATUS: Record<string, [string, Tone]> = {
   draft: ["Being prepared", "plain"],
@@ -17,6 +17,8 @@ const STATUS: Record<string, [string, Tone]> = {
   rejected: ["Sent back", "bad"],
   suspended: ["Suspended", "bad"],
 };
+/** Waiting for a certificate: never issued, or asked for again after it was issued (a new coordinator). */
+const certToDo = (c: any) => c.status === "approved" && (!c.certificate_issued_at || (!!c.certificate_requested_at && c.certificate_requested_at > c.certificate_issued_at));
 /** What happened to a student after approval. The free seat stays used in every one of these cases. */
 const rowBadge = (r: any): [string, Tone] => (r.status !== "active" ? (ROW[r.status] ?? [r.status, "plain"]) : !r.user_id ? ["Account deleted", "plain"] : r.membership?.status === "suspended" ? ["Deactivated", "bad"] : r.membership?.status === "cancelled" ? ["Cancelled", "plain"] : ROW.active);
 const ROW: Record<string, [string, Tone]> = {
@@ -41,6 +43,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
   const [busy, setBusy] = useState(false);
   const [letter, setLetter] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
+  const [own, setOwn] = useState<any>(null);
   const [free, setFree] = useState<{ seats: number; used: number; waiting: number; left: number; next_on: string | null } | null>(null);
 
   const load = useCallback(async () => {
@@ -48,6 +51,9 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     setRows(data ?? []);
     if (c.kind === "college") sb().rpc("staff_chapter_slots", { p_id: c.id }).then(({ data: x }) => setFree(x?.free ?? null));
   }, [c.id, c.kind]);
+  useEffect(() => {
+    if (c.code) sb().rpc("staff_coordinator_certificate", { p_id: c.id }).then(({ data }) => setOwn(data?.ok ? data : null));
+  }, [c.id, c.code, c.head_user, c.head_name, c.head_designation]);
   useEffect(() => {
     Promise.resolve().then(load);
     if (c.letter_path)
@@ -101,16 +107,17 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     else setMsg({ tone: "bad", text: r.error ?? "Could not make the slip." });
     load();
   }
-  const [cert, setCert] = useState(false);
-  async function certificate(action: "issue" | "withdraw") {
+  const [cert, setCert] = useState<"" | "chapter" | "own">("");
+  async function certificate(action: "issue" | "withdraw" | "coordinator_issue" | "coordinator_withdraw") {
     setMsg(null);
     setBusy(true);
     const { data, error } = await sb().rpc("staff_chapter_certificate", { p_id: c.id, p_action: action, p_note: note.trim() || null });
     setBusy(false);
     if (error || !data?.ok) return setMsg({ tone: "bad", text: data?.error ?? error?.message ?? "That did not work." });
-    setMsg({ tone: "good", text: action === "issue" ? "Certificate issued. The coordinator gets an email and can print it." : "Certificate withdrawn. The coordinator sees the reason." });
+    setMsg({ tone: "good", text: action === "issue" ? "Both certificates are issued. The coordinator gets one email and can print them." : action === "coordinator_issue" ? "Coordinator certificate issued. The coordinator gets an email and can print it." : "Certificate withdrawn. The coordinator sees the reason." });
     setNote("");
-    setCert(false);
+    setCert("");
+    setOwn(data);
     onChanged();
   }
   const shown = rows.filter((r) => filter === "all" || r.status === filter || (filter === "notsent" && r.status === "active" && !r.login_sent_at));
@@ -229,25 +236,38 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
       </div>
 
       {c.code && (
-        <div className="plate grid gap-4 p-5 sm:p-6 print:border-0 print:p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <div>
-              <p className="text-lg font-semibold">Chapter certificate</p>
-              <p className="text-sm text-ink2">
-                {c.certificate_issued_at
-                  ? `Issued on ${shortDate(c.certificate_issued_at)}. The coordinator can print it.`
-                  : `A separate approval: the coordinator cannot open the certificate until you issue it.${c.certificate_requested_at ? ` Asked for on ${shortDate(c.certificate_requested_at)}.` : ""}`}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={c.certificate_issued_at ? "good" : "warn"}>{c.certificate_issued_at ? "Issued" : c.certificate_requested_at ? "Requested" : "Not issued"}</Badge>
-              <button type="button" className="btn btn-quiet !min-h-10" onClick={() => setCert(!cert)}>{cert ? "Hide" : "See the certificate"}</button>
-              {cert && c.certificate_issued_at && <button type="button" className="btn btn-quiet !min-h-10" onClick={() => window.print()}>Print</button>}
-              {c.status === "approved" && !c.certificate_issued_at && <button type="button" className="btn btn-go !min-h-10" disabled={busy} onClick={() => certificate("issue")}>Approve and issue</button>}
-              {c.certificate_issued_at && <button type="button" className="btn btn-quiet !min-h-10" disabled={busy} onClick={() => certificate("withdraw")}>Withdraw (reason above)</button>}
-            </div>
+        <div className="plate grid gap-5 p-5 sm:p-6 print:border-0 print:p-0">
+          <div className="print:hidden">
+            <p className="text-lg font-semibold">Certificates</p>
+            <p className="text-sm text-ink2">
+              A separate approval: the coordinator cannot open a certificate until you issue it. &quot;Approve and issue both&quot; gives the chapter and its coordinator theirs in one step.
+              {c.certificate_requested_at && (!c.certificate_issued_at || c.certificate_requested_at > c.certificate_issued_at) ? ` Asked for on ${shortDate(c.certificate_requested_at)}.` : ""}
+            </p>
           </div>
-          {cert && <ChapterCertificate c={c} />}
+          <div className="grid gap-3 print:hidden">
+            {[
+              { id: "chapter" as const, title: "Chapter certificate", who: label(c), at: c.certificate_issued_at, on: "issue" as const, off: "withdraw" as const },
+              { id: "own" as const, title: "Coordinator certificate", who: `${c.head_name ?? ""}${c.head_designation ? `, ${c.head_designation}` : ""}`, at: own?.cert?.issued_at, on: "coordinator_issue" as const, off: "coordinator_withdraw" as const },
+            ].map((x) => (
+              <div key={x.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">
+                    {x.title} <Badge tone={x.at ? "good" : "warn"}>{x.at ? `Issued ${shortDate(x.at)}` : "Not issued"}</Badge>
+                  </p>
+                  <p className="text-sm text-ink2">{x.who}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="btn btn-quiet !min-h-10" onClick={() => setCert(cert === x.id ? "" : x.id)}>{cert === x.id ? "Hide" : "See it"}</button>
+                  {cert === x.id && x.at && <button type="button" className="btn btn-quiet !min-h-10" onClick={() => window.print()}>Print</button>}
+                  {c.status === "approved" && !x.at && <button type="button" className={`btn ${x.id === "chapter" || c.certificate_issued_at ? "btn-go" : "btn-quiet"} !min-h-10`} disabled={busy} onClick={() => certificate(x.on)}>{x.id === "chapter" && !own?.cert ? "Approve and issue both" : "Approve and issue"}</button>}
+                  {x.at && <button type="button" className="btn btn-quiet !min-h-10" disabled={busy} onClick={() => certificate(x.off)}>Withdraw (reason above)</button>}
+                </div>
+              </div>
+            ))}
+            <p className="text-sm text-ink2">When you change the coordinator, the old coordinator&apos;s certificate ends by itself and the check page says so. The new coordinator needs a new one.</p>
+          </div>
+          {cert === "chapter" && <ChapterCertificate c={c} />}
+          {cert === "own" && <CoordinatorCertificate c={{ ...c, coordinator: own }} cert={own?.cert ?? { no: "Given when issued", issued_at: new Date().toISOString(), name: c.head_name, designation: c.head_designation }} />}
         </div>
       )}
 
@@ -390,14 +410,14 @@ export function Chapters() {
     ["submitted", "Waiting for approval"],
     ["students", "Approved, students waiting"],
     ["approved", "Approved"],
-    ["certificate", "Certificate to issue"],
+    ["certificate", "Certificates to issue"],
     ["draft", "Being prepared"],
     ["rejected", "Sent back"],
     ["suspended", "Suspended"],
     ["removed", "Removed"],
   ];
   const shown = list.filter((c) => {
-    const inTab = tab === "removed" ? !!c.removed_at : c.removed_at ? false : tab === "students" ? c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0 : tab === "certificate" ? c.status === "approved" && !c.certificate_issued_at : c.status === tab;
+    const inTab = tab === "removed" ? !!c.removed_at : c.removed_at ? false : tab === "students" ? c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0 : tab === "certificate" ? certToDo(c) : c.status === tab;
     return inTab && (!q || `${c.institution} ${c.code ?? ""} ${c.city ?? ""} ${c.head_name ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   });
   return (
@@ -407,7 +427,7 @@ export function Chapters() {
       </p>
       <div className="flex flex-wrap gap-2">
         {tabs.map(([id, t]) => {
-          const n = id === "removed" ? list.filter((c) => c.removed_at).length : id === "students" ? list.filter((c) => !c.removed_at && c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0).length : id === "certificate" ? list.filter((c) => !c.removed_at && c.status === "approved" && !c.certificate_issued_at).length : list.filter((c) => !c.removed_at && c.status === id).length;
+          const n = id === "removed" ? list.filter((c) => c.removed_at).length : id === "students" ? list.filter((c) => !c.removed_at && c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0).length : id === "certificate" ? list.filter((c) => !c.removed_at && certToDo(c)).length : list.filter((c) => !c.removed_at && c.status === id).length;
           return (
             <button key={id} type="button" onClick={() => setTab(id)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === id ? "bg-ink text-white" : "bg-mist text-ink2 hover:text-ink"}`}>
               {t} ({n})

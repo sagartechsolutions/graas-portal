@@ -8,7 +8,8 @@ import "@fontsource/ibm-plex-serif/600.css";
 import type { ReactNode } from "react";
 import { shortDate } from "@/lib/money";
 import { usePhoto } from "./Details";
-import { CardShell, INK, Lockup, Portrait, RobotArm, SERIF, Seal, bandD, cu, mu, pu, rosetteD, useDoc, type DocProps } from "./DocKit";
+import { Drawing, Frame, Sheet, type Art, type Family } from "./CertKit";
+import { CardShell, INK, Lockup, Portrait, RobotArm, SERIF, Seal, cu, mu, pu, useDoc, type DocProps } from "./DocKit";
 import Qr from "./Qr";
 import { SchoolCertificate, SchoolIdBack, SchoolIdFront, SchoolParticipation, SchoolPledge } from "./SchoolDocs";
 
@@ -18,18 +19,10 @@ import { SchoolCertificate, SchoolIdBack, SchoolIdFront, SchoolParticipation, Sc
  * a round seal carrying the logo, and no signatures. Everything is drawn from the member's current
  * profile and membership type. Sizes are container units, so the same design prints at true size:
  * the card at 85.6 x 54 mm and the certificate on A4 landscape.
+ * Since 17 Dec 2026 each kind of certificate has its own border, drawing and name plate (CertKit.tsx); individuals keep
+ * the approved design. The wording is one short sentence: what the holder is, and what that is for.
  */
 
-let frameCache: { bands: string; corners: string; bg: string } | null = null;
-export function certFrame() {
-  if (frameCache) return frameCache;
-  frameCache = {
-    bands: bandD(13, 11.5, 284, 11.5, 2.3, 7, 4) + bandD(13, 198.5, 284, 198.5, 2.3, 7, 4) + bandD(11.5, 13, 11.5, 197, 2.3, 7, 4) + bandD(285.5, 13, 285.5, 197, 2.3, 7, 4),
-    corners: [[11.5, 11.5], [285.5, 11.5], [11.5, 198.5], [285.5, 198.5]].map(([x, y]) => rosetteD(x, y, 3.4, 0.9, 8, 5, 240)).join(""),
-    bg: rosetteD(148.5, 112, 62, 6, 18, 14) + rosetteD(148.5, 112, 44, 4, 14, 10),
-  };
-  return frameCache;
-}
 function Strip({ left, right, h }: { left: ReactNode; right: ReactNode; h: number }) {
   return (
     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-ink text-white" style={{ height: cu(h), padding: `0 ${cu(4.5)}`, borderTop: `${cu(0.7)} solid #02ae3e` }}>
@@ -179,282 +172,131 @@ export function IdCards(props: DocProps) {
 /* ---------- Certificate (A4 landscape, 297 x 210 mm) ---------- */
 
 
-export function Certificate(props: DocProps) {
-  const { m, p, audience, isOrg, title, rows, url, photo, typeName, school } = useDoc(props);
-  if (school) return <SchoolCertificate {...props} />;
-  const f = certFrame();
-  const issued = m.activated_at ?? m.starts_on;
-  const details = isOrg ? [`Represented by ${p.full_name}${p.designation ? `, ${p.designation}` : ""}`] : rows.filter((r) => r.label !== "City").map((r) => r.value);
-  const an = audience === "industry" || audience === "institution" ? "an" : "a";
-  const k = { fontSize: mu(2.35), color: "#5a616b" } as const;
-  const v = { fontSize: mu(3.1) } as const;
+/** What each kind of membership is for, in one line. */
+const PURPOSE: Record<string, string> = {
+  student: "to learn, build and innovate in robotics and automation.",
+  professional: "to practise, share and advance robotics and automation.",
+  institution: "to bring robotics and automation into teaching, research and practice.",
+  industry: "to connect industry with talent, skills and research in robotics and automation.",
+};
+const LOOK: Record<string, { family: Family; art: Art; heading: string; seal: string }> = {
+  institution: { family: "institution", art: "campus", heading: "Certificate of Institutional Membership", seal: "INSTITUTION" },
+  industry: { family: "industry", art: "factory", heading: "Certificate of Industry Membership", seal: "INDUSTRY" },
+};
+const PERSON = { family: "person" as Family, art: "arm" as Art, heading: "Certificate of Membership", seal: "MEMBERSHIP" };
+const an = (x: string) => (/^[AEIOU]/i.test(x) ? "an" : "a");
+const SOCIETY = "Global Robotics And Automation Society";
+
+/** Photo of a person (upright) or logo of an organisation (wide), top right. */
+function Picture({ url, name, org = false }: { url: string | null; name: string; org?: boolean }) {
   return (
-    <div className="overflow-x-auto pb-2">
-      {/* Only while the certificate is on screen: print it on A4 landscape, edge to edge. */}
-      <style>{"@media print { @page { size: A4 landscape; margin: 0; } }"}</style>
-      <div className="print-area print-cert min-w-[720px]">
-        <div style={{ containerType: "inline-size" }}>
-          <div className="cert-sheet relative aspect-[297/210] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
-            <svg viewBox="0 0 297 210" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              <path d={f.bg} fill="none" stroke={INK} strokeWidth="0.12" opacity="0.08" />
-              <rect x="7" y="7" width="283" height="196" fill="none" stroke={INK} strokeWidth="0.6" />
-              <path d={f.bands} fill="none" stroke="#5a616b" strokeWidth="0.22" />
-              <rect x="16" y="16" width="265" height="178" fill="none" stroke={INK} strokeWidth="0.35" />
-              <rect x="17.4" y="17.4" width="262.2" height="175.2" fill="none" stroke="#02ae3e" strokeWidth="0.3" />
-              {[[11.5, 11.5], [285.5, 11.5], [11.5, 198.5], [285.5, 198.5]].map(([x, y]) => (
-                <g key={`${x}-${y}`}>
-                  <circle cx={x} cy={y} r="5" fill="#fff" stroke={INK} strokeWidth="0.35" />
-                  <circle cx={x} cy={y} r="1" fill="#02ae3e" />
-                </g>
-              ))}
-              <path d={f.corners} fill="none" stroke={INK} strokeWidth="0.18" />
-            </svg>
-
-            {/* membership record, top left */}
-            <div className="absolute bg-white" style={{ left: mu(25), top: mu(25), width: mu(52), border: `${mu(0.3)} solid ${INK}` }}>
-              <div style={{ padding: `${mu(1.6)} ${mu(2.4)}`, borderBottom: `${mu(0.25)} solid #e2e4e9` }}>
-                <p style={k}>Membership number</p>
-                <p className="readout font-medium" style={{ fontSize: mu(3.4) }}>
-                  {m.member_no}
-                </p>
-              </div>
-              <div className="grid grid-cols-2">
-                <div style={{ padding: `${mu(1.6)} ${mu(2.4)}`, borderRight: `${mu(0.25)} solid #e2e4e9` }}>
-                  <p style={k}>Valid from</p>
-                  <p className="readout font-medium" style={v}>
-                    {shortDate(m.starts_on)}
-                  </p>
-                </div>
-                <div style={{ padding: `${mu(1.6)} ${mu(2.4)}` }}>
-                  <p style={k}>Valid until</p>
-                  <p className="readout font-medium" style={v}>
-                    {m.ends_on ? shortDate(m.ends_on) : "No end date"}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* photo or logo, top right */}
-            <div className="absolute bg-white" style={{ right: mu(25), top: mu(22), width: mu(27), height: mu(33), border: `${mu(0.35)} solid ${INK}`, padding: mu(1.1) }}>
-              <Portrait url={photo} name={title} org={isOrg} style={{ width: "100%", height: "100%", fontSize: mu(9) }} />
-            </div>
-
-            {/* the Society */}
-            <div className="absolute inset-x-0 text-center" style={{ top: mu(23) }}>
-              <Lockup u={mu} scale={1.45} />
-              <div className="flex items-center justify-center" style={{ gap: mu(2), marginTop: mu(4) }}>
-                <span style={{ width: mu(24), height: mu(0.25), background: "#b7babf" }} />
-                <span className="rounded-full bg-go" style={{ width: mu(1.8), height: mu(1.8) }} />
-                <span style={{ width: mu(24), height: mu(0.25), background: "#b7babf" }} />
-              </div>
-            </div>
-
-            {/* the statement */}
-            <div className="absolute inset-x-0 text-center" style={{ top: mu(58), fontFamily: SERIF }}>
-              <h2 className="font-semibold" style={{ fontSize: mu(12.5), letterSpacing: "-0.01em", lineHeight: 1 }}>
-                Certificate of Membership
-              </h2>
-              <p className="italic text-ink2" style={{ fontSize: mu(4.6), marginTop: mu(7) }}>
-                This is to certify that
-              </p>
-              <p className="mx-auto font-semibold" style={{ fontSize: mu(title.length > 34 ? 8.5 : 11), marginTop: mu(3), lineHeight: 1.05, maxWidth: mu(205) }}>
-                {title}
-              </p>
-              <div className="mx-auto bg-ink" style={{ width: mu(150), height: mu(0.3), marginTop: mu(3.2) }} />
-              <p className="mx-auto text-ink2" style={{ fontSize: mu(4.3), lineHeight: 1.5, width: mu(200), marginTop: mu(4.5) }}>
-                has been admitted as {an} <b className="font-semibold text-ink">{typeName}</b> of the Global Robotics And Automation Society and is entitled to the rights and privileges of membership, subject to the Membership rules of the Society.
-              </p>
-              {details.length > 0 && (
-                <p className="flex flex-wrap items-center justify-center font-medium" style={{ fontFamily: "var(--font-sans)", fontSize: mu(3.5), marginTop: mu(3.2), gap: mu(2.4) }}>
-                  {details.map((d, i) => (
-                    <span key={d} className="contents">
-                      {i > 0 && <span className="inline-block rounded-full bg-go" style={{ width: mu(1.3), height: mu(1.3) }} />}
-                      <span>{d}</span>
-                    </span>
-                  ))}
-                </p>
-              )}
-            </div>
-
-            {/* robot arm, bottom left */}
-            <RobotArm sw={1.9} style={{ position: "absolute", left: mu(21), bottom: mu(19.6), width: mu(62) }} />
-
-            {/* seal, centre */}
-            <div className="absolute inset-x-0 text-center" style={{ bottom: mu(20) }}>
-              <Seal id={`seal-cert-${m.id}`} style={{ width: mu(38), height: mu(38), display: "block", margin: "0 auto" }} />
-              <p className="text-slate7" style={{ fontSize: mu(2.5), marginTop: mu(1.2) }}>
-                Issued {shortDate(issued)}, digitally, by the Global Robotics And Automation Society
-              </p>
-            </div>
-
-            {/* verify, bottom right */}
-            <div className="absolute flex items-end" style={{ right: mu(25), bottom: mu(24), gap: mu(3) }}>
-              <div className="text-right" style={{ paddingBottom: mu(0.6) }}>
-                <p className="font-semibold" style={{ fontSize: mu(3) }}>
-                  Scan to verify
-                </p>
-                <p style={{ ...k, marginTop: mu(0.6) }}>
-                  or visit graas.org.in/verify
-                  <br />
-                  and enter the membership number
-                </p>
-              </div>
-              <Qr value={url} size={240} style={{ width: mu(25), height: mu(25), display: "block", border: `${mu(0.25)} solid #e2e4e9` }} />
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="absolute bg-white" style={{ right: mu(25), top: mu(org ? 25 : 22), width: mu(org ? 40 : 27), height: mu(org ? 24 : 33), border: `${mu(0.35)} solid ${INK}`, padding: mu(1.1) }}>
+      <Portrait url={url} name={name} org={org} style={{ width: "100%", height: "100%", fontSize: mu(9) }} />
     </div>
   );
 }
 
-/* ---------- Chapter certificate (A4 landscape), same frame as the member certificate ---------- */
+export function Certificate(props: DocProps) {
+  const { m, p, audience, isOrg, title, rows, url, photo, typeName, school } = useDoc(props);
+  if (school) return <SchoolCertificate {...props} />;
+  const look = LOOK[audience] ?? PERSON;
+  return (
+    <Sheet
+      id={`cert-${m.id}`}
+      family={look.family}
+      art={look.art}
+      plate={typeName}
+      seal={look.seal}
+      heading={look.heading}
+      name={title}
+      record={[["Membership number", m.member_no], ["Valid from", shortDate(m.starts_on)], ["Valid until", m.ends_on ? shortDate(m.ends_on) : "No end date"]]}
+      corner={<Picture url={photo} name={title} org={isOrg} />}
+      facts={isOrg ? [`Represented by ${p.full_name}${p.designation ? `, ${p.designation}` : ""}`, p.city] : rows.filter((r) => r.label !== "City").map((r) => r.value)}
+      url={url}
+      hint="membership number"
+      foot={`Issued digitally on ${shortDate(m.activated_at ?? m.starts_on)}. Valid while the membership is active.`}
+    >
+      has been admitted to the {SOCIETY} as {an(typeName)} <b className="whitespace-nowrap font-semibold text-ink">{typeName}</b>, {PURPOSE[audience] ?? PURPOSE.student}
+    </Sheet>
+  );
+}
+
+/* ---------- Chapter certificate, and the certificate of its coordinator (A4 landscape) ---------- */
+
+const branchOf = (c: any): string | null => (c.kind === "college" ? (c.branch === "Other" ? c.branch_other : c.branch) : null);
+const placeOf = (c: any) => [c.city, c.state && c.state !== "Outside India" ? c.state : null].filter(Boolean).join(", ");
+const siteOrigin = () => (typeof window === "undefined" ? "https://graas.org.in" : window.location.origin);
 
 export function ChapterCertificate({ c }: { c: any }) {
-  const f = certFrame();
-  const origin = typeof window === "undefined" ? "https://graas.org.in" : window.location.origin;
-  const url = `${origin}/m/${c.code}`;
-  const branch = c.kind === "college" ? (c.branch === "Other" ? c.branch_other : c.branch) : null;
-  const typeName = c.kind === "school" ? "School Chapter" : "College Chapter";
-  const k = { fontSize: mu(2.35), color: "#5a616b" } as const;
-  const v = { fontSize: mu(3.1) } as const;
-  const title: string = c.institution ?? "";
+  const branch = branchOf(c);
+  const school = c.kind === "school";
+  const typeName = school ? "School Chapter" : "College Chapter";
   return (
-    <div className="overflow-x-auto pb-2">
-      <style>{"@media print { @page { size: A4 landscape; margin: 0; } }"}</style>
-      <div className="print-area print-cert min-w-[720px]">
-        <div style={{ containerType: "inline-size" }}>
-          <div className="cert-sheet relative aspect-[297/210] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
-            <svg viewBox="0 0 297 210" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              <path d={f.bg} fill="none" stroke={INK} strokeWidth="0.12" opacity="0.08" />
-              <rect x="7" y="7" width="283" height="196" fill="none" stroke={INK} strokeWidth="0.6" />
-              <path d={f.bands} fill="none" stroke="#5a616b" strokeWidth="0.22" />
-              <rect x="16" y="16" width="265" height="178" fill="none" stroke={INK} strokeWidth="0.35" />
-              <rect x="17.4" y="17.4" width="262.2" height="175.2" fill="none" stroke="#02ae3e" strokeWidth="0.3" />
-              {[[11.5, 11.5], [285.5, 11.5], [11.5, 198.5], [285.5, 198.5]].map(([x, y]) => (
-                <g key={`${x}-${y}`}>
-                  <circle cx={x} cy={y} r="5" fill="#fff" stroke={INK} strokeWidth="0.35" />
-                  <circle cx={x} cy={y} r="1" fill="#02ae3e" />
-                </g>
-              ))}
-              <path d={f.corners} fill="none" stroke={INK} strokeWidth="0.18" />
-            </svg>
-
-            <div className="absolute bg-white" style={{ left: mu(25), top: mu(25), width: mu(54), border: `${mu(0.3)} solid ${INK}` }}>
-              <div style={{ padding: `${mu(1.6)} ${mu(2.4)}`, borderBottom: `${mu(0.25)} solid #e2e4e9` }}>
-                <p style={k}>Chapter number</p>
-                <p className="readout font-medium" style={{ fontSize: mu(3.4) }}>
-                  {c.code}
-                </p>
-              </div>
-              <div className="grid grid-cols-2">
-                <div style={{ padding: `${mu(1.6)} ${mu(2.4)}`, borderRight: `${mu(0.25)} solid #e2e4e9` }}>
-                  <p style={k}>Valid from</p>
-                  <p className="readout font-medium" style={v}>
-                    {shortDate(c.approved_at)}
-                  </p>
-                </div>
-                <div style={{ padding: `${mu(1.6)} ${mu(2.4)}` }}>
-                  <p style={k}>Valid until</p>
-                  <p className="readout font-medium" style={v}>
-                    {c.valid_until ? shortDate(c.valid_until) : "No end date"}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="absolute flex items-center justify-center bg-white" style={{ right: mu(25), top: mu(22), width: mu(30), height: mu(33), border: `${mu(0.35)} solid ${INK}`, padding: mu(2) }}>
-              <Seal id={`seal-chap-${c.id}`} ring={false} style={{ width: "100%", height: "auto", display: "block" }} />
-            </div>
-
-            <div className="absolute inset-x-0 text-center" style={{ top: mu(23) }}>
-              <Lockup u={mu} scale={1.45} />
-              <div className="flex items-center justify-center" style={{ gap: mu(2), marginTop: mu(4) }}>
-                <span style={{ width: mu(24), height: mu(0.25), background: "#b7babf" }} />
-                <span className="rounded-full bg-go" style={{ width: mu(1.8), height: mu(1.8) }} />
-                <span style={{ width: mu(24), height: mu(0.25), background: "#b7babf" }} />
-              </div>
-            </div>
-
-            <div className="absolute inset-x-0 text-center" style={{ top: mu(58), fontFamily: SERIF }}>
-              <h2 className="font-semibold" style={{ fontSize: mu(12.5), letterSpacing: "-0.01em", lineHeight: 1 }}>
-                Certificate of Membership
-              </h2>
-              <p className="italic text-ink2" style={{ fontSize: mu(4.6), marginTop: mu(7) }}>
-                This is to certify that
-              </p>
-              <p className="mx-auto font-semibold" style={{ fontSize: mu(title.length > 40 ? 7.5 : title.length > 30 ? 9 : 11), marginTop: mu(3), lineHeight: 1.05, maxWidth: mu(205) }}>
-                {title}
-              </p>
-              <div className="mx-auto bg-ink" style={{ width: mu(150), height: mu(0.3), marginTop: mu(3.2) }} />
-              <p className="mx-auto text-ink2" style={{ fontSize: mu(4.3), lineHeight: 1.5, width: mu(205), marginTop: mu(4.5) }}>
-                {branch ? (
-                  <>
-                    through its <b className="font-semibold text-ink">{branch}</b> department,{" "}
-                  </>
-                ) : null}
-                has been admitted as a <b className="font-semibold text-ink">{typeName}</b> of the Global Robotics And Automation Society, with the rights and duties of a chapter under the Membership rules of the Society.
-              </p>
-              <p className="flex flex-wrap items-center justify-center font-medium" style={{ fontFamily: "var(--font-sans)", fontSize: mu(3.5), marginTop: mu(3.2), gap: mu(2.4) }}>
-                <span>Coordinator: {c.head_name}{c.head_designation ? `, ${c.head_designation}` : ""}</span>
-                {c.city && (
-                  <>
-                    <span className="inline-block rounded-full bg-go" style={{ width: mu(1.3), height: mu(1.3) }} />
-                    <span>{c.city}{c.state && c.state !== "Outside India" ? `, ${c.state}` : ""}</span>
-                  </>
-                )}
-              </p>
-            </div>
-
-            <RobotArm sw={1.9} style={{ position: "absolute", left: mu(21), bottom: mu(19.6), width: mu(62) }} />
-
-            <div className="absolute inset-x-0 text-center" style={{ bottom: mu(20) }}>
-              <Seal id={`seal-chapcert-${c.id}`} style={{ width: mu(38), height: mu(38), display: "block", margin: "0 auto" }} />
-              <p className="text-slate7" style={{ fontSize: mu(2.5), marginTop: mu(1.2) }}>
-                Issued {shortDate(c.approved_at)}, digitally, by the Global Robotics And Automation Society
-              </p>
-            </div>
-
-            <div className="absolute flex items-end" style={{ right: mu(25), bottom: mu(24), gap: mu(3) }}>
-              <div className="text-right" style={{ paddingBottom: mu(0.6) }}>
-                <p className="font-semibold" style={{ fontSize: mu(3) }}>
-                  Scan to verify
-                </p>
-                <p style={{ ...k, marginTop: mu(0.6) }}>
-                  or visit graas.org.in/verify
-                  <br />
-                  and enter the chapter number
-                </p>
-              </div>
-              <Qr value={url} size={240} style={{ width: mu(25), height: mu(25), display: "block", border: `${mu(0.25)} solid #e2e4e9` }} />
-            </div>
-          </div>
+    <Sheet
+      id={`chap-${c.id}`}
+      family="chapter"
+      art="network"
+      plate={typeName}
+      seal="CHAPTER"
+      heading="Certificate of Chapter Recognition"
+      name={c.institution ?? ""}
+      record={[["Chapter number", c.code], ["Valid from", shortDate(c.approved_at)], ["Valid until", c.valid_until ? shortDate(c.valid_until) : "No end date"]]}
+      corner={
+        <div className="absolute bg-white" style={{ right: mu(25), top: mu(25), width: mu(54), minHeight: mu(25), border: `${mu(0.3)} solid ${INK}`, padding: `${mu(1.6)} ${mu(2.4)}` }}>
+          <p style={{ fontSize: mu(2.35), color: "#5a616b" }}>Chapter coordinator</p>
+          <p className="font-semibold" style={{ fontSize: mu(String(c.head_name ?? "").length > 24 ? 3.2 : 3.6), lineHeight: 1.25, marginTop: mu(0.8) }}>{c.head_name}</p>
+          {c.head_designation && <p className="text-ink2" style={{ fontSize: mu(2.9), lineHeight: 1.3, marginTop: mu(0.7) }}>{c.head_designation}</p>}
         </div>
-      </div>
-    </div>
+      }
+      facts={[placeOf(c)]}
+      url={`${siteOrigin()}/m/${c.code}`}
+      hint="chapter number"
+      foot={`Issued digitally on ${shortDate(c.certificate_issued_at ?? c.approved_at)}. Valid while the chapter is active.`}
+    >
+      is recognised as a <b className="whitespace-nowrap font-semibold text-ink">{typeName}</b> of the {SOCIETY}
+      {branch ? (
+        <>
+          , led by its <b className="font-semibold text-ink">{branch}</b> department
+        </>
+      ) : null}
+      , to bring robotics and automation to its students.
+    </Sheet>
+  );
+}
+
+export type CoordinatorCert = { no: string; issued_at: string; name: string; designation?: string | null };
+export function CoordinatorCertificate({ c, cert }: { c: any; cert: CoordinatorCert }) {
+  const branch = branchOf(c);
+  const photo = usePhoto(c.head_user, c.coordinator?.photo_at);
+  return (
+    <Sheet
+      id={`coord-${c.id}`}
+      family="chapter"
+      art="lead"
+      plate="Chapter Coordinator"
+      seal="COORDINATOR"
+      heading="Certificate of Appointment"
+      name={cert.name}
+      record={[["Certificate number", cert.no], ["Issued on", shortDate(cert.issued_at)], ["Valid until", c.valid_until ? shortDate(c.valid_until) : "No end date"]]}
+      corner={photo ? <Picture url={photo} name={cert.name} /> : null}
+      facts={[cert.designation, placeOf(c), c.code]}
+      url={`${siteOrigin()}/verify?id=${cert.no}`}
+      hint="certificate number"
+      foot={`Issued digitally by the ${SOCIETY}. Valid while in office.`}
+    >
+      is appointed <b className="font-semibold text-ink">Coordinator</b> of the GRAAS {branch ? <b className="font-semibold text-ink">{branch}</b> : "school"} chapter at <b className="font-semibold text-ink">{c.institution}</b>, to guide its students and lead its learning, projects and events.
+    </Sheet>
   );
 }
 
 /* ---------- Pledge certificate (A4 portrait): pledge completion and membership confirmation ---------- */
 
-let portraitCache: { bands: string; corners: string; bg: string } | null = null;
-function portraitFrame() {
-  if (portraitCache) return portraitCache;
-  portraitCache = {
-    bands: bandD(13, 11.5, 197, 11.5, 2.3, 7, 4) + bandD(13, 285.5, 197, 285.5, 2.3, 7, 4) + bandD(11.5, 13, 11.5, 284, 2.3, 7, 4) + bandD(198.5, 13, 198.5, 284, 2.3, 7, 4),
-    corners: [[11.5, 11.5], [198.5, 11.5], [11.5, 285.5], [198.5, 285.5]].map(([x, y]) => rosetteD(x, y, 3.4, 0.9, 8, 5, 240)).join(""),
-    bg: rosetteD(105, 165, 58, 6, 18, 14) + rosetteD(105, 165, 40, 4, 14, 10),
-  };
-  return portraitCache;
-}
-
 export function PledgeCertificate(props: DocProps & { pledge: { title: string; intro: string; points: string[] } }) {
   const { m, p, isOrg, title, url, photo, typeName, school } = useDoc(props);
   if (school) return <SchoolPledge {...props} />;
-  const f = portraitFrame();
+  const look = LOOK[props.a.membership.plan.audience] ?? PERSON;
   const pledged = p.pledged_at ? String(p.pledged_at).slice(0, 10) : m.starts_on;
   const k = { fontSize: pu(2.3), color: "#5a616b" } as const;
-  const an = /^[AEIOU]/i.test(typeName) ? "an" : "a";
   const pts = props.pledge.points;
   const fs = pts.join(" ").length > 640 ? 2.95 : 3.25;
   return (
@@ -463,20 +305,7 @@ export function PledgeCertificate(props: DocProps & { pledge: { title: string; i
       <div className="print-area print-cert-p mx-auto min-w-[560px] max-w-[820px]">
         <div style={{ containerType: "inline-size" }}>
           <div className="cert-sheet relative aspect-[210/297] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
-            <svg viewBox="0 0 210 297" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              <path d={f.bg} fill="none" stroke={INK} strokeWidth="0.12" opacity="0.07" />
-              <rect x="7" y="7" width="196" height="283" fill="none" stroke={INK} strokeWidth="0.6" />
-              <path d={f.bands} fill="none" stroke="#5a616b" strokeWidth="0.22" />
-              <rect x="16" y="16" width="178" height="265" fill="none" stroke={INK} strokeWidth="0.35" />
-              <rect x="17.4" y="17.4" width="175.2" height="262.2" fill="none" stroke="#02ae3e" strokeWidth="0.3" />
-              {[[11.5, 11.5], [198.5, 11.5], [11.5, 285.5], [198.5, 285.5]].map(([x, y]) => (
-                <g key={`${x}-${y}`}>
-                  <circle cx={x} cy={y} r="5" fill="#fff" stroke={INK} strokeWidth="0.35" />
-                  <circle cx={x} cy={y} r="1" fill="#02ae3e" />
-                </g>
-              ))}
-              <path d={f.corners} fill="none" stroke={INK} strokeWidth="0.18" />
-            </svg>
+            <Frame family={look.family} W={210} H={297} plate={typeName} />
 
             {/* record, top left */}
             <div className="absolute bg-white" style={{ left: pu(24), top: pu(24), width: pu(42), border: `${pu(0.3)} solid ${INK}` }}>
@@ -514,19 +343,18 @@ export function PledgeCertificate(props: DocProps & { pledge: { title: string; i
               <h2 className="font-semibold" style={{ fontSize: pu(10.5), letterSpacing: "-0.01em", lineHeight: 1 }}>
                 Certificate of Pledge
               </h2>
-              <p className="font-medium uppercase text-go-deep" style={{ fontFamily: "var(--font-sans)", fontSize: pu(2.6), letterSpacing: "0.16em", marginTop: pu(3) }}>
-                and membership confirmation
+              <p className="text-ink2" style={{ fontSize: pu(4.2), marginTop: pu(2.6) }}>
+                and confirmation of membership
               </p>
               <p className="italic text-ink2" style={{ fontSize: pu(4), marginTop: pu(7) }}>
                 This is to certify that
               </p>
-              <p className="mx-auto font-semibold" style={{ fontSize: pu(title.length > 30 ? 7 : 8.8), marginTop: pu(2.5), lineHeight: 1.05, maxWidth: pu(160) }}>
+              <p className="mx-auto font-semibold" style={{ fontSize: pu(title.length > 30 ? 7 : 8.8), marginTop: pu(2.5), lineHeight: 1.05, maxWidth: pu(160), textWrap: "balance" }}>
                 {title}
               </p>
               <div className="mx-auto bg-ink" style={{ width: pu(120), height: pu(0.3), marginTop: pu(3) }} />
-              <p className="mx-auto text-ink2" style={{ fontSize: pu(3.7), lineHeight: 1.5, width: pu(160), marginTop: pu(4) }}>
-                {an} <b className="font-semibold text-ink">{typeName}</b> of the Global Robotics And Automation Society, has taken the GRAAS Member Pledge on{" "}
-                <b className="font-semibold text-ink">{shortDate(pledged)}</b>. This certificate confirms the membership, valid {m.ends_on ? <>until <b className="font-semibold text-ink">{shortDate(m.ends_on)}</b></> : "with no end date"}.
+              <p className="mx-auto text-ink2" style={{ fontSize: pu(3.7), lineHeight: 1.5, width: pu(160), marginTop: pu(4), textWrap: "balance" }}>
+                {an(typeName)} <b className="whitespace-nowrap font-semibold text-ink">{typeName}</b> of the {SOCIETY}{isOrg ? `, represented by ${p.full_name}` : ""}, took the GRAAS Member Pledge on <b className="whitespace-nowrap font-semibold text-ink">{shortDate(pledged)}</b>. {m.ends_on ? <>Membership valid until <b className="whitespace-nowrap font-semibold text-ink">{shortDate(m.ends_on)}</b>.</> : "The membership has no end date."}
               </p>
             </div>
 
@@ -551,11 +379,11 @@ export function PledgeCertificate(props: DocProps & { pledge: { title: string; i
             </div>
 
             {/* robot arm, seal, verify */}
-            <RobotArm sw={1.9} style={{ position: "absolute", left: pu(21), bottom: pu(19.5), width: pu(42) }} />
+            <Drawing art={look.art} u={pu} k={look.art === "arm" ? 0.68 : 0.6} left={21} bottom={19.5} />
             <div className="absolute inset-x-0 text-center" style={{ bottom: pu(20) }}>
-              <Seal id={`seal-pledge-${m.id}`} style={{ width: pu(30), height: pu(30), display: "block", margin: "0 auto" }} />
+              <Seal id={`seal-pledge-${m.id}`} word={look.seal} style={{ width: pu(30), height: pu(30), display: "block", margin: "0 auto" }} />
               <p className="text-slate7" style={{ fontSize: pu(2.2), marginTop: pu(1) }}>
-                Issued digitally by the Global Robotics And Automation Society
+                Issued digitally by the {SOCIETY}
               </p>
             </div>
             <div className="absolute flex flex-col items-end" style={{ right: pu(24), bottom: pu(23), gap: pu(1.5) }}>
@@ -576,105 +404,33 @@ export function PledgeCertificate(props: DocProps & { pledge: { title: string; i
 /* ---------- Participation certificate (A4 landscape), for attendees of GRAAS events ---------- */
 
 export function ParticipationCertificate({ name, memberNo, e, regId, photo, school }: { name: string; memberNo?: string | null; e: any; regId: string; photo?: { id: string; stamp: string | null }; school?: { study_year?: string | null; organisation?: string | null } | null }) {
-  const f = certFrame();
-  const origin = typeof window === "undefined" ? "https://graas.org.in" : window.location.origin;
-  const k = { fontSize: mu(2.35), color: "#5a616b" } as const;
   const day = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" }).format(new Date(e.starts_at));
   const certNo = `GRAAS-PC-${regId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
   // The code opens the check page for this certificate itself: the name on it, the event and the date.
-  const url = `${origin}/verify?id=${certNo}`;
+  const url = `${siteOrigin()}/verify?id=${certNo}`;
   const img = usePhoto(photo?.id, photo?.stamp);
   if (school) return <SchoolParticipation name={name} memberNo={memberNo} e={e} certNo={certNo} day={day} url={url} photo={img} regId={regId} study={school} />;
+  const kind = String(e.kind_label ?? "event");
+  const where = e.mode === "online" ? "online" : `at ${[e.venue, e.city].filter(Boolean).join(", ")}`;
   return (
-    <div className="overflow-x-auto pb-2">
-      <style>{"@media print { @page { size: A4 landscape; margin: 0; } }"}</style>
-      <div className="print-area print-cert min-w-[720px]">
-        <div style={{ containerType: "inline-size" }}>
-          <div className="cert-sheet relative aspect-[297/210] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
-            <svg viewBox="0 0 297 210" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-              <path d={f.bg} fill="none" stroke={INK} strokeWidth="0.12" opacity="0.08" />
-              <rect x="7" y="7" width="283" height="196" fill="none" stroke={INK} strokeWidth="0.6" />
-              <path d={f.bands} fill="none" stroke="#5a616b" strokeWidth="0.22" />
-              <rect x="16" y="16" width="265" height="178" fill="none" stroke={INK} strokeWidth="0.35" />
-              <rect x="17.4" y="17.4" width="262.2" height="175.2" fill="none" stroke="#02ae3e" strokeWidth="0.3" />
-              {[[11.5, 11.5], [285.5, 11.5], [11.5, 198.5], [285.5, 198.5]].map(([x, y]) => (
-                <g key={`${x}-${y}`}>
-                  <circle cx={x} cy={y} r="5" fill="#fff" stroke={INK} strokeWidth="0.35" />
-                  <circle cx={x} cy={y} r="1" fill="#02ae3e" />
-                </g>
-              ))}
-              <path d={f.corners} fill="none" stroke={INK} strokeWidth="0.18" />
-            </svg>
-            <div className="absolute bg-white" style={{ left: mu(25), top: mu(25), width: mu(54), border: `${mu(0.3)} solid ${INK}` }}>
-              <div style={{ padding: `${mu(1.6)} ${mu(2.4)}`, borderBottom: `${mu(0.25)} solid #e2e4e9` }}>
-                <p style={k}>Certificate number</p>
-                <p className="readout font-medium" style={{ fontSize: mu(3.1) }}>
-                  {certNo}
-                </p>
-              </div>
-              <div style={{ padding: `${mu(1.6)} ${mu(2.4)}` }}>
-                <p style={k}>{memberNo ? "Membership number" : "Event"}</p>
-                <p className="readout font-medium" style={{ fontSize: mu(3.1) }}>
-                  {memberNo ?? e.ref}
-                </p>
-              </div>
-            </div>
-            {photo && (
-              <div className="absolute bg-white" style={{ right: mu(25), top: mu(22), width: mu(27), height: mu(33), border: `${mu(0.35)} solid ${INK}`, padding: mu(1.1) }}>
-                <Portrait url={img} name={name} org={false} style={{ width: "100%", height: "100%", fontSize: mu(9) }} />
-              </div>
-            )}
-            <div className="absolute inset-x-0 text-center" style={{ top: mu(23) }}>
-              <Lockup u={mu} scale={1.45} />
-              <div className="flex items-center justify-center" style={{ gap: mu(2), marginTop: mu(4) }}>
-                <span style={{ width: mu(24), height: mu(0.25), background: "#b7babf" }} />
-                <span className="rounded-full bg-go" style={{ width: mu(1.8), height: mu(1.8) }} />
-                <span style={{ width: mu(24), height: mu(0.25), background: "#b7babf" }} />
-              </div>
-            </div>
-            <div className="absolute inset-x-0 text-center" style={{ top: mu(58), fontFamily: SERIF }}>
-              <h2 className="font-semibold" style={{ fontSize: mu(12), letterSpacing: "-0.01em", lineHeight: 1 }}>
-                Certificate of Participation
-              </h2>
-              <p className="italic text-ink2" style={{ fontSize: mu(4.6), marginTop: mu(7) }}>
-                This is to certify that
-              </p>
-              <p className="mx-auto font-semibold" style={{ fontSize: mu(name.length > 34 ? 8.5 : 11), marginTop: mu(3), lineHeight: 1.05, maxWidth: mu(205) }}>
-                {name}
-              </p>
-              <div className="mx-auto bg-ink" style={{ width: mu(150), height: mu(0.3), marginTop: mu(3.2) }} />
-              <p className="mx-auto text-ink2" style={{ fontSize: mu(4.3), lineHeight: 1.5, width: mu(210), marginTop: mu(4.5) }}>
-                participated in the {String(e.kind_label ?? "event").toLowerCase()} <b className="font-semibold text-ink">{e.title}</b>, held {e.mode === "online" ? "online" : `at ${[e.venue, e.city].filter(Boolean).join(", ")}`} on{" "}
-                <b className="font-semibold text-ink">{day}</b>, organised by {e.host?.name && e.host.name !== "GRAAS" ? `${e.host.name} with ` : ""}the Global Robotics And Automation Society.
-              </p>
-              {e.speaker_name && (
-                <p className="font-medium" style={{ fontFamily: "var(--font-sans)", fontSize: mu(3.4), marginTop: mu(3.2) }}>
-                  {e.kind === "competition" ? "Judge" : "Speaker"}: {e.speaker_name}
-                  {e.speaker_title ? `, ${e.speaker_title}` : ""}
-                </p>
-              )}
-            </div>
-            <RobotArm sw={1.9} style={{ position: "absolute", left: mu(21), bottom: mu(19.6), width: mu(62) }} />
-            <div className="absolute inset-x-0 text-center" style={{ bottom: mu(20) }}>
-              <Seal id={`seal-pc-${regId}`} style={{ width: mu(38), height: mu(38), display: "block", margin: "0 auto" }} />
-              <p className="text-slate7" style={{ fontSize: mu(2.5), marginTop: mu(1.2) }}>
-                Issued digitally by the Global Robotics And Automation Society
-              </p>
-            </div>
-            <div className="absolute flex items-end" style={{ right: mu(25), bottom: mu(24), gap: mu(3) }}>
-              <div className="text-right" style={{ paddingBottom: mu(0.6) }}>
-                <p className="font-semibold" style={{ fontSize: mu(3) }}>
-                  Scan to verify
-                </p>
-                <p style={{ ...k, marginTop: mu(0.6) }}>
-                  graas.org.in/verify
-                </p>
-              </div>
-              <Qr value={url} size={240} style={{ width: mu(25), height: mu(25), display: "block", border: `${mu(0.25)} solid #e2e4e9` }} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Sheet
+      id={`pc-${regId}`}
+      family="learning"
+      art="stage"
+      plate={kind}
+      seal="PARTICIPATION"
+      heading="Certificate of Participation"
+      name={name}
+      record={[["Certificate number", certNo], memberNo ? ["Membership number", memberNo] : ["Event", e.ref]]}
+      corner={photo ? <Picture url={img} name={name} /> : null}
+      facts={[e.speaker_name && `${e.kind === "competition" ? "Judge" : "Speaker"}: ${e.speaker_name}${e.speaker_title ? `, ${e.speaker_title}` : ""}`]}
+      url={url}
+      hint="certificate number"
+      foot={`Issued digitally by the ${SOCIETY}.`}
+      dense={`${e.title}${where}${e.host?.name ?? ""}`.length > 95}
+    >
+      took part in <b className="font-semibold text-ink">{e.title}</b>, {an(kind)} {kind.toLowerCase()} held {where} on{" "}
+      <b className="font-semibold text-ink">{day}</b>, organised by {e.host?.name && e.host.name !== "GRAAS" ? `${e.host.name} with ` : ""}the {SOCIETY}.
+    </Sheet>
   );
 }

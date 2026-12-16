@@ -38,7 +38,7 @@ export default async function Page() {
         "A letter from the principal asking GRAAS to form the chapter",
         `The first ${s.free_seats} student memberships are free`,
         "More students: the chapter pays in one payment, or each student pays online",
-        "A chapter number and a certificate of membership",
+        "A chapter number, a chapter certificate and a certificate for the coordinator",
       ],
       cta: { href: "/chapters/apply?kind=college", label: "Start a college chapter" },
     },
@@ -56,7 +56,7 @@ export default async function Page() {
         "GRAAS approves every student before their login is sent",
         "A parent's or guardian's name and mobile for every student under 18",
         "Students keep their member number when they reach college",
-        "A chapter number and a certificate of membership",
+        "A chapter number, a chapter certificate and a certificate for the coordinator",
       ],
       cta: { href: "/chapters/apply?kind=school", label: "Register your school" },
     },
@@ -319,7 +319,7 @@ export default async function Page() {
               { q: "Do students need to sign up themselves?", a: "No. The coordinator adds them, from a form or our Excel sheet. Once GRAAS approves, a college student gets an email with their login ID and a first password. A school student gets a printed slip with a simple user ID and a first password, so no email is needed. Both choose their own password when they sign in." },
               { q: "Can a school student join without the school?", a: "No. School students join only through their school's chapter, so every student is known to a teacher and approved by GRAAS." },
               { q: "When do students get their certificate?", a: "As soon as they complete their profile: a photo and every detail their membership needs. The coordinator can see who has finished." },
-              { q: "What does the chapter itself get?", a: "A chapter number (for example GRAAS-CHAP-26-0001), a certificate of membership naming the institution, branch and coordinator, and a place on this page." },
+              { q: "What does the chapter itself get?", a: "A chapter number, a chapter certificate naming the institution and its coordinator, and a place on this page. The coordinator also gets a certificate of appointment. GRAAS issues both after it approves the chapter, and anyone can check them on the Verify page." },
               { q: "What if a student did not get the login, or forgot the password?", a: "For a college student, the coordinator can send the login again until the first sign-in; after that, the student uses Forgot password. For a school student, the coordinator prints a new login slip at any time." },
             ]}
           />

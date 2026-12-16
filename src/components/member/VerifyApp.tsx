@@ -7,8 +7,16 @@ import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 
 type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null; lab?: { no: string; on: string } | null };
-type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill" | "event"; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
-const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", event: "GRAAS event certificate", skill: "GRAAS Skill Series certificate" };
+type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill" | "event" | "coordinator"; state?: string; until?: string | null; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
+const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", event: "GRAAS event certificate", skill: "GRAAS Skill Series certificate", coordinator: "GRAAS chapter coordinator" };
+/** A coordinator's certificate holds while the person is in office and the chapter is active. */
+const OFFICE: Record<string, { label: string; text: string }> = {
+  active: { label: "In office", text: "" },
+  ended: { label: "Ended", text: "This person is no longer the coordinator of this chapter. " },
+  withdrawn: { label: "Withdrawn", text: "GRAAS has withdrawn this certificate. " },
+  paused: { label: "Not active", text: "This chapter is not active now. " },
+  expired: { label: "Expired", text: "This chapter has not been renewed. " },
+};
 const TONE: Record<string, { label: string; cls: string; text: string }> = {
   active: { label: "Active member", cls: "bg-go-soft text-go-deep", text: "This membership is current." },
   expired: { label: "Membership expired", cls: "bg-[#fff4e5] text-[#8a4b00]", text: "This membership has ended and has not been renewed." },
@@ -27,7 +35,7 @@ export default function VerifyApp() {
     if (!value.trim()) return;
     setBusy(true);
     // Awards, quizzes, events and the Skill Series have their own numbers; everything else is a member or a chapter.
-    const own = /^\s*GRAAS-(AWD|QZ|SK|PC)-/i.test(value);
+    const own = /^\s*GRAAS-(AWD|QZ|SK|PC|CC)-/i.test(value);
     const { data } = await browserClient().rpc(own ? "verify_certificate" : "verify_member", { p_no: value });
     setCert(own && data?.found ? (data as Cert) : null);
     setRes(own && data?.found ? null : ((data as Result) ?? { found: false }));
@@ -38,6 +46,7 @@ export default function VerifyApp() {
     if (id) check(id);
   }, [params, check]);
 
+  const office = cert?.kind === "coordinator" ? (OFFICE[cert.state ?? "withdrawn"] ?? OFFICE.withdrawn) : null;
   const t = res?.found ? TONE[res.state ?? "inactive"] : null;
   return (
     <section className="bg-mist">
@@ -69,15 +78,16 @@ export default function VerifyApp() {
                   <LogoMark size={44} tone="light" />
                   {CERT[cert.kind ?? "award"]}
                 </span>
-                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${cert.valid ? "bg-go-soft text-go-deep" : "bg-[#fff1ef] text-[#8f1a11]"}`}>{cert.valid ? "Genuine" : "Withdrawn"}</span>
+                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${cert.valid ? "bg-go-soft text-go-deep" : "bg-[#fff1ef] text-[#8f1a11]"}`}>{office ? office.label : cert.valid ? "Genuine" : "Withdrawn"}</span>
               </div>
               <dl className="grid gap-4 p-6 sm:grid-cols-2">
                 <div className="sm:col-span-2"><dt className="text-sm text-ink2">Given to</dt><dd className="text-2xl font-semibold tracking-tight">{cert.name}</dd></div>
-                <div className="sm:col-span-2"><dt className="text-sm text-ink2">For</dt><dd className="text-lg font-medium">{cert.title}</dd>{cert.detail && <dd className="text-ink2">{cert.detail}</dd>}</div>
+                <div className="sm:col-span-2"><dt className="text-sm text-ink2">{office ? "Appointed as" : "For"}</dt><dd className="text-lg font-medium">{cert.title}</dd>{cert.detail && <dd className="text-ink2">{cert.detail}</dd>}</div>
                 <div><dt className="text-sm text-ink2">Number</dt><dd className="readout font-medium">{cert.no}</dd></div>
-                <div><dt className="text-sm text-ink2">Date</dt><dd className="font-medium">{shortDate(cert.on)}</dd></div>
+                <div><dt className="text-sm text-ink2">{office ? "Issued" : "Date"}</dt><dd className="font-medium">{shortDate(cert.on)}</dd></div>
+                {office && cert.until && <div><dt className="text-sm text-ink2">{cert.state === "ended" || cert.state === "withdrawn" ? "Ended on" : "Valid until"}</dt><dd className="font-medium">{shortDate(cert.until)}</dd></div>}
               </dl>
-              <p className="border-t border-line px-6 py-4 text-sm text-ink2">{cert.valid ? "" : "GRAAS has withdrawn this certificate. "}Checked against GRAAS records just now.</p>
+              <p className="border-t border-line px-6 py-4 text-sm text-ink2">{office ? office.text : cert.valid ? "" : "GRAAS has withdrawn this certificate. "}Checked against GRAAS records just now.</p>
             </div>
           )}
           {res?.found && t && (
