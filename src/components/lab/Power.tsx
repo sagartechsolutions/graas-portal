@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { RobotCfg } from "@/lib/lab";
 import Robot from "./Robot";
 import { Tip, play, useTop } from "./kit";
+import { useT } from "./lang";
 
 /**
  * Series 3. Wires on tiles: tap a tile to turn it. The battery is on the left (+ above, - below), the motor on the
@@ -11,10 +12,10 @@ import { Tip, play, useTop } from "./kit";
  * sides it joins in the solution, for example "EW" or "SW"; "" is an empty tile.
  */
 type Side = "N" | "E" | "S" | "W";
-const LEVELS: { title: string; say: string; rows: string[][] }[] = [
-  { title: "Straight home", say: "Turn the wires so that electricity can go to the motor and come back.", rows: [["EW", "EW", "EW"], ["EW", "EW", "EW"]] },
-  { title: "Round the corner", say: "Now there are corner wires. Follow the path with your finger first.", rows: [["EW", "SW", "ES", "EW"], ["", "NE", "NW", ""], ["EW", "EW", "EW", "EW"]] },
-  { title: "The long way", say: "A bigger board. Start at the plus sign and go step by step.", rows: [["SW", "", "ES", "EW"], ["NE", "EW", "NW", ""], ["", "ES", "SW", ""], ["ES", "NW", "NE", "SW"], ["NW", "", "", "NE"]] },
+const LEVELS: { rows: string[][] }[] = [
+  { rows: [["EW", "EW", "EW"], ["EW", "EW", "EW"]] },
+  { rows: [["EW", "SW", "ES", "EW"], ["", "NE", "NW", ""], ["EW", "EW", "EW", "EW"]] },
+  { rows: [["SW", "", "ES", "EW"], ["NE", "EW", "NW", ""], ["", "ES", "SW", ""], ["ES", "NW", "NE", "SW"], ["NW", "", "", "NE"]] },
 ];
 const ORDER: Side[] = ["N", "E", "S", "W"];
 const turn = (s: string, n: number) => [...s].map((c) => ORDER[(ORDER.indexOf(c as Side) + n) % 4]).join("");
@@ -40,6 +41,7 @@ function flow(now: string[][], r: number, c: number, from: Side) {
 }
 
 export default function Power({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () => void }) {
+  const { t: words } = useT(), w = words.power;
   const [lv, setLv] = useState(0);
   const L = LEVELS[lv];
   // A fixed muddle for each level: every tile starts turned, and the two kinds of wire look the same every time.
@@ -88,25 +90,25 @@ export default function Power({ cfg, onDone }: { cfg: RobotCfg | null; onDone: (
   return (
     <div ref={top} className="grid scroll-mt-24 gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xl font-bold">{L.title}</h3>
+        <h3 className="text-xl font-bold">{w.levels[lv][0]}</h3>
         <p className="readout text-sm text-ink2">
-          Circuit {lv + 1} of {LEVELS.length}
+          {w.circuitOf(lv + 1, LEVELS.length)}
         </p>
       </div>
-      <p className="text-ink2">{L.say} Tap a tile to turn it.</p>
+      <p className="text-ink2">{w.levels[lv][1]} {w.tap}</p>
       <div className="lab-blueprint grid place-items-center overflow-hidden rounded-3xl p-3 sm:p-6">
         <div className="grid w-full items-stretch gap-1 sm:gap-2" style={{ maxWidth: `min(${R > 3 ? 34 : 42}rem, ${R > 3 ? 72 : 110}svh)`, gridTemplateColumns: "minmax(2.2rem,0.16fr) 1fr minmax(3rem,0.24fr)" }}>
           {/* battery */}
           <div className="relative rounded-xl border-[3px] border-ink bg-sun">
             <span className="absolute inset-x-0 top-[8%] text-center text-2xl font-bold leading-none">+</span>
             <span className="absolute inset-x-0 bottom-[8%] text-center text-2xl font-bold leading-none">−</span>
-            <span className={`absolute inset-0 place-items-center text-[0.7rem] font-bold [writing-mode:vertical-rl] ${R > 2 ? "grid" : "hidden sm:grid"}`}>Battery</span>
+            <span className={`absolute inset-0 place-items-center text-[0.7rem] font-bold [writing-mode:vertical-rl] ${R > 2 ? "grid" : "hidden sm:grid"}`}>{w.battery}</span>
           </div>
           <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${C},minmax(0,1fr))` }}>
             {L.rows.map((r, i) =>
               r.map((t, k) =>
                 t ? (
-                  <button key={`${lv}-${i}-${k}`} type="button" data-tile={`${i}-${k}`} aria-label={`Wire, row ${i + 1}, column ${k + 1}${lit.has(`${i}-${k}`) ? ", has power" : ""}`} onClick={() => tap(i, k)} className={`aspect-square touch-manipulation rounded-xl border-2 bg-white ${lit.has(`${i}-${k}`) ? "border-go" : "border-line"}`}>
+                  <button key={`${lv}-${i}-${k}`} type="button" data-tile={`${i}-${k}`} aria-label={w.wire(i + 1, k + 1, lit.has(`${i}-${k}`))} onClick={() => tap(i, k)} className={`aspect-square touch-manipulation rounded-xl border-2 bg-white ${lit.has(`${i}-${k}`) ? "border-go" : "border-line"}`}>
                     <svg viewBox="0 0 60 60" className="block h-full w-full" style={{ transform: `rotate(${rot[i][k] * 90}deg)`, transition: "transform 180ms ease-out" }} aria-hidden="true">
                       {(["#000e21", lit.has(`${i}-${k}`) ? "#02ae3e" : "#b7babf"] as const).map((c, n) => (
                         <path key={n} d={wire(t)} fill="none" stroke={c} strokeWidth={n ? 8 : 14} strokeLinecap="butt" className={n && on ? "lab-flow" : ""} />
@@ -127,36 +129,36 @@ export default function Power({ cfg, onDone }: { cfg: RobotCfg | null; onDone: (
               ))}
               <circle cx="40" cy="40" r="7" fill="#fff" stroke="#000e21" strokeWidth="4" />
             </svg>
-            <span className="absolute bottom-1 text-[0.7rem] font-bold">Motor</span>
+            <span className="absolute bottom-1 text-[0.7rem] font-bold">{w.motor}</span>
           </div>
         </div>
       </div>
       {on ? (
         <div className="flex items-center gap-4">
           <Robot cfg={cfg} alive dance className="w-20 shrink-0" />
-          <Tip tone="good">The motor is running! The path goes from plus, through the motor, and back to minus. That is a closed circuit.</Tip>
+          <Tip tone="good">{w.running}</Tip>
         </div>
       ) : closed ? (
-        <Tip tone="good">The loop is complete. Now close the switch!</Tip>
+        <Tip tone="good">{w.closed}</Tip>
       ) : toMotor ? (
-        <Tip>Electricity has reached the motor. Now build the way back to the minus end.</Tip>
+        <Tip>{w.reached}</Tip>
       ) : (
-        <Tip>Green wires have power. {taps > 14 ? "Stuck? The help button puts one wire right." : "Start next to the plus sign."}</Tip>
+        <Tip>{taps > 14 ? w.stuck : w.start}</Tip>
       )}
       <div className="flex flex-wrap items-center gap-3">
         {!on && (
           <button type="button" className={`btn ${closed ? "btn-primary lab-pulse" : "btn-ghost"}`} disabled={!closed} onClick={() => (setOn(true), play("win"))}>
-            Switch on
+            {w.switchOn}
           </button>
         )}
         {!closed && (
           <button type="button" className="btn btn-ghost" onClick={hint}>
-            Help me with one wire
+            {w.help}
           </button>
         )}
         {on && (
           <button type="button" className="btn btn-primary" onClick={next}>
-            {lv + 1 === LEVELS.length ? "Next: five quick questions" : "Next circuit"}
+            {lv + 1 === LEVELS.length ? words.ui.toQuiz : w.next}
           </button>
         )}
       </div>

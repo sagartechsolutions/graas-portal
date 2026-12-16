@@ -2,48 +2,29 @@
 
 import { useRef, useState } from "react";
 import { COLORS, FIRST_ROBOT, type ColorId, type RobotCfg } from "@/lib/lab";
+import type { LabPack } from "@/lib/lab-lang/en";
 import Robot, { PARTS, Part, type PartId } from "./Robot";
 import { Confetti, Tip, play, useTop } from "./kit";
+import { useT } from "./lang";
+import { saveError } from "./useLab";
 
 /** Series 1. Drag (or tap) six parts onto the blueprint, then design the robot and wake it up. */
 
-const CHOICES: { key: "base" | "arms" | "head"; title: string; items: { id: string; name: string; why: string }[] }[] = [
-  {
-    key: "base",
-    title: "How should it move?",
-    items: [
-      { id: "wheels", name: "Wheels", why: "Quick and easy to steer on flat floors." },
-      { id: "tracks", name: "Tracks", why: "Grip sand, mud and broken ground, like a tank." },
-      { id: "legs", name: "Legs", why: "Can step over things, but balancing is hard." },
-      { id: "fly", name: "Propellers", why: "It flies like a drone, but the battery drains fast." },
-    ],
-  },
-  {
-    key: "arms",
-    title: "What should it hold things with?",
-    items: [
-      { id: "hand", name: "Hand", why: "Good for many different shapes." },
-      { id: "claw", name: "Claw", why: "Strong and simple. Factories use it for boxes." },
-      { id: "tool", name: "Tool", why: "A spanner for repair work." },
-    ],
-  },
-  {
-    key: "head",
-    title: "What shape is its head?",
-    items: [
-      { id: "square", name: "Square", why: "Plenty of room for a screen and sensors." },
-      { id: "round", name: "Round", why: "No sharp corners, so it is safe near people." },
-      { id: "dome", name: "Dome", why: "A camera inside a dome can look all around." },
-    ],
-  },
+const CHOICES: { key: "base" | "arms" | "head"; items: string[] }[] = [
+  { key: "base", items: ["wheels", "tracks", "legs", "fly"] },
+  { key: "arms", items: ["hand", "claw", "tool"] },
+  { key: "head", items: ["square", "round", "dome"] },
 ];
-const IDEAS = ["Bolt", "Chip", "Tara", "Robu", "Nova", "Gizmo", "Veer", "Pixel"];
+/** What the robot says: kept as "which words", so it follows a change of language. */
+type Say = { tone: "info" | "good" | "oops"; say: (t: LabPack) => string };
+const about = (t: LabPack, id: PartId) => `${t.build.parts[id][0]}: ${t.build.parts[id][1]}`;
 
 export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null; onDesign: (r: RobotCfg) => Promise<string | null>; onDone: () => void }) {
+  const { t } = useT(), w = t.build;
   const [have, setHave] = useState<Set<PartId>>(new Set());
   const [pick, setPick] = useState<PartId | null>(null);
   const [drag, setDrag] = useState<{ id: PartId; x: number; y: number } | null>(null);
-  const [tip, setTip] = useState<{ tone: "info" | "good" | "oops"; t: string }>({ tone: "info", t: "Drag a part to its place on the blueprint. You can also tap a part and then tap its place." });
+  const [tip, setTip] = useState<Say>({ tone: "info", say: (x) => x.build.intro });
   const [help, setHelp] = useState<PartId | null>(null);
   const [r, setR] = useState<RobotCfg>(cfg ?? FIRST_ROBOT);
   const [stage, setStage] = useState<"build" | "design" | "awake">("build");
@@ -56,18 +37,17 @@ export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null;
   function put(id: PartId, slot: PartId | null) {
     setDrag(null);
     if (!slot) return;
-    const p = PARTS.find((x) => x.id === id)!;
     if (slot === id) {
       const n = new Set(have).add(id);
       setHave(n);
       setPick(null);
       setHelp(null);
       play(n.size === PARTS.length ? "win" : "snap");
-      setTip({ tone: "good", t: n.size === PARTS.length ? "All six parts are in place. Well built!" : `${p.name}: ${p.job}` });
+      setTip({ tone: "good", say: (x) => (n.size === PARTS.length ? x.build.full : about(x, id)) });
     } else {
       play("oops");
       setHelp(id);
-      setTip({ tone: "oops", t: `Not there. Look for the glowing place. ${p.name}: ${p.job.charAt(0).toLowerCase()}${p.job.slice(1)}` });
+      setTip({ tone: "oops", say: (x) => `${x.build.wrong} ${about(x, id)}` });
     }
   }
   const down = (id: PartId) => (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -103,11 +83,11 @@ export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null;
     return (
       <div ref={top} className="relative grid scroll-mt-24 justify-items-center gap-4 text-center">
         <Confetti />
-        <Robot cfg={r} alive dance className="w-[min(70vw,17rem)]" title={`${r.name || "Your robot"} is awake`} />
-        <h3 className="text-2xl font-bold tracking-tight">{r.name ? `Hello, I am ${r.name}!` : "Hello! I am awake!"}</h3>
-        <p className="max-w-md text-ink2">You built this robot. It stays on your page and helps you in the next series. You can change it at any time.</p>
+        <Robot cfg={r} alive dance className="w-[min(70vw,17rem)]" title={w.hello(r.name)} />
+        <h3 className="text-2xl font-bold tracking-tight">{w.hello(r.name)}</h3>
+        <p className="max-w-md text-ink2">{w.awake}</p>
         <button type="button" className="btn btn-primary" onClick={onDone}>
-          Next: five quick questions
+          {t.ui.toQuiz}
         </button>
       </div>
     );
@@ -122,42 +102,42 @@ export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null;
         <div className="grid gap-5">
           {CHOICES.map((c) => (
             <fieldset key={c.key}>
-              <legend className="mb-2 font-semibold">{c.title}</legend>
+              <legend className="mb-2 font-semibold">{w.choices[c.key][0]}</legend>
               <div className="flex flex-wrap gap-2">
                 {c.items.map((x) => (
-                  <button key={x.id} type="button" aria-pressed={r[c.key] === x.id} onClick={() => (play("snap"), setR({ ...r, [c.key]: x.id }))} className={`min-h-11 rounded-full border-2 px-4 font-semibold ${r[c.key] === x.id ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink"}`}>
-                    {x.name}
+                  <button key={x} type="button" data-choice={x} aria-pressed={r[c.key] === x} onClick={() => (play("snap"), setR({ ...r, [c.key]: x }))} className={`min-h-11 rounded-full border-2 px-4 font-semibold ${r[c.key] === x ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink"}`}>
+                    {w.choices[c.key][1][x][0]}
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-[0.95rem] text-ink2">{c.items.find((x) => x.id === r[c.key])?.why}</p>
+              <p className="mt-2 text-[0.95rem] text-ink2">{w.choices[c.key][1][r[c.key]]?.[1]}</p>
             </fieldset>
           ))}
           <fieldset>
-            <legend className="mb-2 font-semibold">Colour</legend>
+            <legend className="mb-2 font-semibold">{w.colour}</legend>
             <div className="flex flex-wrap gap-2.5">
               {(Object.keys(COLORS) as ColorId[]).map((k) => (
-                <button key={k} type="button" aria-label={COLORS[k].name} aria-pressed={r.color === k} onClick={() => (play("tap"), setR({ ...r, color: k }))} className={`h-11 w-11 rounded-full border-4 ${r.color === k ? "border-ink" : "border-white ring-1 ring-line"}`} style={{ background: COLORS[k].main }} />
+                <button key={k} type="button" aria-label={w.colours[k]} aria-pressed={r.color === k} onClick={() => (play("tap"), setR({ ...r, color: k }))} className={`h-11 w-11 rounded-full border-4 ${r.color === k ? "border-ink" : "border-white ring-1 ring-line"}`} style={{ background: COLORS[k].main }} />
               ))}
             </div>
           </fieldset>
           <div className="grid gap-2">
             <label htmlFor="robot-name" className="font-semibold">
-              Give it a name
+              {w.name}
             </label>
-            <input id="robot-name" className="field max-w-xs" value={r.name} maxLength={16} placeholder="For example Bolt" autoComplete="off" onChange={(e) => setR({ ...r, name: e.target.value.replace(/[<>&"'`/\\{}]/g, "") })} />
+            <input id="robot-name" className="field max-w-xs" value={r.name} maxLength={16} placeholder={w.namePlaceholder} autoComplete="off" onChange={(e) => setR({ ...r, name: e.target.value.replace(/[<>&"'`/\\{}]/g, "") })} />
             <div className="flex flex-wrap gap-1.5">
-              {IDEAS.map((x) => (
+              {w.names.map((x) => (
                 <button key={x} type="button" className="min-h-9 rounded-full bg-mist px-3 text-sm font-semibold text-ink2 hover:text-ink" onClick={() => setR({ ...r, name: x })}>
                   {x}
                 </button>
               ))}
             </div>
-            <p className="text-sm text-ink2">Name the robot, not yourself: you may show its picture to friends.</p>
+            <p className="text-sm text-ink2">{w.nameNote}</p>
           </div>
-          {err && <Tip tone="oops">{err}</Tip>}
+          {err && <Tip tone="oops">{saveError(err, t)}</Tip>}
           <button type="button" className="btn btn-primary justify-self-start" disabled={busy} onClick={wake}>
-            {busy ? "Waking up…" : "Wake it up"}
+            {busy ? w.waking : w.wake}
           </button>
         </div>
       </div>
@@ -165,7 +145,7 @@ export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null;
 
   return (
     <div ref={top} className="grid scroll-mt-24 gap-4">
-      <Tip tone={tip.tone}>{tip.t}</Tip>
+      <Tip tone={tip.tone}>{tip.say(t)}</Tip>
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="lab-blueprint grid place-items-center rounded-3xl p-3 sm:p-5">
           <div className="relative w-[min(64vw,40svh,21rem)]">
@@ -177,7 +157,7 @@ export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null;
                   key={`${p.id}${n}`}
                   type="button"
                   data-slot={p.id}
-                  aria-label={pick ? "Put the part here" : "Empty place"}
+                  aria-label={pick ? t.build.putHere : t.build.empty}
                   onClick={() => pick && put(pick, p.id)}
                   className={`lab-slot ${help === p.id ? "lab-slot-help" : pick || drag ? "lab-slot-on" : ""}`}
                   style={{ left: `${(x / 240) * 100}%`, top: `${(y / 270) * 100}%`, width: `${(w / 240) * 100}%`, height: `${(h / 270) * 100}%` }}
@@ -187,12 +167,11 @@ export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null;
           </div>
         </div>
         <div>
-          <p className="mb-2 font-semibold">{full ? "Your toolbox is empty" : `Toolbox: ${PARTS.length - have.size} ${PARTS.length - have.size === 1 ? "part" : "parts"} left`}</p>
+          <p className="mb-2 font-semibold">{w.toolbox(PARTS.length - have.size)}</p>
           <div className="grid grid-cols-3 gap-2.5 md:grid-cols-2">
             {(["head", "battery", "base", "antenna", "brain", "arms"] as PartId[])
               .filter((id) => !have.has(id))
               .map((id) => {
-                const p = PARTS.find((x) => x.id === id)!;
                 return (
                   <button
                     key={id}
@@ -207,19 +186,19 @@ export default function Build({ cfg, onDesign, onDone }: { cfg: RobotCfg | null;
                       if (drag) return;
                       play("tap");
                       setPick(pick === id ? null : id);
-                      setTip({ tone: "info", t: `${p.name}. ${p.job} Where does it go?` });
+                      setTip({ tone: "info", say: (x) => `${about(x, id)} ${x.build.where}` });
                     }}
                     className={`grid touch-none select-none content-between justify-items-center gap-1 rounded-2xl border-2 bg-white p-2 text-center ${pick === id ? "border-ink ring-2 ring-sun" : "border-line"} ${drag?.id === id ? "opacity-30" : ""}`}
                   >
                     <Part id={id} style={{ width: "100%", height: "3.6rem" }} />
-                    <span className="text-[0.82rem] font-semibold leading-tight">{p.name}</span>
+                    <span className="text-[0.82rem] font-semibold leading-tight">{w.parts[id][0]}</span>
                   </button>
                 );
               })}
           </div>
           {full && (
             <button type="button" className="btn btn-primary mt-2" onClick={() => setStage("design")}>
-              Now design your robot
+              {w.design}
             </button>
           )}
         </div>

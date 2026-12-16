@@ -35,7 +35,7 @@ import DeviceSetting from "./DeviceSetting";
 import Loader from "@/components/site/Loader";
 
 /* The games load only for a school student who opens the lab. */
-const RoboLab = dynamic(() => import("@/components/lab/RoboLab"), { loading: () => <Loader size="card" label="Opening the lab" /> });
+const RoboLab = dynamic(() => import("@/components/lab/RoboLab"), { loading: () => <Loader size="card" label="Robo Lab" /> });
 
 type Channels = { email: boolean; whatsapp: boolean; email_required: boolean; phone_required: boolean };
 type Account = { profile: any; membership: any | null; orders: any[]; tickets: any[]; referrals: number; pay_online: boolean; is_staff: boolean; today: string; channels?: Channels; options?: ProfileOptions; my_chapter?: any; chapter_member?: any };

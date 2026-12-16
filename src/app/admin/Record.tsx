@@ -11,6 +11,7 @@ import { Certificate, ChapterCertificate, IdCards, ParticipationCertificate, Ple
 import { usePledge } from "@/components/member/Pledge";
 import { LabCertificate } from "@/components/member/SchoolDocs";
 import { SERIES } from "@/lib/lab";
+import { LANGS } from "@/lib/lab-lang/card";
 import ProfileView, { strength } from "@/components/member/ProfileView";
 import Resume from "@/components/member/Resume";
 import { Receipt, missingForCertificate } from "@/components/member/AccountApp";
@@ -316,7 +317,7 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
           <Grid>
             {SERIES.map((s) => {
               const d = r.lab.series?.[s.id];
-              return <Item key={s.id} k={s.title} v={d ? `Done ${shortDate(d.completed_at)}, ${d.first_right} of ${d.asked} right the first time` : "Not yet"} />;
+              return <Item key={s.id} k={LANGS.en.titles[s.id]} v={d ? `Done ${shortDate(d.completed_at)}, ${d.first_right} of ${d.asked} right the first time` : "Not yet"} />;
             })}
             <Item k="Certificate" v={r.lab.certificate_no ? `${r.lab.certificate_no}, ${shortDate(r.lab.completed_at)}` : "Opens after all five series"} />
             <Item k="Question of the day" v={`Answered on ${r.lab.days} ${r.lab.days === 1 ? "day" : "days"}`} />

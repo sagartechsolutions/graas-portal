@@ -4,6 +4,12 @@
 @layer base {
   .lab-robot { display: block; width: 100%; height: auto; overflow: visible; }
 }
+/* Marathi and Hindi: the phone's own Devanagari letters (nothing to download), with room for the marks above and below. */
+.lab-deva { font-family: "IBM Plex Sans Variable", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", ui-sans-serif, system-ui, sans-serif; }
+.lab-deva .tracking-tight { letter-spacing: normal; }
+.lab-deva .leading-tight, .lab-deva .leading-snug { line-height: 1.4; }
+.lab-deva .btn { line-height: 1.35; }
+.lab-deva .readout { font-family: inherit; font-variant-numeric: tabular-nums; }
 .lab-slot { position: absolute; border: 3px dashed #b7babf; border-radius: 14px; background: rgb(255 255 255 / 0.35); }
 .lab-slot-on { border-color: #000e21; background: rgb(255 197 61 / 0.22); }
 .lab-slot-help { border: 4px solid #02ae3e; background: rgb(2 174 62 / 0.2); animation: lab-pulse 900ms ease-in-out infinite; }

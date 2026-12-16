@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { mix, type RobotCfg } from "@/lib/lab";
 import Robot from "./Robot";
 import { Tip, play, useTop } from "./kit";
+import { useT } from "./lang";
 
+/* The words for the five jobs are in the language files, in the same order as JOBS below. */
 /** Series 2. First an experiment (how early must a robot brake?), then choosing the right sensor for five jobs. */
 
 const BRAKE = 12; // cm the robot still rolls after it brakes
@@ -21,6 +23,7 @@ export default function Sense({ cfg, onDone }: { cfg: RobotCfg | null; onDone: (
 }
 
 function Parking({ cfg, next }: { cfg: RobotCfg | null; next: () => void }) {
+  const { t: words } = useT(), w = words.sense;
   const [at, setAt] = useState(5);
   const [run, setRun] = useState<Run>({ state: "ready", left: 80 });
   const [won, setWon] = useState(false);
@@ -54,12 +57,12 @@ function Parking({ cfg, next }: { cfg: RobotCfg | null; next: () => void }) {
   const bump = run.state === "done" && run.left === 0;
   return (
     <div className="grid gap-4">
-      <h3 className="text-xl font-bold">Experiment: stop before the wall</h3>
-      <p className="text-ink2">The sensor sends out sound and listens for the echo. You decide how far from the wall the robot should brake. Try to park it 5 to 15 cm from the wall.</p>
+      <h3 className="text-xl font-bold">{w.title}</h3>
+      <p className="text-ink2">{w.intro}</p>
       <div className={`relative h-44 overflow-hidden rounded-3xl bg-[linear-gradient(#eaf2ff_0_72%,#d5dbe3_72%)] sm:h-56 ${bump ? "lab-shake" : ""}`}>
         <div className="absolute bottom-[26%] right-0 top-0 w-[8%] min-w-7 border-l-4 border-ink bg-[repeating-linear-gradient(0deg,#e79a6b_0_16px,#c9794b_16px_18px)]" aria-hidden="true" />
         <div className="absolute bottom-[27%] top-3 right-[8%] w-[12%] bg-go/15" aria-hidden="true">
-          <span className="absolute inset-x-0 top-1 text-center text-[0.7rem] font-bold text-go-deep">Park here</span>
+          <span className="absolute right-1.5 top-1 whitespace-nowrap text-[0.75rem] font-bold text-go-deep">{w.park}</span>
         </div>
         <div className="absolute bottom-[18%] w-[24%] max-w-36" style={{ left: `${x}%`, transform: "translateX(-40%)" }}>
           <Robot cfg={cfg} alive={run.state !== "done"} className="w-full" />
@@ -71,33 +74,33 @@ function Parking({ cfg, next }: { cfg: RobotCfg | null; next: () => void }) {
             ))}
           </svg>
         )}
-        <p className="readout absolute bottom-2 left-3 rounded-full bg-white px-3 py-1 text-sm font-semibold">{Math.round(run.left)} cm to the wall</p>
+        <p className="readout absolute bottom-2 left-3 rounded-full bg-white px-3 py-1 text-sm font-semibold">{w.left(Math.round(run.left))}</p>
       </div>
       <label className="grid gap-2 font-semibold">
         <span>
-          Brake when the wall is <b className="readout text-lg text-go-deep">{at} cm</b> away
+          {w.brake[0]} <b className="readout text-lg text-go-deep">{w.cm(at)}</b> {w.brake[1]}
         </span>
         <input type="range" min={0} max={60} step={1} value={at} disabled={run.state === "go"} onChange={(e) => (setAt(Number(e.target.value)), setRun({ state: "ready", left: 80 }))} className="lab-range" />
       </label>
       {run.state === "done" && (
         <Tip tone={won && run.left >= 5 && run.left <= 15 ? "good" : "oops"}>
           {run.left === 0
-            ? `Bump! After braking, the robot still rolls about ${BRAKE} cm. Brake a little earlier.`
+            ? w.bump(BRAKE)
             : run.left < 5
-              ? "Very close! One small push and it would touch. Brake slightly earlier."
+              ? w.close
               : run.left <= 15
-                ? `Perfect parking: ${Math.round(run.left)} cm from the wall. Moving things need room to stop, and you planned for it.`
-                : `Safe, but ${Math.round(run.left)} cm is far away. Brake a little later.`}
+                ? w.perfect(Math.round(run.left))
+                : w.far(Math.round(run.left))}
         </Tip>
       )}
-      {!won && tries >= 3 && <Tip>Hint: it rolls {BRAKE} cm after braking. So for 10 cm from the wall, brake at {BRAKE + 10} cm.</Tip>}
+      {!won && tries >= 3 && <Tip>{w.hint(BRAKE)}</Tip>}
       <div className="flex flex-wrap gap-3">
         <button type="button" className={`btn ${won ? "btn-ghost" : "btn-primary"}`} disabled={run.state === "go"} onClick={go}>
-          {tries ? "Drive again" : "Drive"}
+          {tries ? w.driveAgain : w.drive}
         </button>
         {won && (
           <button type="button" className="btn btn-primary" onClick={next}>
-            Next: choose the sensors
+            {w.toSensors}
           </button>
         )}
       </div>
@@ -106,20 +109,18 @@ function Parking({ cfg, next }: { cfg: RobotCfg | null; next: () => void }) {
 }
 
 type SensorId = "distance" | "line" | "light" | "heat" | "sound" | "colour";
-const SENSORS: Record<SensorId, { name: string; like: string; icon: React.ReactNode }> = {
-  distance: { name: "Ultrasonic", like: "Measures distance by echo", icon: <path d="M10 18h44v26H10ZM24 31a6 6 0 1 0-.01 0M46 31a6 6 0 1 0-.01 0" /> },
-  line: { name: "Infrared", like: "Tells black from white", icon: <path d="M12 16h40v14H12ZM22 30v8M32 30v12M42 30v8M8 50h48" /> },
-  light: { name: "Light", like: "Feels bright and dark", icon: <path d="M32 22a10 10 0 1 0 .01 0M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M49 15l-4 4M19 45l-4 4" /> },
-  heat: { name: "Temperature", like: "Feels hot and cold", icon: <path d="M28 12a5 5 0 0 1 10 0v24a11 11 0 1 1-10 0ZM33 24v20" /> },
-  sound: { name: "Sound", like: "Hears, like an ear", icon: <path d="M26 12a6 6 0 0 1 12 0v18a6 6 0 0 1-12 0ZM18 28a14 14 0 0 0 28 0M32 42v12M24 54h16" /> },
-  colour: { name: "Colour", like: "Sees red, green and blue", icon: <path d="M25 20a11 11 0 1 0 .01 0M39 20a11 11 0 1 0 .01 0M32 32a11 11 0 1 0 .01 0" /> },
+const ICONS: Record<SensorId, React.ReactNode> = {
+  distance: <path d="M10 18h44v26H10ZM24 31a6 6 0 1 0-.01 0M46 31a6 6 0 1 0-.01 0" />,
+  line: <path d="M12 16h40v14H12ZM22 30v8M32 30v12M42 30v8M8 50h48" />,
+  light: <path d="M32 22a10 10 0 1 0 .01 0M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M49 15l-4 4M19 45l-4 4" />,
+  heat: <path d="M28 12a5 5 0 0 1 10 0v24a11 11 0 1 1-10 0ZM33 24v20" />,
+  sound: <path d="M26 12a6 6 0 0 1 12 0v18a6 6 0 0 1-12 0ZM18 28a14 14 0 0 0 28 0M32 42v12M24 54h16" />,
+  colour: <path d="M25 20a11 11 0 1 0 .01 0M39 20a11 11 0 1 0 .01 0M32 32a11 11 0 1 0 .01 0" />,
 };
-const JOBS: { want: SensorId; other: SensorId[]; job: string; done: string; scene: (ok: boolean) => React.ReactNode }[] = [
+const JOBS: { want: SensorId; other: SensorId[]; scene: (ok: boolean) => React.ReactNode }[] = [
   {
     want: "line",
     other: ["sound", "heat"],
-    job: "Follow the black line to the hospital ward with the medicines.",
-    done: "The infrared sensor sees that black reflects less than white, so the robot stays on the line.",
     scene: (ok) => (
       <>
         <path d="M20 130C110 130 120 60 200 60S300 120 390 120" fill="none" stroke="#000e21" strokeWidth="12" strokeLinecap="round" />
@@ -132,8 +133,6 @@ const JOBS: { want: SensorId; other: SensorId[]; job: string; done: string; scen
   {
     want: "light",
     other: ["distance", "colour"],
-    job: "Switch on the street lamp by itself when it gets dark.",
-    done: "The light sensor notices that it is dark and switches the lamp on. In the morning it switches it off, and energy is saved.",
     scene: (ok) => (
       <>
         <rect width="420" height="150" fill={ok ? "#14213d" : "#26324f"} />
@@ -147,8 +146,6 @@ const JOBS: { want: SensorId; other: SensorId[]; job: string; done: string; scen
   {
     want: "sound",
     other: ["light", "line"],
-    job: "Start dancing when somebody claps.",
-    done: "The sound sensor is a small microphone. It hears the clap and tells the controller.",
     scene: (ok) => (
       <>
         <g className={ok ? "lab-hop" : ""}>
@@ -164,8 +161,6 @@ const JOBS: { want: SensorId; other: SensorId[]; job: string; done: string; scen
   {
     want: "heat",
     other: ["line", "colour"],
-    job: "Warn everybody if the kitchen becomes dangerously hot.",
-    done: "The temperature sensor feels the heat rising and sounds the alarm in time.",
     scene: (ok) => (
       <>
         <path d="M150 130c-34-22-10-46-6-70 18 10 22 24 20 34 8-4 10-12 9-20 22 22 20 46-1 56Z" fill="#ff8a3d" stroke="#000e21" strokeWidth="4" className="lab-flame" />
@@ -177,8 +172,6 @@ const JOBS: { want: SensorId; other: SensorId[]; job: string; done: string; scen
   {
     want: "colour",
     other: ["sound", "heat"],
-    job: "Sort the ripe red tomatoes from the green ones.",
-    done: "The colour sensor measures red, green and blue light, so the robot knows which tomato is ripe.",
     scene: (ok) => (
       <>
         <rect x="20" y="108" width="380" height="12" rx="6" fill="#5a616b" />
@@ -200,6 +193,7 @@ const JOBS: { want: SensorId; other: SensorId[]; job: string; done: string; scen
 ];
 
 function Jobs({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () => void }) {
+  const { t } = useT(), w = t.sense;
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState<SensorId[]>([]);
   const [ok, setOk] = useState(false);
@@ -220,39 +214,39 @@ function Jobs({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () => void }) {
   return (
     <div ref={top} className="grid scroll-mt-24 gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xl font-bold">Choose the right sensor</h3>
+        <h3 className="text-xl font-bold">{w.choose}</h3>
         <p className="readout text-sm text-ink2">
-          Job {i + 1} of {JOBS.length}
+          {w.jobOf(i + 1, JOBS.length)}
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
         <div className="overflow-hidden rounded-3xl bg-mist">
-          <svg viewBox="0 0 420 150" className="block w-full" role="img" aria-label={j.job}>
+          <svg viewBox="0 0 420 150" className="block w-full" role="img" aria-label={w.jobs[i][0]}>
             {j.scene(ok)}
           </svg>
           <div className="flex items-center gap-3 bg-white p-4 ring-1 ring-inset ring-line">
             <Robot cfg={cfg} alive className="w-14 shrink-0" />
-            <p className="text-lg font-semibold leading-snug">{j.job}</p>
+            <p className="text-lg font-semibold leading-snug">{w.jobs[i][0]}</p>
           </div>
         </div>
         <div className="grid content-start gap-2.5">
           {order[i].map((s) => {
-            const x = SENSORS[s], bad = wrong.includes(s), good = ok && s === j.want;
+            const [name, does] = w.sensors[s], bad = wrong.includes(s), good = ok && s === j.want;
             return (
               <button key={s} type="button" disabled={bad || ok} onClick={() => choose(s)} className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition-colors ${good ? "border-go bg-go-soft" : bad ? "border-line opacity-45" : "border-line bg-white hover:border-ink"}`}>
                 <svg viewBox="0 0 64 64" width="46" height="46" fill="none" stroke="#000e21" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 rounded-xl bg-mist" aria-hidden="true">
-                  {x.icon}
+                  {ICONS[s]}
                 </svg>
                 <span>
-                  <b className="block">{x.name} sensor</b>
-                  <span className="text-sm text-ink2">{x.like}</span>
+                  <b className="block">{name}</b>
+                  <span className="text-sm text-ink2">{does}</span>
                 </span>
               </button>
             );
           })}
         </div>
       </div>
-      {ok ? <Tip tone="good">{j.done}</Tip> : last ? <Tip tone="oops">The {SENSORS[last].name.toLowerCase()} sensor: {SENSORS[last].like.toLowerCase()}. That does not help here. Try another one.</Tip> : <Tip>Which sensor does the robot need for this job?</Tip>}
+      {ok ? <Tip tone="good">{w.jobs[i][1]}</Tip> : last ? <Tip tone="oops">{w.notThis(...w.sensors[last])}</Tip> : <Tip>{w.which}</Tip>}
       {ok && (
         <button
           type="button"
@@ -264,7 +258,7 @@ function Jobs({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () => void }) {
             setOk(false);
           }}
         >
-          {i + 1 === JOBS.length ? "Next: five quick questions" : "Next job"}
+          {i + 1 === JOBS.length ? t.ui.toQuiz : w.nextJob}
         </button>
       )}
     </div>

@@ -3,45 +3,50 @@
 import { useState } from "react";
 import { mix, type Q } from "@/lib/lab";
 import { ReadAloud, Tip, play, useTop } from "./kit";
+import { useT } from "./lang";
 
-/** One question with instant feedback. A wrong answer shows the right one and the reason. */
-export function Question({ q, onAnswer, children }: { q: Q; onAnswer: (right: boolean) => void; children?: React.ReactNode }) {
-  const [opts] = useState(() => mix(q.a));
-  const [pick, setPick] = useState<string | null>(null);
-  const right = pick === q.a[0];
+/* Questions and answers are remembered by their number, not their words, so a student can change the language in the
+   middle of a question and carry on. */
+
+/** One question with instant feedback. A wrong answer shows the right one and the reason. Answer 0 is the right one. */
+export function Question({ q: [q, answers, why], onAnswer, children }: { q: Q; onAnswer: (right: boolean) => void; children?: React.ReactNode }) {
+  const { t } = useT();
+  const [opts] = useState(() => mix(answers.map((_, k) => k)));
+  const [pick, setPick] = useState<number | null>(null);
+  const done = pick !== null, right = pick === 0;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h3 className="max-w-[34ch] text-[clamp(1.25rem,1.05rem+0.9vw,1.7rem)] font-bold leading-snug tracking-tight">{q.q}</h3>
-        <ReadAloud text={`${q.q} ${opts.map((o, i) => `${"ABCD"[i]}. ${o}.`).join(" ")}`} />
+        <h3 className="max-w-[34ch] text-[clamp(1.25rem,1.05rem+0.9vw,1.7rem)] font-bold leading-snug tracking-tight">{q}</h3>
+        <ReadAloud text={`${q} ${opts.map((k, i) => t.ui.option(t.ui.letters[i], answers[k])).join(" ")}`} />
       </div>
       <div className="grid gap-2.5">
-        {opts.map((o, i) => {
-          const good = pick && o === q.a[0], bad = pick === o && !good;
+        {opts.map((k, i) => {
+          const good = done && k === 0, bad = pick === k && !good;
           return (
             <button
-              key={o}
+              key={k}
               type="button"
-              data-opt={o === q.a[0] ? "right" : "other"}
-              disabled={!!pick}
+              data-opt={k === 0 ? "right" : "other"}
+              disabled={done}
               onClick={() => {
-                setPick(o);
-                play(o === q.a[0] ? "good" : "oops");
-                onAnswer(o === q.a[0]);
+                setPick(k);
+                play(k === 0 ? "good" : "oops");
+                onAnswer(k === 0);
               }}
-              className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-medium transition-colors ${good ? "border-go bg-go-soft" : bad ? "border-[#f0a43a] bg-[#fff4e5]" : pick ? "border-line text-ink2" : "border-line bg-white hover:border-ink"}`}
+              className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-lg font-medium leading-snug transition-colors ${good ? "border-go bg-go-soft" : bad ? "border-[#f0a43a] bg-[#fff4e5]" : done ? "border-line text-ink2" : "border-line bg-white hover:border-ink"}`}
             >
-              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${good ? "bg-go text-white" : "bg-mist"}`}>{good ? "✓" : "ABCD"[i]}</span>
-              {o}
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${good ? "bg-go text-white" : "bg-mist"}`}>{good ? "✓" : t.ui.letters[i]}</span>
+              {answers[k]}
             </button>
           );
         })}
       </div>
-      {pick && (
+      {done && (
         <div className="grid gap-3" role="status">
           <Tip tone={right ? "good" : "oops"}>
-            <b>{right ? "Right!" : "Good try. Now you know:"}</b> {!right && <>the answer is &ldquo;{q.a[0]}&rdquo;. </>}
-            {q.why}
+            <b>{right ? t.ui.right : t.ui.goodTry}</b> {!right && `${t.ui.answerIs(answers[0])} `}
+            {why}
           </Tip>
           {children}
         </div>
@@ -52,7 +57,8 @@ export function Question({ q, onAnswer, children }: { q: Q; onAnswer: (right: bo
 
 /** Five questions. The ones missed come back once more at the end, so everybody leaves knowing the answers. */
 export default function Quiz({ bank, onDone }: { bank: Q[]; onDone: (right: number, asked: number) => void }) {
-  const [list, setList] = useState<Q[]>(() => mix(bank).slice(0, 5));
+  const { t } = useT();
+  const [list, setList] = useState<number[]>(() => mix(bank.map((_, k) => k)).slice(0, 5));
   const [i, setI] = useState(0);
   const [right, setRight] = useState(0);
   const [answered, setAnswered] = useState(false);
@@ -66,11 +72,11 @@ export default function Quiz({ bank, onDone }: { bank: Q[]; onDone: (right: numb
             <span key={k} className={`h-2 flex-1 rounded-full ${k < i || (k === i && answered) ? "bg-go" : k === i ? "bg-sun" : "bg-line"}`} />
           ))}
         </div>
-        <p className="mt-2 text-sm font-semibold text-ink2">{again ? "Once more, to remember it" : `Question ${i + 1} of 5`}</p>
+        <p className="mt-2 text-sm font-semibold text-ink2">{again ? t.ui.onceMore : t.ui.question(i + 1)}</p>
       </div>
       <Question
         key={i}
-        q={list[i]}
+        q={bank[list[i]]}
         onAnswer={(ok) => {
           setAnswered(true);
           if (again) return;
@@ -87,7 +93,7 @@ export default function Quiz({ bank, onDone }: { bank: Q[]; onDone: (right: numb
             setAnswered(false);
           }}
         >
-          {i + 1 >= list.length ? "Get my badge" : "Next"}
+          {i + 1 >= list.length ? t.ui.getBadge : t.ui.next}
         </button>
       </Question>
     </div>

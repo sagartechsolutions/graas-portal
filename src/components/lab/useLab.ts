@@ -4,8 +4,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { browserClient } from "@/lib/browser";
 import type { Lab, RobotCfg, SeriesId } from "@/lib/lab";
+import type { LabPack } from "@/lib/lab-lang/en";
 
-const OFFLINE = "Could not save just now. Check your internet and try again.";
+const OFFLINE = "offline";
+/** What to tell the student. The usual reason, no internet, is in their language; a reason from the database is shown as it is. */
+export const saveError = (e: string, t: LabPack) => (e === OFFLINE ? t.ui.offline : e);
 
 /** The student's Robo Lab record: which series are done, their robot, the question of the day. */
 export function useLab(on: boolean) {

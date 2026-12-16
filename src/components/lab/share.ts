@@ -1,8 +1,9 @@
 import type { RobotCfg } from "@/lib/lab";
+import type { LabPack } from "@/lib/lab-lang/en";
 
 /* A picture of the student's robot to show friends: the robot, its name and the GRAAS address. It never carries the
    student's own name, class, school or member number. */
-export async function shareRobot(svg: SVGSVGElement, r: RobotCfg): Promise<"shared" | "saved" | "failed"> {
+export async function shareRobot(svg: SVGSVGElement, r: RobotCfg, w: LabPack["ui"]): Promise<"shared" | "saved" | "failed"> {
   try {
     const copy = svg.cloneNode(true) as SVGSVGElement;
     copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
@@ -23,12 +24,12 @@ export async function shareRobot(svg: SVGSVGElement, r: RobotCfg): Promise<"shar
     for (let i = 0; i <= 1350; i += 54) g.strokeRect(-10, i, 1100, 0.01);
     g.fillStyle = "#000e21";
     g.textAlign = "center";
-    const font = getComputedStyle(document.body).fontFamily;
+    const font = getComputedStyle(svg).fontFamily; // the letters of the chosen language
     g.font = `700 76px ${font}`;
-    g.fillText(r.name ? `Meet ${r.name}` : "Meet my robot", 540, 150, 960);
+    g.fillText(r.name ? w.pictureTitle(r.name) : w.pictureNoName, 540, 150, 960);
     g.font = `500 38px ${font}`;
     g.fillStyle = "#4a515c";
-    g.fillText("I built this robot in the GRAAS Robo Lab", 540, 212, 960);
+    g.fillText(w.pictureText, 540, 212, 960);
     g.drawImage(img, 190, 260, 700, 787);
     g.fillStyle = "#02ae3e";
     g.fillRect(0, 1140, 1080, 14);
@@ -44,7 +45,7 @@ export async function shareRobot(svg: SVGSVGElement, r: RobotCfg): Promise<"shar
     const file = new File([blob], "my-robot.png", { type: "image/png" });
     if (navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], text: "I built a robot in the GRAAS Robo Lab! graas.org.in" });
+        await navigator.share({ files: [file], text: w.shareText });
         return "shared";
       } catch (e) {
         if ((e as Error).name === "AbortError") return "shared";

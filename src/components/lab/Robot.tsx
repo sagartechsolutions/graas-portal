@@ -10,13 +10,13 @@ const GO = "#02ae3e";
 const S = { stroke: INK, strokeWidth: 4, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
 
 export type PartId = "antenna" | "head" | "brain" | "battery" | "arms" | "base";
-export const PARTS: { id: PartId; name: string; job: string; box: [number, number, number, number]; slots: [number, number, number, number][] }[] = [
-  { id: "battery", name: "Battery", job: "Gives power to every part.", box: [84, 180, 72, 28], slots: [[82, 180, 76, 27]] },
-  { id: "brain", name: "Controller", job: "The brain. It runs the program.", box: [84, 144, 72, 34], slots: [[82, 144, 76, 32]] },
-  { id: "head", name: "Sensors", job: "Eyes and ears. They notice things.", box: [48, 40, 144, 88], slots: [[52, 42, 136, 84]] },
-  { id: "arms", name: "Arms and grippers", job: "Hold, lift and carry.", box: [12, 100, 216, 112], slots: [[14, 140, 50, 70], [177, 132, 50, 46]] },
-  { id: "base", name: "Motors and wheels", job: "Make the robot move.", box: [58, 208, 124, 54], slots: [[60, 212, 120, 48]] },
-  { id: "antenna", name: "Antenna", job: "Talks to other devices without wires.", box: [100, 2, 40, 48], slots: [[98, 4, 44, 38]] },
+export const PARTS: { id: PartId; box: [number, number, number, number]; slots: [number, number, number, number][] }[] = [
+  { id: "battery", box: [84, 180, 72, 28], slots: [[82, 180, 76, 27]] },
+  { id: "brain", box: [84, 144, 72, 34], slots: [[82, 144, 76, 32]] },
+  { id: "head", box: [48, 40, 144, 88], slots: [[52, 42, 136, 84]] },
+  { id: "arms", box: [12, 100, 216, 112], slots: [[14, 140, 50, 70], [177, 132, 50, 46]] },
+  { id: "base", box: [58, 208, 124, 54], slots: [[60, 212, 120, 48]] },
+  { id: "antenna", box: [100, 2, 40, 48], slots: [[98, 4, 44, 38]] },
 ];
 
 function Head({ c, kind }: { c: { main: string; soft: string }; kind: RobotCfg["head"] }) {

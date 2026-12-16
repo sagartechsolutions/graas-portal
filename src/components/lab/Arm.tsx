@@ -2,8 +2,10 @@
 
 import { useRef, useState } from "react";
 import type { RobotCfg } from "@/lib/lab";
+import type { LabPack } from "@/lib/lab-lang/en";
 import Robot from "./Robot";
 import { Tip, play } from "./kit";
+import { useT } from "./lang";
 
 /** Series 5. A two-joint arm. Move the joints with the sliders, or drag the gripper and the arm follows. */
 
@@ -22,19 +24,21 @@ function reach(x: number, y: number) {
   const left = dx < 0;
   return { s: clamp(Math.round(left ? dir + inA : dir - inA), -90, 90), e: clamp(Math.round(left ? -bend : bend), -150, 150) };
 }
+// Medicines, books and seeds, in the order of the words in the language files.
 const BOXES = [
-  { from: 78, to: 452, color: "#2b7fff", name: "Medicines" },
-  { from: 130, to: 500, color: "#f2559c", name: "Books" },
-  { from: 182, to: 548, color: "#02ae3e", name: "Seeds" },
+  { from: 78, to: 452, color: "#2b7fff" },
+  { from: 130, to: 500, color: "#f2559c" },
+  { from: 182, to: 548, color: "#02ae3e" },
 ];
 const W = 40;
 const TOP = FLOOR - W; // the gripper holds a box at the middle of its top side
 
 export default function Arm({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () => void }) {
+  const { t: words } = useT(), w = words.arm;
   const [j, setJ] = useState({ s: -20, e: 70 });
   const [i, setI] = useState(0); // which box is next
   const [held, setHeld] = useState(false);
-  const [tip, setTip] = useState<{ tone: "info" | "good" | "oops"; t: string }>({ tone: "info", t: "Drag the green gripper to the blue box, or use the two sliders. Then press Grab." });
+  const [tip, setTip] = useState<{ tone: "info" | "good" | "oops"; say: (w: LabPack["arm"]) => string }>({ tone: "info", say: (x) => x.intro });
   const svg = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
   const h = hand(j.s, j.e), e = elbow(j.s);
@@ -58,19 +62,19 @@ export default function Arm({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () 
     if (!goal) return;
     if (!near) {
       play("oops");
-      return setTip({ tone: "oops", t: held ? "Not yet. Move the box over the dashed place on the pallet." : "The gripper is not on the box yet. Move it until the ring turns green." });
+      return setTip({ tone: "oops", say: held ? (x) => x.notPlace : (x) => x.notBox });
     }
     play("snap");
     if (!held) {
       setHeld(true);
-      setTip({ tone: "good", t: `Got it! Now carry the ${box.name.toLowerCase()} to the dashed place on the pallet.` });
+      setTip({ tone: "good", say: (x) => x.got[i] });
     } else {
       setHeld(false);
       setI(i + 1);
       if (i + 1 === BOXES.length) {
         play("win");
-        setTip({ tone: "good", t: "All three boxes are loaded. You worked like a real robot operator!" });
-      } else setTip({ tone: "good", t: `Well placed. Next: the box with ${BOXES[i + 1].name.toLowerCase()}.` });
+        setTip({ tone: "good", say: (x) => x.done });
+      } else setTip({ tone: "good", say: (x) => x.placed[i] });
     }
   }
   const limb = (a: { x: number; y: number }, b: { x: number; y: number }, w: number) => (
@@ -82,23 +86,23 @@ export default function Arm({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xl font-bold">Load the pallet</h3>
+        <h3 className="text-xl font-bold">{w.title}</h3>
         <p className="readout text-sm text-ink2">
-          {Math.min(i, 3)} of {BOXES.length} boxes loaded
+          {w.loaded(Math.min(i, 3), BOXES.length)}
         </p>
       </div>
       <div className="lab-blueprint mx-auto w-full overflow-hidden rounded-3xl" style={{ maxWidth: "min(52rem, 96svh)" }}>
-        <svg ref={svg} viewBox="0 0 620 372" className="block w-full touch-none select-none" onPointerMove={follow} onPointerUp={() => (dragging.current = false)} onPointerCancel={() => (dragging.current = false)} role="img" aria-label="Robot arm between a shelf of boxes and a pallet">
+        <svg ref={svg} viewBox="0 0 620 372" className="block w-full touch-none select-none" onPointerMove={follow} onPointerUp={() => (dragging.current = false)} onPointerCancel={() => (dragging.current = false)} role="img" aria-label={w.picture}>
           <rect x="0" y={FLOOR} width="620" height="32" fill="#5a616b" />
           <path d="M0 340H620" stroke="#000e21" strokeWidth="4" />
           <rect x="422" y="332" width="156" height="12" rx="3" fill="#c98a4a" stroke="#000e21" strokeWidth="3" />
-          <text x="130" y="363" textAnchor="middle" fontSize="15" fontWeight="600" fill="#fff">Boxes</text>
-          <text x="500" y="363" textAnchor="middle" fontSize="15" fontWeight="600" fill="#fff">Pallet</text>
+          <text x="130" y="363" textAnchor="middle" fontSize="15" fontWeight="600" fill="#fff">{w.boxes}</text>
+          <text x="500" y="363" textAnchor="middle" fontSize="15" fontWeight="600" fill="#fff">{w.pallet}</text>
           {BOXES.map((b, k) => {
             const inHand = k === i && held, placed = k < i;
             const x = inHand ? h.x : placed ? b.to : b.from, y = inHand ? h.y : TOP;
             return (
-              <g key={b.name}>
+              <g key={k}>
                 {k >= i && <rect x={b.to - W / 2} y={TOP} width={W} height={W} rx="5" fill="none" stroke={k === i ? "#000e21" : "#b7babf"} strokeWidth="2.5" strokeDasharray="6 5" />}
                 <g transform={`translate(${x - W / 2} ${y})`}>
                   <rect width={W} height={W} rx="5" fill={b.color} stroke="#000e21" strokeWidth="3.5" />
@@ -135,32 +139,32 @@ export default function Arm({ cfg, onDone }: { cfg: RobotCfg | null; onDone: () 
       {done ? (
         <div className="flex items-center gap-4">
           <Robot cfg={cfg} alive dance className="w-20 shrink-0" />
-          <Tip tone="good">{tip.t}</Tip>
+          <Tip tone="good">{tip.say(w)}</Tip>
         </div>
       ) : (
         // The ring and the words always say the same.
-        <Tip tone={near ? "good" : tip.tone}>{near ? (held ? `Right over the place. Press Let go.` : `The gripper is on the box. Press Grab.`) : tip.t}</Tip>
+        <Tip tone={near ? "good" : tip.tone}>{near ? (held ? w.nearPlace : w.nearBox) : tip.say(w)}</Tip>
       )}
       {done ? (
         <button type="button" className="btn btn-primary justify-self-start" onClick={onDone}>
-          Next: five quick questions
+          {words.ui.toQuiz}
         </button>
       ) : (
         <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <label className="grid gap-2 font-semibold">
             <span className="flex items-center gap-2">
-              <i className="h-4 w-4 rounded-full border-2 border-ink bg-sun" /> Shoulder <span className="readout text-ink2">{j.s}°</span>
+              <i className="h-4 w-4 rounded-full border-2 border-ink bg-sun" /> {w.shoulder} <span className="readout text-ink2">{j.s}°</span>
             </span>
             <input type="range" min={-90} max={90} value={j.s} onChange={(x) => move({ ...j, s: Number(x.target.value) })} className="lab-range" />
           </label>
           <label className="grid gap-2 font-semibold">
             <span className="flex items-center gap-2">
-              <i className="h-4 w-4 rounded-full border-2 border-ink bg-[#2b7fff]" /> Elbow <span className="readout text-ink2">{j.e}°</span>
+              <i className="h-4 w-4 rounded-full border-2 border-ink bg-[#2b7fff]" /> {w.elbow} <span className="readout text-ink2">{j.e}°</span>
             </span>
             <input type="range" min={-150} max={150} value={j.e} onChange={(x) => move({ ...j, e: Number(x.target.value) })} className="lab-range" />
           </label>
           <button type="button" className={`btn btn-primary ${near ? "lab-pulse" : ""}`} onClick={grip}>
-            {held ? "Let go" : "Grab"}
+            {held ? w.letGo : w.grab}
           </button>
         </div>
       )}

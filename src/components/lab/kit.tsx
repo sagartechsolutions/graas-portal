@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "@/components/ui/Icon";
 import { SERIES, type SeriesId } from "@/lib/lab";
+import { LANGS, type LangId } from "@/lib/lab-lang/card";
+import { useT } from "./lang";
 
 /* Small shared pieces of the Robo Lab: sounds, reading aloud, confetti, badges. */
 
@@ -59,12 +61,13 @@ export function play(t: Tone) {
   }
 }
 export function SoundButton() {
+  const { t } = useT();
   const [on, setOn] = useState(soundOn);
   return (
     <button
       type="button"
       aria-pressed={on}
-      aria-label={`Sound ${on ? "on" : "off"}`}
+      aria-label={t.ui.sound(on)}
       onClick={() => {
         try {
           localStorage.setItem(KEY, on ? "off" : "on");
@@ -74,41 +77,57 @@ export function SoundButton() {
         setOn(!on);
         if (!on) play("snap");
       }}
-      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-3 text-sm font-semibold sm:px-4"
     >
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" />
         {on ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="m16 9.5 5 5M21 9.5l-5 5" />}
       </svg>
-      <span className="hidden sm:inline">Sound {on ? "on" : "off"}</span>
+      <span className="hidden sm:inline">{t.ui.sound(on)}</span>
     </button>
   );
 }
 
-/** Reads a text aloud with the device's own voice: for small children and anyone who finds reading hard. */
-export function ReadAloud({ text, label = "Read aloud" }: { text: string; label?: string }) {
+/** The device's own voice for a language. undefined: this device has none. */
+function voiceFor(lang: LangId) {
+  const all = window.speechSynthesis.getVoices().map((v) => ({ v, code: v.lang.replace("_", "-").toLowerCase() }));
+  for (const want of LANGS[lang].voices) {
+    const hit = all.find((x) => (want.length > 2 ? x.code === want : x.code.startsWith(want)));
+    if (hit) return hit.v;
+  }
+}
+
+/** Reads a text aloud with the device's own voice: for small children and anyone who finds reading hard. Without a voice
+    for the language there is no button, because an English voice cannot read Marathi or Hindi. */
+export function ReadAloud({ text }: { text: string }) {
+  const { t, lang } = useT();
   const [can, setCan] = useState(false);
   useEffect(() => {
-    const t = window.setTimeout(() => setCan("speechSynthesis" in window), 0);
+    if (!("speechSynthesis" in window)) return;
+    const s = window.speechSynthesis, look = () => setCan(lang === "en" || !!voiceFor(lang));
+    const now = window.setTimeout(look, 0);
+    s.addEventListener?.("voiceschanged", look); // some phones name their voices a moment later
     return () => {
-      window.clearTimeout(t);
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      window.clearTimeout(now);
+      s.removeEventListener?.("voiceschanged", look);
+      s.cancel();
     };
-  }, [text]);
+  }, [text, lang]);
   if (!can) return null;
   return (
     <button
       type="button"
       onClick={() => {
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = "en-IN";
+        const u = new SpeechSynthesisUtterance(text), v = voiceFor(lang);
+        if (v) u.voice = v;
+        u.lang = v?.lang.replace("_", "-") ?? "en-IN";
         u.rate = 0.92;
         window.speechSynthesis.speak(u);
       }}
       className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-mist px-3.5 text-sm font-semibold text-ink2"
     >
-      <Icon name="mic" size={16} /> {label}
+      <Icon name="mic" size={16} /> {t.ui.read}
     </button>
   );
 }
@@ -133,14 +152,14 @@ const MARKS: Record<SeriesId, ReactNode> = {
   arm: <path d="M28 72h26M41 72V56l17-20 13 9M41 56a3 3 0 1 0-.01 0M58 36a3 3 0 1 0-.01 0M71 45v8M66 53v7M76 53v7" />,
 };
 /** A series badge: full colour when earned, a quiet outline before. */
-export function Badge({ id, earned, size = 84, className = "" }: { id: SeriesId; earned: boolean; size?: number; className?: string }) {
+export function Badge({ id, earned, lang, size = 84, className = "" }: { id: SeriesId; earned: boolean; lang: LangId; size?: number; className?: string }) {
   const s = SERIES.find((x) => x.id === id)!;
   const edge = Array.from({ length: 12 }, (_, i) => {
     const a = (i / 12) * Math.PI * 2 - Math.PI / 2, b = ((i + 0.5) / 12) * Math.PI * 2 - Math.PI / 2;
     return `${(50 + 47 * Math.cos(a)).toFixed(1)} ${(50 + 47 * Math.sin(a)).toFixed(1)} ${(50 + 41 * Math.cos(b)).toFixed(1)} ${(50 + 41 * Math.sin(b)).toFixed(1)}`;
   }).join(" ");
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className={className} role="img" aria-label={`${s.badge}${earned ? ", earned" : ", not earned yet"}`}>
+    <svg viewBox="0 0 100 100" width={size} height={size} className={className} role="img" aria-label={LANGS[lang].badgeState(LANGS[lang].badges[id], earned)}>
       <polygon points={edge} fill={earned ? s.color : "#fff"} stroke={earned ? "#000e21" : "#c9ced6"} strokeWidth="2.5" strokeLinejoin="round" strokeDasharray={earned ? undefined : "4 4"} />
       <circle cx="50" cy="50" r="33" fill="#fff" stroke={earned ? "#000e21" : "#e2e4e9"} strokeWidth="2.5" />
       <g fill="none" stroke={earned ? "#000e21" : "#b7babf"} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
