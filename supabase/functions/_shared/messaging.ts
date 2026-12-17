@@ -205,7 +205,7 @@ ${top.kicker ? `<tr><td style="padding:26px 26px 0"><p style="margin:0;font-size
 const NEWS = ["broadcast", "weekly_member", "weekly_chapter", "profile_reminder", "event_invite"];
 function footerFor(t: Template) {
   if (t.audience === "staff") return "Staff alert from the GRAAS website. Change where alerts go in Admin, under Messages.";
-  if (t.event === "broadcast") return "You get GRAAS news because you have an account with us. To stop it, switch off News and updates in your account.";
+  if (t.event === "broadcast") return "You get GRAAS news because you have an account with us.";
   if (t.event === "weekly_chapter") return "You get this weekly email because you coordinate a GRAAS chapter.";
   if (t.event === "weekly_member") return "You get this weekly email because you are a GRAAS member.";
   if (t.event === "profile_reminder") return "You get this reminder because your GRAAS profile is not complete yet.";
