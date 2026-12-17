@@ -180,7 +180,7 @@ insert into private.week_questions (id, who, question, options, answer, reason) 
 (117, 'school', 'In farming, which sensor helps to save water?', array['Line sensor', 'Soil moisture sensor', 'Sound sensor'], 2, 'The system waters the field only when the soil is dry, so no water is wasted.'),
 (118, 'school', 'Two bulbs are connected in parallel and one fails. What happens to the other?', array['It explodes', 'It also goes off', 'It keeps glowing'], 3, 'Each bulb has its own path in a parallel circuit. House wiring is parallel for this reason.'),
 (119, 'school', 'What does a variable do in a program?', array['Stores a value that can change', 'Makes the program run faster', 'Deletes errors'], 1, 'For example, speed = 5 stores the number 5. The program can read it and change it later.'),
-(120, 'school', 'What is it called when a computer works out the joint angles needed to reach a point?', array['Inverse kinematics', 'Photosynthesis', 'Evaporation'], 1, 'In this game, when you drag the gripper, the arm solves inverse kinematics to follow your finger.')
+(120, 'school', 'What is it called when a computer works out the joint angles needed to reach a point?', array['Inverse kinematics', 'Photosynthesis', 'Evaporation'], 1, 'Inverse kinematics goes from the point to the joint angles. A robot arm does this every time it reaches for something.')
 on conflict (id) do nothing;
 
 create or replace function private.week_question_row(p_school boolean) returns private.week_questions
@@ -399,6 +399,15 @@ language sql immutable set search_path = '' as $$
                                       case when w = upper(w) or w = lower(w) then initcap(w) else w end)), ''), 'there')
   from (select n, split_part(btrim(regexp_replace(n, '^((dr|prof|mr|mrs|ms|er|adv|shri|smt|ca)(\.\s*|\s+))+', '', 'i')), ' ', 1) as w
         from (select btrim(coalesce(p_name, '')) as n) a) x
+$$;
+
+/* Students uploaded by a chapter are often listed surname first, so they are greeted by their full name. */
+create or replace function private.greet(p_user uuid, p_name text) returns text
+language sql stable security definer set search_path = '' as $$
+  select case when n <> '' and exists (select 1 from public.chapter_members r where r.user_id = p_user)
+              then case when n = upper(n) or n = lower(n) then initcap(n) else n end
+              else private.hello_name(p_name) end
+  from (select btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')) as n) x
 $$;
 
 create or replace function private.person_type(p_user uuid) returns text
@@ -748,7 +757,7 @@ begin
     loop
       begin
         v := private.weekly_member(r.user_id);
-        if v is not null then w := w + private.enqueue(r.user_id, 'weekly_member', v || jsonb_build_object('name', private.hello_name(r.full_name)), 'weekly:' || t || ':' || r.user_id); end if;
+        if v is not null then w := w + private.enqueue(r.user_id, 'weekly_member', v || jsonb_build_object('name', private.greet(r.user_id, r.full_name)), 'weekly:' || t || ':' || r.user_id); end if;
       exception when others then bad := bad + 1; raise warning 'weekly_member %: %', r.user_id, sqlerrm;
       end;
     end loop;
@@ -767,7 +776,7 @@ begin
         where x.user_id = r.user_id and x.event = 'profile_reminder' and x.status <> 'skipped' and x.dedupe_key is not null;
         continue when n >= 3 or (n > 0 and t - l < (array[7, 14])[n]);
         v := private.reminder_vars(r.user_id, n + 1);
-        if v is not null then m := m + private.enqueue(r.user_id, 'profile_reminder', v || jsonb_build_object('name', private.hello_name(r.full_name)), 'profile:' || r.user_id || ':' || (n + 1)); end if;
+        if v is not null then m := m + private.enqueue(r.user_id, 'profile_reminder', v || jsonb_build_object('name', private.greet(r.user_id, r.full_name)), 'profile:' || r.user_id || ':' || (n + 1)); end if;
       exception when others then bad := bad + 1; raise warning 'profile_reminder %: %', r.user_id, sqlerrm;
       end;
     end loop;
@@ -959,7 +968,7 @@ begin
   if private.event_promo_block(e) is not null then return private.err(null, private.event_promo_block(e)); end if;
   v := private.event_invite_vars(e, p_note);
   for r in select * from private.event_invitees(e) i where p_who = 'all' or i.who = p_who loop
-    n := n + private.enqueue(r.user_id, 'event_invite', v || jsonb_build_object('name', private.hello_name(r.full_name)), 'evinv:' || e.id || ':' || r.user_id);
+    n := n + private.enqueue(r.user_id, 'event_invite', v || jsonb_build_object('name', private.greet(r.user_id, r.full_name)), 'evinv:' || e.id || ':' || r.user_id);
   end loop;
   if n = 0 then return private.err(null, 'There is nobody new to invite. Everyone who can attend is registered or was invited before.'); end if;
   insert into private.event_promos (event_id, sent_at, by_staff) values (e.id, now(), (select auth.uid()))
