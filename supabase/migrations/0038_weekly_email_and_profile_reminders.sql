@@ -1,13 +1,19 @@
--- 0038 Weekly email for members and chapter coordinators, and reminders to complete the profile.
+-- 0038 Weekly email for members and chapter coordinators, reminders to complete the profile, and event invitations
+--      that staff send by hand.
 --
 -- * Every morning at 10:00 (India) `private.run_engage()` runs. On the chosen weekday it queues one weekly email for each
 --   active member and each coordinator of an approved chapter. Every day it queues the profile reminders that are due:
---   1, 3, 7 and 14 days apart, four at most, and only while something is missing.
+--   the day after joining, then 7 and 14 days later, three at most, and only while something is missing. Together that is
+--   at most two automatic emails a week for one person.
+-- * Nobody is asked to do what they have already done, and a feature is shown to a person only once.
+-- * Events and webinars are never promoted automatically. Staff press "Tell members" on an approved event: an invitation
+--   now, a place in the next weekly email, or both. People who are registered, or cannot attend, are left out.
+-- * A robotics question opens each weekly email; the answer is on the website (/question), no sign-in needed.
 -- * These emails share Brevo's daily limit with sign-in codes and receipts. `private.news_room()` holds them back so that
 --   codes and receipts always have room; what does not fit goes out the next day.
 -- * Every one of these emails carries a personal link that stops them (`news_stop`). Codes, receipts and account notices
 --   are not affected.
--- * Nothing is sent until the two switches are turned on in Admin (Messages, Weekly email and reminders).
+-- * Nothing automatic is sent until the two switches are turned on in Admin (Messages, Weekly email and reminders).
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 1. Settings, stop links and the features shown one at a time
@@ -113,16 +119,124 @@ insert into private.spotlights (k, who, sort, title, body, label, link) values
  'Get my invite link', 'https://graas.org.in/chapter?tab=invite')
 on conflict (k) do nothing;
 
+-- The question of the week. Everyone in a group gets the same one, so chapters can talk about it.
+create table if not exists private.week_questions (
+  id int primary key,
+  who text not null check (who in ('member', 'school')),
+  question text not null,
+  options text[] not null,
+  answer int not null,
+  reason text not null,
+  check (answer between 1 and cardinality(options))
+);
+alter table private.week_questions enable row level security;
+insert into private.week_questions (id, who, question, options, answer, reason) values
+(1, 'member', 'Why is an emergency stop contact wired normally closed?', array['It is easier to press', 'It makes the PLC faster', 'A broken wire then stops the machine', 'It uses less copper'], 3, 'Loss of signal means stop. That is the fail-safe choice.'),
+(2, 'member', 'Which sensor should detect a steel bracket 4 mm away in an oily machine?', array['Microphone', 'Colour camera', 'Inductive proximity sensor', 'Ultrasonic sensor'], 3, 'Inductive sensors react to metal and are not bothered by oil or dust.'),
+(3, 'member', 'What is the usual order of a PLC scan?', array['Run program, read inputs, stop', 'Write outputs, read inputs, run program', 'Read outputs, write inputs, run program', 'Read inputs, run program, write outputs'], 4, 'The program works on a snapshot of the inputs taken at the start of the scan.'),
+(4, 'member', 'A motor gives 2 Nm at 3,000 rpm through an ideal 10 to 1 gearbox. What comes out?', array['2 Nm at 300 rpm', '0.2 Nm at 30,000 rpm', '20 Nm at 3,000 rpm', '20 Nm at 300 rpm'], 4, 'Torque rises and speed falls by the same ratio. The power stays the same.'),
+(5, 'member', 'In ROS 2, which one suits a camera that sends images all the time?', array['A launch file', 'A service', 'A parameter', 'A topic'], 4, 'Topics carry continuous streams from publishers to subscribers.'),
+(6, 'member', 'You know all joint angles and want the tool position. What do you compute?', array['Path planning', 'Forward kinematics', 'Jacobian inverse', 'Inverse kinematics'], 2, 'Forward kinematics goes from joint values to tool pose and gives exactly one answer.'),
+(7, 'member', 'You must sense water level through the wall of a plastic tank. Which sensor fits?', array['Inductive sensor', 'Thermocouple', 'Capacitive sensor', 'Limit switch'], 3, 'A capacitive sensor reacts to the change caused by the water behind a thin plastic wall.'),
+(8, 'member', 'How many degrees of freedom does an arm need to reach any position and any orientation in its workspace?', array['Six', 'Three', 'Two', 'Four'], 1, 'Three set the position and three set the orientation of the tool.'),
+(9, 'member', 'A stepper motor has a 1.8 degree step. How many full steps make one turn?', array['200', '100', '360', '180'], 1, '360 divided by 1.8 is 200.'),
+(10, 'member', 'Which ROS 2 feature suits "drive to the kitchen" with progress and the option to cancel?', array['A parameter', 'A package', 'An action', 'A topic'], 3, 'Actions are for long tasks. They give feedback and can be cancelled.'),
+(11, 'member', 'A robot with a payload rating of 10 kg carries a 3 kg gripper. What is the heaviest part it should lift?', array['7 kg', '13 kg', '3 kg', '10 kg'], 1, 'The payload rating includes everything mounted on the flange, so the gripper counts.'),
+(12, 'member', 'After a power cut a machine must know its position without homing. Which encoder do you choose?', array['Reed switch', 'Absolute encoder', 'Tachogenerator', 'Incremental encoder'], 2, 'An absolute encoder has a unique code for every position.'),
+(13, 'member', 'A sensor pulse lasts 2 ms and the PLC scan is 10 ms. What can happen?', array['The sensor will burn', 'The PLC may miss the pulse', 'The output turns on by itself', 'The PLC will always see it twice'], 2, 'Use a fast counter, an interrupt input or a pulse stretcher.'),
+(14, 'member', 'A four-pole induction motor runs on 50 Hz. What is its synchronous speed?', array['3,000 rpm', '1,000 rpm', '750 rpm', '1,500 rpm'], 4, 'Synchronous speed is 120 times the frequency divided by the number of poles.'),
+(15, 'member', 'What does SLAM do?', array['Builds a map and finds the robot''s position on it together', 'Charges the battery', 'Stores videos in the cloud', 'Makes motors run silently'], 1, 'It stands for simultaneous localisation and mapping.'),
+(16, 'member', 'Which robot type is best known for very fast pick and place of light items?', array['Gantry robot', 'Cylindrical robot', 'Delta (parallel) robot', 'Six-axis welding robot'], 3, 'Its motors sit on the fixed base, so the moving arms are light and quick.'),
+(17, 'member', 'An incremental encoder gives 1,000 pulses per turn and is read in x4 (quadrature) mode. How many counts per turn?', array['250', '1,000', '2,000', '4,000'], 4, 'Counting both edges of both channels gives four counts for each pulse.'),
+(18, 'member', 'Which standard defines PLC programming languages such as ladder and structured text?', array['ISO 9001', 'ISO 14001', 'IEC 61131-3', 'IEEE 802.11'], 3, 'Part 3 of IEC 61131 is about programming languages.'),
+(19, 'member', 'How does a VFD change the speed of an induction motor?', array['By heating the rotor', 'By changing the supply frequency, with the voltage', 'By adding a gearbox', 'By changing the number of poles'], 2, 'Keeping voltage and frequency in proportion keeps the magnetic flux steady.'),
+(20, 'member', 'Why does wheel odometry drift?', array['Small errors, such as wheel slip, add up over distance', 'The battery is full', 'Wheels get heavier', 'The map is too large'], 1, 'Nothing in odometry alone corrects the error, so it only grows.'),
+(21, 'member', 'What happens near a singularity?', array['The gripper opens', 'The payload doubles', 'A small tool movement may need very high joint speed', 'The robot loses power'], 3, 'Two axes line up, one direction of motion is lost, and joint speeds can shoot up.'),
+(22, 'member', 'About how large is one step of a 12-bit input over 0 to 10 V?', array['24 mV', '0.24 V', '10 mV', '2.4 mV'], 4, '10 V divided by 4,096 steps is about 2.44 mV.'),
+(23, 'member', 'What is the main job of SCADA?', array['Design mechanical parts', 'Collect data, show it and supervise many machines across a site', 'Replace every sensor', 'Drive a single motor'], 2, 'Real-time control stays in the PLC. SCADA supervises.'),
+(24, 'member', 'About how much force does a 50 mm cylinder give at 6 bar (0.6 MPa) while pushing?', array['118 N', '1,180 N', '11,800 N', '300 N'], 2, 'Area is about 1,963 square mm. Multiplied by 0.6 N per square mm, it is about 1,180 N.'),
+(25, 'member', 'Which sensors are often joined in a Kalman filter for a mobile robot?', array['Wheel encoders and an IMU', 'A lamp and a buzzer', 'Two batteries', 'A printer and a keyboard'], 1, 'Each covers the weakness of the other, which gives a better estimate than either alone.'),
+(26, 'member', 'SCARA robots are stiff in the vertical direction and compliant in the horizontal plane. Which job suits them best?', array['Inserting parts straight down on a flat assembly line', 'Welding a car body from all sides', 'Painting a curved hull', 'Walking on stairs'], 1, 'That mix lets the part find its hole sideways while the robot pushes firmly down.'),
+(27, 'member', 'Which lighting gives the cleanest outline to measure the diameter of a ring?', array['Backlight', 'Room light', 'Low-angle light', 'Coloured spotlight from the top'], 1, 'A light behind the part makes a dark, sharp silhouette.'),
+(28, 'member', 'An HMI is:', array['A high-power motor inverter', 'The operator''s screen for a machine', 'A type of gearbox', 'A network cable'], 2, 'HMI stands for human machine interface.'),
+(29, 'member', 'What protects a transistor that switches a relay coil?', array['A second relay', 'A bigger heatsink only', 'A flyback diode across the coil', 'A resistor in the earth wire'], 3, 'When the coil is switched off it makes a voltage spike. The diode gives the current a path.'),
+(30, 'member', 'A model is 99% right on training images but 70% on new ones. What is this called?', array['Overfitting', 'Underfitting', 'Calibration', 'Quantisation'], 1, 'It remembered the examples instead of learning the pattern.'),
+(101, 'school', 'What are the three steps almost every robot repeats?', array['Start, stop, charge', 'Lift, lower, return', 'Sense, think, act'], 3, 'It reads its sensors, its controller decides, and its motors act. Then the loop begins again, many times a second.'),
+(102, 'school', 'An ultrasonic sensor measures distance by timing what?', array['The echo of a sound pulse', 'The colour of the object', 'The weight of the object'], 1, 'Distance = speed of sound × time ÷ 2. We divide by 2 because the sound goes there and comes back.'),
+(103, 'school', 'What is the unit of electric current?', array['Ampere', 'Volt', 'Ohm'], 1, 'Current is measured in amperes, voltage in volts and resistance in ohms.'),
+(104, 'school', 'What is an algorithm?', array['A clear set of steps that solves a problem', 'A type of robot', 'A computer virus'], 1, 'A recipe is an algorithm for cooking. A program is an algorithm written so that a computer can follow it.'),
+(105, 'school', 'How many degrees of freedom does a typical industrial robot arm have?', array['6', '1', '20'], 1, 'Three to reach any point in its working space and three more to turn the tool to any angle.'),
+(106, 'school', 'What is an actuator?', array['A part that turns energy into movement', 'A part that stores the program', 'A part that measures light'], 1, 'Motors, hydraulic cylinders and solenoids are all actuators. They are the muscles of a robot.'),
+(107, 'school', 'How does an infrared line sensor find a black line on a white floor?', array['Black reflects less infrared light than white', 'Black is colder than white', 'Black makes an echo'], 1, 'The sensor shines infrared light down and measures how much returns. Over black, very little returns.'),
+(108, 'school', 'A 9 V battery is joined to a 450 Ω resistor. What is the current?', array['4050 A', '50 A', '0.02 A (20 mA)'], 3, 'Ohm''s law: I = V ÷ R = 9 ÷ 450 = 0.02 A, which is 20 milliamperes.'),
+(109, 'school', 'Which of these repeats a block of steps?', array['Comment', 'Loop', 'Variable'], 2, 'Loops such as for and while repeat steps. A variable stores a value, and a comment is a note for people.'),
+(110, 'school', 'What is a cobot?', array['A robot made only of copper', 'A broken robot', 'A robot designed to work safely beside people'], 3, 'Cobot is short for collaborative robot. It senses contact and stops or slows down.'),
+(111, 'school', 'Which small computer board is often used to control student robots?', array['Bluetooth', 'Arduino', 'Breadboard'], 2, 'An Arduino is a microcontroller board. Bluetooth is a way to send data, and a breadboard only holds the wiring.'),
+(112, 'school', 'Which sensor tells a drone how much it is tilting?', array['Gyroscope and accelerometer', 'Microphone', 'Moisture sensor'], 1, 'Together they are called an IMU. Your phone uses the same sensors to turn its screen.'),
+(113, 'school', 'Why is a resistor put in series with an LED?', array['To make the battery last for ever', 'To change the LED''s colour', 'To limit the current'], 3, 'An LED has very little resistance of its own. Too much current would burn it out.'),
+(114, 'school', 'distance = 8. The program says: IF distance < 10 THEN stop ELSE go. What does the robot do?', array['It goes', 'It stops', 'Nothing at all'], 2, '8 is less than 10, so the condition is true and the robot stops.'),
+(115, 'school', 'What is a PLC used for?', array['Printing letters', 'Controlling machines in a factory', 'Playing music'], 2, 'A Programmable Logic Controller reads sensors and switches and controls motors and valves, all day, every day.'),
+(116, 'school', 'Which base is best for a robot on loose sand and rubble?', array['Small hard wheels', 'A single caster wheel', 'Tracks'], 3, 'Tracks spread the weight over a large area, so the robot does not sink and keeps its grip.'),
+(117, 'school', 'In farming, which sensor helps to save water?', array['Line sensor', 'Soil moisture sensor', 'Sound sensor'], 2, 'The system waters the field only when the soil is dry, so no water is wasted.'),
+(118, 'school', 'Two bulbs are connected in parallel and one fails. What happens to the other?', array['It explodes', 'It also goes off', 'It keeps glowing'], 3, 'Each bulb has its own path in a parallel circuit. House wiring is parallel for this reason.'),
+(119, 'school', 'What does a variable do in a program?', array['Stores a value that can change', 'Makes the program run faster', 'Deletes errors'], 1, 'For example, speed = 5 stores the number 5. The program can read it and change it later.'),
+(120, 'school', 'What is it called when a computer works out the joint angles needed to reach a point?', array['Inverse kinematics', 'Photosynthesis', 'Evaporation'], 1, 'In this game, when you drag the gripper, the arm solves inverse kinematics to follow your finger.')
+on conflict (id) do nothing;
+
+create or replace function private.week_question_row(p_school boolean) returns private.week_questions
+language sql stable security definer set search_path = '' as $$
+  select q from private.week_questions q where q.who = case when p_school then 'school' else 'member' end
+  order by q.id
+  offset (greatest(0, (date_trunc('week', private.today())::date - date '2026-12-21') / 7)
+          % (select count(*) from private.week_questions x where x.who = case when p_school then 'school' else 'member' end))
+  limit 1
+$$;
+create or replace function private.question_section(p_school boolean, p_title text default 'Question of the week') returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when q.id is null then null else jsonb_build_object('type', 'question', 'kicker', p_title, 'title', q.question,
+    'items', (select jsonb_agg(jsonb_build_object('t', o.t, 'link', 'https://graas.org.in/question?n=' || q.id || '&a=' || o.n) order by o.n) from unnest(q.options) with ordinality o(t, n))) end
+  from private.week_question_row(coalesce(p_school, false)) q
+$$;
+
+/* Used by the page /question. The right answer and the reason come only after an answer is chosen. Nothing is stored. */
+create or replace function public.week_question(p_id int default null, p_pick int default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare q private.week_questions;
+begin
+  if p_id is null then q := private.week_question_row(false); else select * into q from private.week_questions where id = p_id; end if;
+  if q.id is null then return private.err(null, 'This question was not found.'); end if;
+  return jsonb_build_object('ok', true, 'id', q.id, 'school', q.who = 'school', 'question', q.question, 'options', q.options)
+    || case when p_pick between 1 and cardinality(q.options) then jsonb_build_object('pick', p_pick, 'right', p_pick = q.answer, 'answer', q.answer, 'reason', q.reason) else '{}'::jsonb end;
+end $$;
+
+-- What staff chose to promote, and when. An event is never promoted without a row here.
+create table if not exists private.event_promos (
+  event_id uuid primary key references public.events (id) on delete cascade,
+  in_weekly boolean not null default false,
+  sent_at timestamptz,
+  by_staff uuid,
+  updated_at timestamptz not null default now()
+);
+alter table private.event_promos enable row level security;
+
+/* GRAAS pages on other sites, as saved in Admin, Settings. */
+create or replace function private.social_section() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when count(*) = 0 then null else jsonb_build_object('type', 'social', 'title', 'Follow GRAAS', 'items', jsonb_agg(jsonb_build_object('t', x.t, 'link', o.value ->> x.k) order by x.n)) end
+  from public.site_settings o, (values (1, 'linkedin', 'LinkedIn'), (2, 'instagram', 'Instagram'), (3, 'youtube', 'YouTube'), (4, 'facebook', 'Facebook')) x(n, k, t)
+  where o.key = 'org' and coalesce(o.value ->> x.k, '') like 'https://%'
+$$;
+
 -- ---------------------------------------------------------------------------------------------------------------
 -- 2. The queue: which emails are news, who may stop them, and room for codes and receipts
 -- ---------------------------------------------------------------------------------------------------------------
 create or replace function private.is_news(p_event text) returns boolean
 language sql immutable set search_path = '' as $$
-  select p_event in ('broadcast', 'weekly_member', 'weekly_chapter', 'profile_reminder')
+  select p_event in ('broadcast', 'weekly_member', 'weekly_chapter', 'profile_reminder', 'event_invite')
 $$;
 create or replace function private.is_bulk(p_event text) returns boolean
 language sql immutable set search_path = '' as $$
-  select p_event in ('broadcast', 'weekly_member', 'weekly_chapter', 'profile_reminder', 'quiz_announced')
+  select p_event in ('broadcast', 'weekly_member', 'weekly_chapter', 'profile_reminder', 'event_invite', 'quiz_announced')
 $$;
 
 /* How many news emails may still go out now. News uses at most two thirds of the daily limit, and stops altogether when
@@ -396,7 +510,8 @@ language sql immutable set search_path = '' as $$
     'more', greatest(jsonb_array_length(g -> 'steps') - p_max, 0))
 $$;
 
-/* Events, quizzes and closing dates in the next two weeks for one kind of person ('chapter' sees all open events). */
+/* Open quizzes, closing dates, and the events staff chose to show in the weekly email. Anything the person has already
+   registered for, answered or applied to is left out. 'chapter' stands for a coordinator. */
 create or replace function private.coming_up(p_user uuid, p_who text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(to_jsonb(y) - 'at' order by y.at nulls last), '[]'::jsonb) from (
@@ -404,10 +519,11 @@ language sql stable security definer set search_path = '' as $$
       select e.starts_at as at, to_char(e.starts_at at time zone 'Asia/Kolkata', 'FMDD') as day, to_char(e.starts_at at time zone 'Asia/Kolkata', 'Mon') as mon, e.title as t,
              concat_ws(', ', private.event_kind_label(e.kind), to_char(e.starts_at at time zone 'Asia/Kolkata', 'FMHH12:MI AM') || ' India time',
                case e.mode when 'online' then 'online' when 'hybrid' then 'online and at ' || coalesce(e.city, e.venue, 'the venue') else coalesce(e.city, e.venue) end)
-             || case when r.id is not null then '. You are registered.' when coalesce(e.price_member_paise, 0) = 0 then '. Free for members.' else '.' end as d,
+             || case when coalesce(e.price_member_paise, 0) = 0 then '. Free for members.' else '.' end as d,
              'https://graas.org.in/events/' || lower(e.ref) as link
-      from public.events e left join public.event_registrations r on r.event_id = e.id and r.user_id = p_user and r.status = 'registered'
-      where e.status = 'approved' and e.starts_at > now() and e.starts_at < now() + interval '14 days'
+      from public.events e join private.event_promos pr on pr.event_id = e.id and pr.in_weekly
+      where e.status = 'approved' and e.starts_at > now() and (e.register_by is null or e.register_by > now())
+        and not exists (select 1 from public.event_registrations r where r.event_id = e.id and r.user_id = p_user and r.status in ('registered', 'attended'))
         and (not e.chapter_only or e.chapter_id = (select chapter_id from public.profiles where id = p_user))
         and (p_who = 'chapter' or (case p_who when 'org' then 'professional' else p_who end) = any (e.audience) or 'public' = any (e.audience))
       union all
@@ -442,14 +558,14 @@ language sql stable security definer set search_path = '' as $$
     ) z order by z.at desc limit 4) y
 $$;
 
-/* Features in the order this person has not seen them yet; anything already done is left out. */
+/* Features this person has not been shown yet. Anything already done is left out, and nothing is shown twice. */
 create or replace function private.spots(p_user uuid, p_who text, p_event text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(to_jsonb(y) - 'seen' - 'sort' order by y.seen nulls first, y.sort), '[]'::jsonb) from (
-    select s.k, s.title as t, s.body as d, s.label, s.link, s.sort,
-           (select max(m.created_at) from public.messages m where m.user_id = p_user and m.event = p_event and m.vars ->> 'spot' = s.k) as seen
+  select coalesce(jsonb_agg(to_jsonb(y) - 'sort' order by y.sort), '[]'::jsonb) from (
+    select s.k, s.title as t, s.body as d, s.label, s.link, s.sort
     from private.spotlights s
     where s.is_on and p_who = any (s.who)
+      and not exists (select 1 from public.messages m where m.user_id = p_user and m.event = p_event and m.status <> 'skipped' and m.vars ->> 'spot' = s.k)
       and not (p_user is not null and case s.k
         when 'prolab' then exists (select 1 from private.pro_lab_players l where l.user_id = p_user and l.certificate_no is not null)
         when 'skills' then exists (select 1 from private.skill_players l where l.user_id = p_user and l.certificate_no is not null)
@@ -463,49 +579,46 @@ language sql stable security definer set search_path = '' as $$
         when 'card' then not coalesce((private.profile_gaps(p_user, p_who) ->> 'card')::boolean, false)
         when 'org_post' then exists (select 1 from public.opportunities o where o.poster = p_user)
         else false end)
-    order by seen nulls first, s.sort limit 3) y
+    order by s.sort limit 3) y
 $$;
 
-create or replace function private.week_intro(p_new boolean, p_soon boolean, p_what text) returns text
+create or replace function private.week_intro(p_new boolean, p_soon boolean, p_try boolean) returns text
 language sql immutable set search_path = '' as $$
-  select case when p_new and p_soon then 'Here is what is new at GRAAS, what is coming up, and ' || p_what
-              when p_new then 'Here is what is new at GRAAS this week, and ' || p_what
-              when p_soon then 'Here is what is coming up at GRAAS, and ' || p_what
-              else 'A short note from GRAAS, with ' || p_what end || '.'
+  select 'This week: ' || case when cardinality(a) = 1 then a[1] when cardinality(a) = 2 then a[1] || ' and ' || a[2]
+                               else array_to_string(a[1:cardinality(a) - 1], ', ') || ' and ' || a[cardinality(a)] end || '.'
+  from (select array_remove(array['a robotics question', case when p_soon then 'what is coming up' end, case when p_new then 'what is new at GRAAS' end,
+                                  case when p_try then 'one thing to try in your account' end], null) as a) x
 $$;
 
 create or replace function private.weekly_member(p_user uuid, p_who text default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   v_who text := coalesce(p_who, private.person_type(p_user)); g jsonb := private.profile_gaps(p_user, p_who);
-  v_note text := nullif(btrim(private.engage() ->> 'note'), ''); v_since timestamptz; soon jsonb; fresh jsonb; sp jsonb; s jsonb := '[]'::jsonb; v_head text;
+  v_note text := nullif(btrim(private.engage() ->> 'note'), ''); v_since timestamptz; q jsonb; soon jsonb; fresh jsonb; sp jsonb; s jsonb := '[]'::jsonb;
 begin
-  if v_who is null then return null; end if;
+  if v_who is null or (g ->> 'first')::boolean then return null; end if;   -- not signed in yet: only the reminder helps them
   select max(created_at) into v_since from public.messages where user_id = p_user and event = 'weekly_member' and status <> 'skipped';
   v_since := greatest(coalesce(v_since, now() - interval '8 days'), now() - interval '21 days');
+  q := private.question_section(v_who = 'school');
   soon := private.coming_up(p_user, v_who);
   fresh := private.whats_new(p_user, v_who, v_since);
   sp := private.spots(p_user, v_who, 'weekly_member');
   if v_note is not null then s := s || jsonb_build_object('type', 'note', 'text', v_note); end if;
+  if q is not null then s := s || q; end if;
   if jsonb_array_length(soon) > 0 then s := s || jsonb_build_object('type', 'dates', 'title', 'Coming up', 'items', soon); end if;
-  if jsonb_array_length(fresh) > 0 then s := s || jsonb_build_object('type', 'list', 'title', 'New this week', 'items', fresh); end if;
   if jsonb_array_length(sp) > 0 then
     s := s || jsonb_build_object('type', 'feature', 'kicker', 'Try this week', 'title', sp -> 0 ->> 't', 'text', sp -> 0 ->> 'd', 'label', sp -> 0 ->> 'label', 'link', sp -> 0 ->> 'link');
   end if;
-  if not (g ->> 'done')::boolean then s := s || private.gap_section(g, 3); end if;
-  if jsonb_array_length(sp) > 1 then
-    s := s || jsonb_build_object('type', 'links', 'title', 'Also in your account',
-      'items', (select jsonb_agg(jsonb_build_object('t', x.v ->> 't', 'link', x.v ->> 'link') order by x.n) from jsonb_array_elements(sp) with ordinality x(v, n) where x.n > 1));
-  end if;
-  if jsonb_array_length(s) = 0 then return null; end if;
-  -- The subject names the first date if there is one, otherwise the thing to try: both are for this person.
-  v_head := coalesce(regexp_replace(soon -> 0 ->> 't', '^Quiz: ', ''), sp -> 0 ->> 't', fresh -> 0 ->> 't', 'your GRAAS week');
-  return jsonb_build_object('headline', v_head, 'spot', coalesce(sp -> 0 ->> 'k', ''), 'digest', s,
+  if jsonb_array_length(fresh) > 0 then s := s || jsonb_build_object('type', 'list', 'title', 'New at GRAAS', 'items', fresh); end if;
+  -- A complete profile shows nothing here. Otherwise only the next step, not the whole list.
+  if not (g ->> 'done')::boolean then s := s || private.gap_section(g, 1); end if;
+  if private.social_section() is not null then s := s || private.social_section(); end if;
+  return jsonb_build_object('spot', coalesce(sp -> 0 ->> 'k', ''), 'digest', s,
+    -- The subject: an event staff chose to promote, otherwise the question itself.
+    'headline', coalesce((select x ->> 't' from jsonb_array_elements(soon) x where x ->> 'link' like 'https://graas.org.in/events/%' limit 1), case when char_length(q ->> 'title') <= 90 then q ->> 'title' end, sp -> 0 ->> 't', 'your robotics question'),
     'kicker', 'This week at GRAAS', 'week', to_char(private.today(), 'FMDD FMMonth YYYY'),
-    'intro', private.week_intro(jsonb_array_length(fresh) > 0, jsonb_array_length(soon) > 0, 'one thing to try'),
-    'preheader', case when jsonb_array_length(soon) > 0 and jsonb_array_length(sp) > 0 then 'Also this week: ' || (sp -> 0 ->> 't')
-                           when jsonb_array_length(fresh) > 0 and v_head <> fresh -> 0 ->> 't' then 'Also this week: ' || (fresh -> 0 ->> 't')
-                           else 'What is open to you as a GRAAS member this week' end,
+    'intro', private.week_intro(jsonb_array_length(fresh) > 0, jsonb_array_length(soon) > 0, jsonb_array_length(sp) > 0),
+    'preheader', case when q is not null then 'Tap your answer and see if you are right' else 'What is open to you as a GRAAS member this week' end,
     'link', 'https://graas.org.in/account');
 end $$;
 
@@ -552,6 +665,7 @@ begin
     t := t || jsonb_build_object('t', v_left || case when v_left = 1 then ' free place is' else ' free places are' end || ' open', 'd', 'Add students one by one or from an Excel file.', 'link', b || '?tab=add'); end if;
   if jsonb_array_length(t) > 0 then s := s || jsonb_build_object('type', 'progress', 'title', 'For you to do', 'pct', null, 'items', t, 'more', 0); end if;
   if jsonb_array_length(soon) > 0 then s := s || jsonb_build_object('type', 'dates', 'title', 'Coming up', 'items', soon); end if;
+  if private.question_section(c.kind = 'school') is not null then s := s || private.question_section(c.kind = 'school', 'A question to ask your students'); end if;
   if jsonb_array_length(sp) > 0 then
     s := s || jsonb_build_object('type', 'feature', 'kicker', 'Idea for this week', 'title', sp -> 0 ->> 't', 'text', sp -> 0 ->> 'd', 'label', sp -> 0 ->> 'label', 'link', sp -> 0 ->> 'link');
   end if;
@@ -563,7 +677,7 @@ begin
     'preheader', 'Where your chapter stands, and one idea for the week', 'link', b);
 end $$;
 
-/* Reminder number 1 to 4 for one person. */
+/* Reminder number 1 to 3 for one person. Each shows the next three steps only. */
 create or replace function private.reminder_vars(p_user uuid, p_n int, p_who text default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare g jsonb := private.profile_gaps(p_user, p_who); v_who text := g ->> 'who'; n int := jsonb_array_length(g -> 'steps'); v_pct int := (g ->> 'pct')::int; v_why text;
@@ -576,22 +690,23 @@ begin
   return jsonb_build_object(
     'n', p_n,
     'headline', case
-      when (g ->> 'first')::boolean then (array['Your GRAAS login is ready. Sign in to start', 'You have not opened your GRAAS account yet',
-                                                'Your GRAAS membership is waiting for you', 'Last reminder: sign in to your GRAAS account'])[greatest(1, least(p_n, 4))]
-      when p_n >= 4 then 'Last reminder: finish your GRAAS profile'
-      when p_n = 3 and v_who in ('college', 'professional') then 'Can companies find you on GRAAS?'
-      when p_n = 2 and n > 1 then n || ' steps left on your GRAAS profile'
+      when (g ->> 'first')::boolean then (array['Your GRAAS login is ready. Sign in to start', 'You have not opened your GRAAS account yet', 'Your GRAAS membership is waiting for you'])[greatest(1, least(p_n, 3))]
+      when n = 1 then 'One step left on your GRAAS profile'
+      when p_n >= 3 then n || ' steps left on your GRAAS profile'
+      when p_n = 2 and v_who in ('college', 'professional') then 'Can companies find you on GRAAS?'
+      when p_n = 2 and v_who = 'org' then 'Members look at your page before they apply'
       when not (g ->> 'card')::boolean then 'Your GRAAS ID card is waiting for you'
       when v_pct >= 25 then 'Your GRAAS profile is ' || v_pct || '% complete'
-      else 'Complete your GRAAS profile in a few minutes' end,
+      when n >= 3 then 'Three small steps to start your GRAAS profile'
+      else 'Complete your GRAAS profile' end,
     'intro', case
       when (g ->> 'first')::boolean then 'Your GRAAS membership is active, but you have not signed in yet. Once you are in, these steps open your ID card, certificate and everything else in your membership.'
       when p_n = 1 then 'Your GRAAS membership is active. To get the most from it, please complete your profile. ' || v_why
-      when p_n >= 4 then 'This is our last reminder about your profile. ' || v_why
+      when p_n >= 3 then 'This is the last time we write about your profile. ' || v_why
       else v_why end,
-    'preheader', case when n = 1 then 'One step left' else n || ' short steps, a few minutes in all' end,
+    'preheader', coalesce(g -> 'steps' -> 0 ->> 't', ''),
     'kicker', 'Complete your profile', 'week', '',
-    'digest', jsonb_build_array(private.gap_section(g, 8)),
+    'digest', jsonb_build_array(private.gap_section(g, 3)),
     'link', case when (g ->> 'first')::boolean then 'https://graas.org.in/signin' else g -> 'steps' -> 0 ->> 'link' end);
 end $$;
 
@@ -650,7 +765,7 @@ begin
       begin
         select count(*), max((x.created_at at time zone 'Asia/Kolkata')::date) into n, l from public.messages x
         where x.user_id = r.user_id and x.event = 'profile_reminder' and x.status <> 'skipped' and x.dedupe_key is not null;
-        continue when n >= 4 or (n > 0 and t - l < (array[3, 7, 14])[n]);
+        continue when n >= 3 or (n > 0 and t - l < (array[7, 14])[n]);
         v := private.reminder_vars(r.user_id, n + 1);
         if v is not null then m := m + private.enqueue(r.user_id, 'profile_reminder', v || jsonb_build_object('name', private.hello_name(r.full_name)), 'profile:' || r.user_id || ':' || (n + 1)); end if;
       exception when others then bad := bad + 1; raise warning 'profile_reminder %: %', r.user_id, sqlerrm;
@@ -664,7 +779,7 @@ end $$;
 -- 7. Wording (can be edited in Admin, Messages and wording)
 -- ---------------------------------------------------------------------------------------------------------------
 insert into public.message_templates (event, channel, audience, label, description, enabled, locked, subject, body, wa_params, sort) values
-('weekly_member', 'email', 'member', 'Weekly email to members', 'Once a week to every active member: what is new, what is coming up, one feature to try and what is missing from the profile. The content is made for each person. Members can stop it.', true, false,
+('weekly_member', 'email', 'member', 'Weekly email to members', 'Once a week to every active member who has signed in: the question of the week, one feature they have not used yet, what is new, and the next step for their profile if it is not complete. Members can stop it.', true, false,
  'This week at GRAAS: {{headline}}', $t$Hi {{name}},
 
 {{intro}}
@@ -680,7 +795,7 @@ insert into public.message_templates (event, channel, audience, label, descripti
 {{digest}}
 
 [Open my chapter]({{link}})$t$, '{}', 62),
-('profile_reminder', 'email', 'member', 'Complete your profile', 'Sent from the day after a membership becomes active, then 3, 7 and 14 days later, while something is missing. It stops by itself when the profile is complete.', true, false,
+('profile_reminder', 'email', 'member', 'Complete your profile', 'Sent the day after a membership becomes active, then 7 and 14 days later, only while something is missing. Nobody with a complete profile gets it.', true, false,
  '{{headline}}', $t$Hi {{name}},
 
 {{intro}}
@@ -689,19 +804,31 @@ insert into public.message_templates (event, channel, audience, label, descripti
 
 [Complete my profile]({{link}})
 
-Need help with any of this? Reply to this email and the GRAAS team will answer.$t$, '{}', 63)
+Need help with any of this? Reply to this email and the GRAAS team will answer.$t$, '{}', 63),
+('event_invite', 'email', 'member', 'Event: invitation to members', 'Sent only when staff press Tell members on an approved event. People who are registered, cannot attend or were invited before are left out.', true, false,
+ 'You are invited: {{headline}}, {{date}}', $t$Hi {{name}},
+
+{{intro}}
+
+{{digest}}
+
+[Reserve my place]({{link}})$t$, '{}', 89)
 on conflict (event, channel) do nothing;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 8. Admin
 -- ---------------------------------------------------------------------------------------------------------------
+create or replace function private.next_weekly() returns date
+language sql stable security definer set search_path = '' as $$
+  select case when d = private.today() and (now() at time zone 'Asia/Kolkata')::time >= time '10:00' then d + 7 else d end
+  from (select private.today() + ((coalesce((private.engage() ->> 'day')::int, 1) - extract(isodow from private.today())::int + 7) % 7) as d) x
+$$;
+
 create or replace function public.staff_engage() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare s jsonb := private.engage(); t date := private.today(); v_now time := (now() at time zone 'Asia/Kolkata')::time; d int := coalesce((s ->> 'day')::int, 1); v_next date; v_last timestamptz; people jsonb;
+declare s jsonb := private.engage(); v_last timestamptz; people jsonb;
 begin
   if not private.is_staff(array['communications', 'membership_desk']::public.staff_role[]) then return private.err(null, 'Your role cannot open this.'); end if;
-  v_next := t + ((d - extract(isodow from t)::int + 7) % 7);
-  if v_next = t and v_now >= time '10:00' then v_next := t + 7; end if;
   select at into v_last from private.engage_state where k = 'weekly';
   select coalesce(jsonb_agg(jsonb_build_object('id', e.user_id, 'name', e.full_name, 'member_no', e.member_no, 'news', e.news, 'since', e.active_on, 'pct', g.v -> 'pct', 'first', g.v -> 'first',
            'card', g.v -> 'card', 'done', g.v -> 'done', 'missing', (select coalesce(jsonb_agg(x ->> 't'), '[]'::jsonb) from jsonb_array_elements(g.v -> 'steps') x),
@@ -709,7 +836,7 @@ begin
   from private.engage_people() e cross join lateral (select private.profile_gaps(e.user_id) as v) g
   cross join lateral (select count(*)::int as n, max(x.created_at) as l from public.messages x where x.user_id = e.user_id and x.event = 'profile_reminder' and x.status <> 'skipped' and x.dedupe_key is not null) r;
   return jsonb_build_object('ok', true, 'settings', s, 'email_on', private.email_on(), 'can_edit', private.is_staff(array['communications']::public.staff_role[]),
-    'next_weekly', v_next, 'people', people,
+    'next_weekly', private.next_weekly(), 'people', people,
     'chapters', (select count(*) from public.chapters ch join public.profiles p on p.id = ch.head_user where ch.status = 'approved' and ch.removed_at is null and p.email_news),
     'room', private.news_room(), 'waiting', (select count(*) from public.messages where status = 'queued' and channel = 'email' and private.is_bulk(event)),
     'last', case when v_last is null then null else (select jsonb_build_object('at', v_last, 'sent', count(*) filter (where status = 'sent'), 'waiting', count(*) filter (where status in ('queued', 'sending')),
@@ -736,7 +863,7 @@ language sql stable security definer set search_path = '' as $$
   select case
     when p_kind = 'chapter' then jsonb_build_object('event', 'weekly_chapter', 'vars', private.weekly_chapter(null))
     when p_kind in ('college', 'professional', 'school', 'org') then jsonb_build_object('event', 'weekly_member', 'vars', private.weekly_member(null, p_kind))
-    when p_kind in ('reminder1', 'reminder2', 'reminder3', 'reminder4') then jsonb_build_object('event', 'profile_reminder', 'vars', private.reminder_vars(null, right(p_kind, 1)::int, 'college')) end
+    when p_kind in ('reminder1', 'reminder2', 'reminder3') then jsonb_build_object('event', 'profile_reminder', 'vars', private.reminder_vars(null, right(p_kind, 1)::int, 'college')) end
 $$;
 
 /* Sample emails for the preview. No member's details are used. */
@@ -765,13 +892,108 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------------------------------
--- 9. Access and schedule
+-- 9. Events: staff decide when members hear about one
 -- ---------------------------------------------------------------------------------------------------------------
-revoke all on private.engage_state, private.news_links, private.spotlights from public, anon, authenticated;
+create or replace function private.event_invite_vars(e public.events, p_note text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('headline', e.title, 'date', to_char(e.starts_at at time zone 'Asia/Kolkata', 'FMDD Mon'), 'kicker', 'You are invited', 'week', '',
+    'intro', 'GRAAS has ' || case when lower(left(private.event_kind_label(e.kind), 1)) in ('a', 'e', 'i', 'o', 'u') then 'an ' else 'a ' end || lower(private.event_kind_label(e.kind)) || ' for you. Places are booked from your account.',
+    'preheader', to_char(e.starts_at at time zone 'Asia/Kolkata', 'FMDay, FMDD FMMonth, FMHH12:MI AM') || ' India time' || case when coalesce(e.price_member_paise, 0) = 0 then '. Free for members' else '' end,
+    'link', 'https://graas.org.in/events/' || lower(e.ref),
+    'digest', case when nullif(btrim(coalesce(p_note, '')), '') is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('type', 'note', 'text', left(btrim(p_note), 600))) end
+      || jsonb_build_object('type', 'event', 'title', e.title, 'kicker', private.event_kind_label(e.kind), 'link', 'https://graas.org.in/events/' || lower(e.ref),
+           'text', left(coalesce(nullif(btrim(e.summary), ''), regexp_replace(left(btrim(coalesce(e.description, '')), 320), '\s+\S*$', '') || case when char_length(btrim(coalesce(e.description, ''))) > 320 then '…' else '' end), 400),
+           'items', (select jsonb_agg(jsonb_build_object('label', x.l, 't', x.t) order by x.n) from (values
+              (1, 'When', to_char(e.starts_at at time zone 'Asia/Kolkata', 'FMDay, FMDD FMMonth YYYY, FMHH12:MI AM') || ' India time'),
+              (2, 'Where', case e.mode when 'online' then 'Online. The joining link is in your account' when 'hybrid' then 'Online, or at ' || concat_ws(', ', e.venue, e.city) else nullif(concat_ws(', ', e.venue, e.city), '') end),
+              (3, 'Speaker', nullif(concat_ws(', ', e.speaker_name, e.speaker_title), '')),
+              (4, 'Fee', case when coalesce(e.price_member_paise, 0) = 0 then 'Free for members' else private.inr(e.price_member_paise) || ' for members' end),
+              (5, 'Certificate', case when e.certificate then 'Yes, after attendance is marked' end)) x(n, l, t) where x.t is not null)))
+$$;
+
+/* Who may still be invited: active members and chapter coordinators who can attend, have not registered, were not invited
+   to this event before and have not stopped news. */
+create or replace function private.event_invitees(e public.events) returns table (user_id uuid, full_name text, who text)
+language sql stable security definer set search_path = '' as $$
+  select x.user_id, x.full_name, x.who from (
+    select p.user_id, p.full_name, private.person_type(p.user_id) as who from private.engage_people() p where p.news
+    union
+    select pr.id, pr.full_name, 'chapter' from public.chapters c join public.profiles pr on pr.id = c.head_user
+    where c.status = 'approved' and c.removed_at is null and pr.email_news and private.person_type(pr.id) is null
+      and not exists (select 1 from public.staff_members s where s.user_id = pr.id and s.is_active)) x
+  where private.event_register_check(e, x.user_id) is null
+    and not exists (select 1 from public.messages m where m.dedupe_key = 'evinv:' || e.id || ':' || x.user_id || ':email' and m.status <> 'skipped')
+$$;
+
+create or replace function private.event_promo_block(e public.events) returns text
+language sql stable security definer set search_path = '' as $$
+  select case when e.id is null then 'Event not found.' when e.status <> 'approved' then 'Approve and publish the event first.'
+              when e.starts_at <= now() then 'This event has already started.' when e.register_by is not null and e.register_by < now() then 'Registration has closed.'
+              when e.capacity is not null and private.event_seats(e.id) >= e.capacity then 'This event is full.' end
+$$;
+
+create or replace function public.staff_event_promo(p_id uuid, p_note text default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare e public.events; pr private.event_promos;
+begin
+  if not private.is_staff(array['event_manager', 'communications']::public.staff_role[]) then return private.err(null, 'Your role cannot do this.'); end if;
+  select * into e from public.events where id = p_id;
+  if private.event_promo_block(e) is not null then return private.err(null, private.event_promo_block(e)); end if;
+  select * into pr from private.event_promos where event_id = e.id;
+  return jsonb_build_object('ok', true, 'email_on', private.email_on(), 'in_weekly', coalesce(pr.in_weekly, false), 'sent_at', pr.sent_at,
+    'sent', (select count(*) from public.messages m where m.event = 'event_invite' and m.dedupe_key like 'evinv:' || e.id || ':%' and m.status <> 'skipped'),
+    'counts', (select coalesce(jsonb_object_agg(x.who, x.n), '{}'::jsonb) from (select i.who, count(*) n from private.event_invitees(e) i group by 1) x),
+    'next_weekly', case when (private.engage() ->> 'weekly')::boolean then private.next_weekly() end,
+    'room', private.news_room(), 'vars', private.event_invite_vars(e) || jsonb_build_object('name', 'Asha', 'stop', 'https://graas.org.in/unsubscribe'),
+    'template', (select to_jsonb(t) from public.message_templates t where t.event = 'event_invite' and t.channel = 'email'));
+end $$;
+
+create or replace function public.staff_event_promote(p_id uuid, p_who text default 'all', p_note text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare e public.events; r record; v jsonb; n int := 0;
+begin
+  if not private.is_staff(array['event_manager', 'communications']::public.staff_role[]) then return private.err(null, 'Your role cannot do this.'); end if;
+  if coalesce(p_who, '') not in ('all', 'college', 'professional', 'school', 'org', 'chapter') then return private.err(null, 'Choose who should be invited.'); end if;
+  if not private.email_on() then return private.err(null, 'Email sending is switched off.'); end if;
+  select * into e from public.events where id = p_id for update;
+  if private.event_promo_block(e) is not null then return private.err(null, private.event_promo_block(e)); end if;
+  v := private.event_invite_vars(e, p_note);
+  for r in select * from private.event_invitees(e) i where p_who = 'all' or i.who = p_who loop
+    n := n + private.enqueue(r.user_id, 'event_invite', v || jsonb_build_object('name', private.hello_name(r.full_name)), 'evinv:' || e.id || ':' || r.user_id);
+  end loop;
+  if n = 0 then return private.err(null, 'There is nobody new to invite. Everyone who can attend is registered or was invited before.'); end if;
+  insert into private.event_promos (event_id, sent_at, by_staff) values (e.id, now(), (select auth.uid()))
+  on conflict (event_id) do update set sent_at = now(), by_staff = excluded.by_staff, updated_at = now();
+  insert into public.audit_log (actor, action, entity, entity_id, detail) values ((select auth.uid()), 'event_invite', 'events', e.ref, jsonb_build_object('who', p_who, 'emails', n, 'note', p_note));
+  return jsonb_build_object('ok', true, 'messages', n);
+end $$;
+
+create or replace function public.staff_event_weekly(p_id uuid, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare e public.events;
+begin
+  if not private.is_staff(array['event_manager', 'communications']::public.staff_role[]) then return private.err(null, 'Your role cannot do this.'); end if;
+  select * into e from public.events where id = p_id;
+  if p_on and private.event_promo_block(e) is not null then return private.err(null, private.event_promo_block(e)); end if;
+  if e.id is null then return private.err(null, 'Event not found.'); end if;
+  insert into private.event_promos (event_id, in_weekly, by_staff) values (e.id, coalesce(p_on, false), (select auth.uid()))
+  on conflict (event_id) do update set in_weekly = excluded.in_weekly, by_staff = excluded.by_staff, updated_at = now();
+  insert into public.audit_log (actor, action, entity, entity_id, detail) values ((select auth.uid()), 'event_in_weekly', 'events', e.ref, jsonb_build_object('on', p_on));
+  return jsonb_build_object('ok', true, 'in_weekly', coalesce(p_on, false));
+end $$;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 10. Access and schedule
+-- ---------------------------------------------------------------------------------------------------------------
+revoke all on private.engage_state, private.news_links, private.spotlights, private.week_questions, private.event_promos from public, anon, authenticated;
 revoke all on function public.svc_news_sync_due(), public.svc_news_blocked(jsonb), public.svc_claim_messages(int) from public, anon, authenticated;
 grant execute on function public.svc_news_sync_due(), public.svc_news_blocked(jsonb), public.svc_claim_messages(int) to service_role;
 revoke all on function public.staff_engage(), public.staff_engage_save(jsonb), public.staff_engage_preview(text), public.staff_engage_sample(text) from public, anon;
 grant execute on function public.staff_engage(), public.staff_engage_save(jsonb), public.staff_engage_preview(text), public.staff_engage_sample(text) to authenticated, service_role;
+revoke all on function public.staff_event_promo(uuid, text), public.staff_event_promote(uuid, text, text), public.staff_event_weekly(uuid, boolean) from public, anon;
+grant execute on function public.staff_event_promo(uuid, text), public.staff_event_promote(uuid, text, text), public.staff_event_weekly(uuid, boolean) to authenticated, service_role;
+revoke all on function public.week_question(int, int) from public;
+grant execute on function public.week_question(int, int) to anon, authenticated, service_role;
 revoke all on function public.news_stop(text, boolean) from public;
 grant execute on function public.news_stop(text, boolean) to anon, authenticated, service_role;
 

@@ -1,10 +1,10 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Loader from "@/components/site/Loader";
 import { shortDate } from "@/lib/money";
-import { renderEmail } from "../../../supabase/functions/_shared/messaging";
+import MailFrame from "./MailFrame";
 import { Badge, Msg, Stat, downloadCsv, lbl, sb, small, type Tone } from "./shared";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -15,16 +15,12 @@ const KINDS: [string, string][] = [
   ["org", "Weekly email: institution or company"],
   ["chapter", "Weekly email: chapter coordinator"],
   ["reminder1", "Profile reminder 1, the day after joining"],
-  ["reminder2", "Profile reminder 2, 3 days later"],
-  ["reminder3", "Profile reminder 3, 7 days later"],
-  ["reminder4", "Profile reminder 4, 14 days later (last)"],
+  ["reminder2", "Profile reminder 2, 7 days later"],
+  ["reminder3", "Profile reminder 3, 14 days later (last)"],
 ];
 
-/** The email exactly as it is sent, drawn by the same code as the sender. */
 function Preview({ kind, note }: { kind: string; note: string }) {
   const [d, setD] = useState<any>(null);
-  const [h, setH] = useState(640);
-  const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let live = true;
     sb()
@@ -34,31 +30,11 @@ function Preview({ kind, note }: { kind: string; note: string }) {
       live = false;
     };
   }, [kind]);
-  const mail = useMemo(() => {
-    if (!d?.ok || !d.template) return null;
-    const digest = (d.vars.digest ?? []).filter((x: any) => x.type !== "note");
-    if (note.trim() && d.event !== "profile_reminder") digest.unshift({ type: "note", text: note.trim() });
-    return renderEmail({ email: {}, whatsapp: {}, templates: [] } as any, d.template, { ...d.vars, digest });
-  }, [d, note]);
   if (!d) return <Loader size="card" />;
-  if (!mail) return <Msg tone="bad">{d.error ?? "This preview could not be loaded."}</Msg>;
-  return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white">
-      <p className="border-b border-line bg-mist px-4 py-2.5 text-sm">
-        <span className="text-ink2">Subject: </span>
-        <strong>{mail.subject}</strong>
-      </p>
-      <iframe
-        ref={frame}
-        title="Email preview"
-        sandbox="allow-same-origin"
-        srcDoc={mail.html}
-        className="block w-full"
-        style={{ height: h }}
-        onLoad={() => setH(Math.max(320, (frame.current?.contentDocument?.documentElement.scrollHeight ?? 640) + 4))}
-      />
-    </div>
-  );
+  if (!d.ok || !d.template) return <Msg tone="bad">{d.error ?? "This preview could not be loaded."}</Msg>;
+  const digest = (d.vars.digest ?? []).filter((x: any) => x.type !== "note");
+  if (note.trim() && d.event !== "profile_reminder") digest.unshift({ type: "note", text: note.trim() });
+  return <MailFrame template={d.template} vars={{ ...d.vars, digest }} />;
 }
 
 export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
@@ -84,7 +60,7 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
   const can = !!d.can_edit;
   const people: any[] = d.people ?? [];
   const open = people.filter((p) => !p.done);
-  const getters = people.filter((p) => p.news).length;
+  const getters = people.filter((p) => p.news && !p.first).length;
   const shown = all ? people : open;
 
   async function save(e: React.FormEvent) {
@@ -109,7 +85,7 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
   return (
     <div className="grid max-w-6xl gap-6">
       <p className="max-w-3xl text-ink2">
-        Every active member gets one email a week, and every chapter coordinator gets one about their chapter. Each is made for that person from what is on the website. Members whose profile is not complete also get up to four reminders, and these stop by themselves.
+        One email a week to every active member who has signed in, and one to every chapter coordinator. Each shows only what that person has not done yet, and no feature is shown twice. Members with an unfinished profile also get up to three reminders; a complete profile gets none. Events are left out until you choose Tell members on the event.
       </p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Next weekly email" value={d.settings.weekly ? shortDate(d.next_weekly) : "Off"} note={d.settings.weekly ? `${DAYS[(Number(d.settings.day) || 1) - 1]}, 10:00 am` : "Switch it on below"} tone={d.settings.weekly ? "good" : "warn"} />
@@ -128,7 +104,7 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#067a2e]" checked={f.weekly} disabled={!can} onChange={(e) => setF({ ...f, weekly: e.target.checked })} />
             <span>
               <span className="font-semibold">Send the weekly email</span>
-              <span className="block text-sm text-ink2">To members and chapter coordinators, at 10:00 am India time.</span>
+              <span className="block text-sm text-ink2">To members and chapter coordinators, at 10:00 am India time. It opens with a robotics question they can answer with one tap.</span>
             </span>
           </label>
           <label className={lbl}>
@@ -150,7 +126,7 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#067a2e]" checked={f.reminders} disabled={!can} onChange={(e) => setF({ ...f, reminders: e.target.checked })} />
             <span>
               <span className="font-semibold">Remind members to complete their profile</span>
-              <span className="block text-sm text-ink2">The day after the membership becomes active, then 3, 7 and 14 days later. Never on the same day as the weekly email.</span>
+              <span className="block text-sm text-ink2">The day after the membership becomes active, then 7 and 14 days later. Never on the same day as the weekly email, and never to a complete profile.</span>
             </span>
           </label>
           <label className={`${lbl} border-t border-line pt-5`}>
@@ -221,7 +197,7 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
                   {(p.missing ?? []).slice(0, 3).join(" · ")}
                   {(p.missing ?? []).length > 3 ? ` · ${p.missing.length - 3} more` : ""}
                 </span>
-                <span className="text-sm text-ink2 md:text-right">{!p.news ? "Stopped these emails" : p.sent ? `${p.sent} of 4 reminders, last ${shortDate(p.last)}` : p.done ? "" : "No reminder yet"}</span>
+                <span className="text-sm text-ink2 md:text-right">{!p.news ? "Stopped these emails" : p.sent ? `${p.sent} of 3 reminders, last ${shortDate(p.last)}` : p.done ? "" : "No reminder yet"}</span>
               </li>
             ))}
           </ul>

@@ -110,7 +110,7 @@ function blockHtml(block: string, v: Record<string, string>, digest: Section[] =
 /* ---- Sections of the weekly email and the profile reminder. The database sends a list of plain sections (`digest`);
    everything in it is escaped here, and only links to graas.org.in are kept. Tables and inline styles, for email apps. */
 export type Section = {
-  type: "note" | "stats" | "dates" | "list" | "feature" | "progress" | "links";
+  type: "note" | "stats" | "dates" | "list" | "feature" | "progress" | "links" | "question" | "event" | "social";
   title?: string;
   kicker?: string;
   text?: string;
@@ -121,6 +121,8 @@ export type Section = {
   items?: { t?: string; d?: string; link?: string; day?: string; mon?: string; n?: number; label?: string }[];
 };
 const own = (u: unknown) => (typeof u === "string" && /^https:\/\/graas\.org\.in(\/[^\s"'<>]*)?$/.test(u) ? u : "");
+/** GRAAS pages on other sites: only these four, for the line at the foot of the weekly email. */
+const social = (u: unknown) => (typeof u === "string" && /^https:\/\/([a-z]+\.)?(linkedin|instagram|youtube|facebook)\.com\/[^\s"'<>]+$/.test(u) ? u : "");
 const txt = (u: unknown) => esc(String(u ?? "").trim());
 const linked = (t: unknown, u: unknown, style: string) => (own(u) ? `<a href="${esc(own(u))}" style="${style};text-decoration:none">${txt(t)}</a>` : `<span style="${style}">${txt(t)}</span>`);
 const HEAD = "margin:0 0 12px;font-size:17px;line-height:1.35;font-weight:bold;color:#000e21";
@@ -159,6 +161,18 @@ function sectionHtml(x: Section): string {
     const more = Number(x.more) > 0 ? `<p style="margin:0 0 6px;font-size:14.5px;color:#4a515c">and ${Number(x.more)} more ${Number(x.more) === 1 ? "step" : "steps"} in your account</p>` : "";
     return tbl(`<tr><td style="padding:20px 22px 10px;border:1px solid #e2e4e9;border-radius:14px"><p style="${HEAD}">${txt(x.title)}</p>${bar}${tbl(rows)}${more}</td></tr>`, `${gap};border-collapse:separate`);
   }
+  if (x.type === "question") {
+    const opts = items.filter((i) => own(i.link)).map((i) => `<tr><td style="padding:0 0 9px"><a href="${esc(own(i.link))}" style="display:block;padding:11px 16px;background:#ffffff;border:1px solid #b7babf;border-radius:10px;font-size:15.5px;line-height:1.4;font-weight:bold;color:#000e21;text-decoration:none">${txt(i.t)}</a></td></tr>`).join("");
+    return tbl(`<tr><td style="padding:20px 22px 13px;background:#f0f3fa;border-radius:14px"><p style="margin:0 0 5px;font-size:13.5px;font-weight:bold;color:#123f8c">${txt(x.kicker)}</p><p style="margin:0 0 15px;font-size:20px;line-height:1.35;font-weight:bold;color:#000e21">${txt(x.title)}</p>${tbl(opts)}<p style="margin:2px 0 8px;font-size:14px;color:#4a515c">Tap an answer to see if it is right, and why.</p></td></tr>`, gap);
+  }
+  if (x.type === "event") {
+    const rows = items.map((i) => `<tr><td width="92" valign="top" style="padding:0 12px 9px 0;font-size:14.5px;line-height:1.5;color:#4a515c">${txt(i.label)}</td><td valign="top" style="padding:0 0 9px;font-size:15.5px;line-height:1.45;font-weight:bold;color:#000e21">${txt(i.t)}</td></tr>`).join("");
+    return tbl(`<tr><td style="padding:20px 22px 12px;background:#e7f6ec;border-radius:14px"><p style="margin:0 0 5px;font-size:13.5px;font-weight:bold;color:#067a2e">${txt(x.kicker)}</p><p style="margin:0 0 14px;font-size:21px;line-height:1.3;font-weight:bold">${linked(x.title, x.link, "color:#000e21")}</p>${tbl(rows)}</td></tr>`, "margin:0 0 18px") + (x.text ? `<p ${P}>${txt(x.text).replace(/\r?\n/g, "<br>")}</p>` : "");
+  }
+  if (x.type === "social") {
+    const row = items.filter((i) => social(i.link)).map((i) => `<a href="${esc(social(i.link))}" style="color:#067a2e;font-weight:bold;text-decoration:none">${txt(i.t)}</a>`).join(" &nbsp;·&nbsp; ");
+    return row ? `<p style="margin:0 0 22px;font-size:15px;line-height:1.5;color:#4a515c">${txt(x.title)}: ${row}</p>` : "";
+  }
   if (x.type === "links") {
     return `<p style="${HEAD}">${txt(x.title)}</p>` + items.map((i) => `<p style="margin:0 0 9px;font-size:15.5px;line-height:1.45">${linked(i.t, i.link, "color:#067a2e;font-weight:bold")}</p>`).join("") + `<p style="margin:0 0 14px;font-size:0;line-height:0">&nbsp;</p>`;
   }
@@ -166,7 +180,7 @@ function sectionHtml(x: Section): string {
 }
 function sectionText(x: Section): string {
   const items = Array.isArray(x.items) ? x.items : [];
-  const line = (i: any) => `- ${[i.n !== undefined ? `${i.n} ${i.label ?? ""}` : "", i.day ? `${i.day} ${i.mon}:` : "", i.t].filter(Boolean).join(" ").trim()}${i.d ? `. ${i.d}` : ""}${own(i.link) ? `\n  ${own(i.link)}` : ""}`;
+  const line = (i: any) => `- ${[i.n !== undefined ? `${i.n} ${i.label ?? ""}` : i.label ? `${i.label}:` : "", i.day ? `${i.day} ${i.mon}:` : "", i.t].filter(Boolean).join(" ").trim()}${i.d ? `. ${i.d}` : ""}${own(i.link) || social(i.link) ? `\n  ${own(i.link) || social(i.link)}` : ""}`;
   return [x.kicker, x.type === "note" ? "From the GRAAS team" : x.title, x.text, ...items.map(line), Number(x.more) > 0 ? `and ${x.more} more in your account` : "", x.type === "feature" && own(x.link) ? `${x.label}: ${own(x.link)}` : ""].filter(Boolean).join("\n");
 }
 
@@ -188,13 +202,14 @@ ${top.kicker ? `<tr><td style="padding:26px 26px 0"><p style="margin:0;font-size
 }
 
 /** Emails a member can stop. Each carries the member's own stop link in `vars.stop`. */
-const NEWS = ["broadcast", "weekly_member", "weekly_chapter", "profile_reminder"];
+const NEWS = ["broadcast", "weekly_member", "weekly_chapter", "profile_reminder", "event_invite"];
 function footerFor(t: Template) {
   if (t.audience === "staff") return "Staff alert from the GRAAS website. Change where alerts go in Admin, under Messages.";
   if (t.event === "broadcast") return "You get GRAAS news because you have an account with us. To stop it, switch off News and updates in your account.";
   if (t.event === "weekly_chapter") return "You get this weekly email because you coordinate a GRAAS chapter.";
   if (t.event === "weekly_member") return "You get this weekly email because you are a GRAAS member.";
   if (t.event === "profile_reminder") return "You get this reminder because your GRAAS profile is not complete yet.";
+  if (t.event === "event_invite") return "You get this invitation because you are part of GRAAS and can attend this event.";
   if (t.event.startsWith("code_")) return "Never share this code. GRAAS staff will never ask you for it.";
   return "This message is about your GRAAS account. Reply to this email if you need help.";
 }
@@ -205,7 +220,7 @@ export function renderEmail(m: Messaging, t: Template, vars: Record<string, unkn
   const subject = fill(t.subject ?? "GRAAS", v).replace(/\s+/g, " ").trim().slice(0, 180);
   const blocks = t.body.split(/\r?\n\s*\r?\n/).filter((b) => b.trim());
   const stop = NEWS.includes(t.event) ? own(vars?.stop) : "";
-  const foot = esc(footerFor(t)) + (stop ? ` <a href="${esc(stop)}" style="color:#5a616b;text-decoration:underline">Stop weekly emails, news and reminders</a>. Codes, receipts and account notices still reach you.` : "");
+  const foot = esc(footerFor(t)) + (stop ? ` <a href="${esc(stop)}" style="color:#5a616b;text-decoration:underline">Stop weekly emails, invitations and reminders</a>. Codes, receipts and account notices still reach you.` : "");
   const html = layout(blocks.map((b) => blockHtml(b, v, digest)).join(""), foot, digest.length ? { preheader: v.preheader, kicker: v.kicker, week: v.week } : {});
   const text =
     blocks
@@ -213,7 +228,7 @@ export function renderEmail(m: Messaging, t: Template, vars: Record<string, unkn
       .join("\n\n")
       .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, "$1: $2") +
-    `\n\n--\nGRAAS, Global Robotics And Automation Society\n${SITE}\n${footerFor(t)}${stop ? `\nStop weekly emails, news and reminders: ${stop}` : ""}`;
+    `\n\n--\nGRAAS, Global Robotics And Automation Society\n${SITE}\n${footerFor(t)}${stop ? `\nStop weekly emails, invitations and reminders: ${stop}` : ""}`;
   // Lets Gmail and others show their own unsubscribe button, which then stops only these emails.
   const headers: Record<string, string> = stop
     ? { "List-Unsubscribe": `<${stop.replace("/unsubscribe", "/api/unsubscribe")}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }

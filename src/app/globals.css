@@ -131,6 +131,7 @@
     border-color: var(--color-slate3);
   }
   .plate {
+    min-width: 0; /* a wide table inside scrolls or stacks; it never widens the page */
     background: var(--color-surface);
     border: 1px solid var(--color-line);
     border-radius: 20px;
@@ -531,3 +532,14 @@ input[type="range"].jog::-moz-range-thumb {
 }
 .side-lock::-webkit-scrollbar, .side-lock-xl::-webkit-scrollbar { width: 6px; }
 .side-lock::-webkit-scrollbar-thumb, .side-lock-xl::-webkit-scrollbar-thumb { background: #c9ccd2; border-radius: 999px; }
+
+/* Outside the layers, so it wins over spacing classes on the cells. A table that becomes a list of labelled lines on phones. Each cell carries its heading in data-th. */
+@media (max-width: 767px) {
+  .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; min-width: 0; }
+  .stack-table thead { display: none; }
+  .stack-table tr { padding: 0.7rem 0; }
+  .stack-table tr:first-child { padding-top: 0; }
+  .stack-table td { position: relative; padding: 0.2rem 0 0.2rem 6.25rem; min-height: 1.75rem; white-space: normal; overflow-wrap: anywhere; }
+  .stack-table td::before { content: attr(data-th); position: absolute; left: 0; width: 5.75rem; font-family: var(--font-sans); font-size: 0.875rem; font-weight: 400; color: var(--color-ink2); }
+  .stack-table td:empty { display: none; }
+}

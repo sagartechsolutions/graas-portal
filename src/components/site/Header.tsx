@@ -65,7 +65,7 @@ export default function Header() {
           scrolled || open ? "border-b border-line bg-white/85 backdrop-blur-xl" : "border-b border-transparent bg-white"
         }`}
       >
-        <div className="shell flex h-[4.5rem] items-center justify-between gap-4">
+        <div className="shell flex h-[4.5rem] items-center justify-between gap-2 sm:gap-4">
           <Link href="/" aria-label="GRAAS home" className="shrink-0">
             <Logo brand />
           </Link>
@@ -97,8 +97,9 @@ export default function Header() {
           </nav>
           <div className="flex items-center gap-2.5">
             {staffArea ? (
-              <Link href="/" className="btn btn-ghost !min-h-11 !px-5">
-                View website
+              <Link href="/" className="btn btn-ghost !min-h-10 whitespace-nowrap !px-2.5 text-sm sm:!min-h-11 sm:!px-5 sm:text-base">
+                <span className="sm:hidden">Website</span>
+                <span className="hidden sm:inline">View website</span>
               </Link>
             ) : (
               <>

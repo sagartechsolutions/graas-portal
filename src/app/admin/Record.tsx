@@ -605,11 +605,12 @@ function Payments({ r, org }: { r: any; org: any }) {
   return (
     <div className="grid gap-5">
       <Plate title="Payments" note={r.orders.length ? `${r.orders.length} in all` : undefined}>
+        {r.memberships[0]?.is_complimentary && r.memberships[0].status === "active" && <p className="mb-3 text-sm text-ink2">This membership was activated by GRAAS without a payment{r.memberships[0].staff_note ? ` (${String(r.memberships[0].staff_note).replace(/^Activated without payment:\s*/i, "")})` : ""}.</p>}
         {r.orders.length === 0 ? (
           <Empty>No payments yet.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-[0.95rem]">
+            <table className="stack-table w-full text-left text-[0.95rem] md:min-w-[760px]">
               <thead className="border-b border-line text-sm text-ink2">
                 <tr>
                   {["Date", "For", "Amount", "Status", "Receipt", "Razorpay", ""].map((h) => (
@@ -622,8 +623,8 @@ function Payments({ r, org }: { r: any; org: any }) {
               <tbody>
                 {r.orders.map((o: any) => (
                   <tr key={o.id} className="border-b border-line align-top last:border-0">
-                    <td className="whitespace-nowrap px-3 py-2.5">{shortDate(o.paid_at ?? o.created_at)}</td>
-                    <td className="px-3 py-2.5">
+                    <td data-th="Date" className="whitespace-nowrap px-3 py-2.5">{shortDate(o.paid_at ?? o.created_at)}</td>
+                    <td data-th="For" className="px-3 py-2.5">
                       {o.event_title ? `Event: ${o.event_title}` : o.chapter_id ? `Chapter seats (${o.seats ?? 0})` : `${o.plan_name ?? ""}, ${o.term_label ?? "1 year"}${o.purpose === "change" ? " (type change)" : o.kind === "renewal" ? " (renewal)" : ""}`}
                       {o.coupon_code ? <span className="block text-xs text-ink2">Coupon {o.coupon_code}</span> : null}
                       {o.failure_reason ? <span className="block text-xs text-[#8f1a11]">{o.failure_reason}</span> : null}
@@ -633,22 +634,22 @@ function Payments({ r, org }: { r: any; org: any }) {
                         </span>
                       ))}
                     </td>
-                    <td className="readout whitespace-nowrap px-3 py-2.5">
+                    <td data-th="Amount" className="readout whitespace-nowrap px-3 py-2.5">
                       {inr(o.total_paise)}
                       {o.refunded_paise > 0 && <span className="block text-xs text-ink2">−{inr(o.refunded_paise)} refunded</span>}
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td data-th="Status" className="px-3 py-2.5">
                       <span className="flex flex-wrap gap-1">
-                        <Badge tone={o.status === "paid" ? "good" : o.status === "created" || o.status === "refunded" ? "plain" : "bad"}>{o.status}</Badge>
+                        <Badge tone={o.status === "paid" ? "good" : o.status === "created" || o.status === "refunded" ? "plain" : "bad"}>{o.status === "created" ? "Started, not paid" : words(o.status)}</Badge>
                         {o.needs_review && <Badge tone="warn">Check</Badge>}
                       </span>
                     </td>
-                    <td className="readout px-3 py-2.5 text-sm">{o.receipt_no}</td>
-                    <td className="readout px-3 py-2.5 text-xs text-ink2">
+                    <td data-th="Receipt" className="readout px-3 py-2.5 text-sm">{o.receipt_no || null}</td>
+                    <td data-th="Razorpay" className="readout px-3 py-2.5 text-xs text-ink2">
                       {o.rzp_payment_id ?? o.rzp_order_id}
                       {o.method ? <span className="block">{o.method}</span> : null}
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td data-th="" className="px-3 py-2.5">
                       {o.status !== "created" && o.status !== "failed" && o.receipt_no && !o.event_id && !o.chapter_id && (
                         <button type="button" className={small} onClick={() => setRec(o)}>
                           Receipt
@@ -869,7 +870,7 @@ function Messages({ r }: { r: any }) {
           <Empty>Nothing sent yet.</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="stack-table w-full text-left text-sm md:min-w-[720px]">
               <thead className="border-b border-line text-ink2">
                 <tr>
                   {["When", "Message", "Sent to", "Status"].map((h) => (
@@ -882,16 +883,16 @@ function Messages({ r }: { r: any }) {
               <tbody>
                 {shown.map((x: any) => (
                   <tr key={x.id} className="border-b border-line align-top last:border-0">
-                    <td className="whitespace-nowrap px-3 py-2">{when(x.sent_at ?? x.created_at)}</td>
-                    <td className="px-3 py-2">
+                    <td data-th="When" className="whitespace-nowrap px-3 py-2">{when(x.sent_at ?? x.created_at)}</td>
+                    <td data-th="Message" className="px-3 py-2">
                       <b className="font-semibold">{x.subject || words(x.event)}</b>
                       <span className="block text-xs text-ink2">
                         {x.channel === "whatsapp" ? "WhatsApp" : "Email"}, {words(x.event)}
                       </span>
                       {x.error && <span className="block text-xs text-[#8f1a11]">{x.error}</span>}
                     </td>
-                    <td className="px-3 py-2">{x.to_addr}</td>
-                    <td className="px-3 py-2">
+                    <td data-th="Sent to" className="px-3 py-2">{x.to_addr}</td>
+                    <td data-th="Status" className="px-3 py-2">
                       <Badge tone={MSG_TONE[x.delivery ?? x.status] ?? "plain"}>{words(x.delivery ?? x.status)}</Badge>
                     </td>
                   </tr>
@@ -1005,7 +1006,7 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
             <Empty>Nothing recorded yet.</Empty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
+              <table className="stack-table w-full text-left text-sm md:min-w-[640px]">
                 <thead className="border-b border-line text-ink2">
                   <tr>
                     {["When", "What", "By", "Details"].map((h) => (
@@ -1018,13 +1019,13 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
                 <tbody>
                   {hist.map((h: any) => (
                     <tr key={h.id} className="border-b border-line align-top last:border-0">
-                      <td className="whitespace-nowrap px-3 py-2">{when(h.created_at)}</td>
-                      <td className="px-3 py-2 font-medium">
+                      <td data-th="When" className="whitespace-nowrap px-3 py-2">{when(h.created_at)}</td>
+                      <td data-th="What" className="px-3 py-2 font-medium">
                         {ACTION[h.action] ?? words(h.action)}
                         {h.action !== "record_viewed" && <span className="block text-xs font-normal text-ink2">{ENTITY[h.entity] ?? words(h.entity)}</span>}
                       </td>
-                      <td className="px-3 py-2">{h.by === "self" ? "The person" : (h.by ?? "System")}</td>
-                      <td className="px-3 py-2 text-ink2">{h.status ? `Status ${h.status.replace(/_/g, " ")}` : h.changed ? `Changed: ${h.changed.replace(/_/g, " ")}` : ""}</td>
+                      <td data-th="By" className="px-3 py-2">{h.by === "self" ? "The person" : (h.by ?? "System")}</td>
+                      <td data-th="Details" className="px-3 py-2 text-ink2">{h.status ? `Status ${h.status.replace(/_/g, " ")}` : h.changed ? `Changed: ${h.changed.replace(/_/g, " ")}` : ""}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1136,7 +1137,7 @@ export function UserRecord({ userId, role, onBack, onChanged, backLabel = "Back 
             </span>
             <div className="min-w-0 flex-1">
               <h3 className="text-2xl font-semibold tracking-tight">{p.full_name || p.login_id || p.email}</h3>
-              <p className="text-[0.95rem] text-ink2">
+              <p className="text-[0.95rem] text-ink2 [overflow-wrap:anywhere]">
                 {[p.login_id ? `User ID ${p.login_id}` : p.email, p.phone ? phoneText(p.phone) : null, [p.city, p.state, p.country && p.country !== "India" ? p.country : null].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">

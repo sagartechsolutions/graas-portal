@@ -56,7 +56,7 @@ export default function StopNews() {
             <>
               {changed && <Alert tone="good">These emails are on again.</Alert>}
               <p>
-                <strong>{s.email}</strong> gets one short email a week, GRAAS news, and a few reminders until the profile is complete.
+                <strong>{s.email}</strong> gets one short email a week, invitations to events, GRAAS news, and a reminder or two until the profile is complete.
               </p>
               <p className="text-ink2">If you stop them, you still get codes, receipts and notices about your own account.</p>
               <button type="button" className="btn btn-primary justify-self-start" disabled={busy} onClick={() => set(false)}>
@@ -66,7 +66,7 @@ export default function StopNews() {
           ) : (
             <>
               <p>
-                <strong>{s.email}</strong> no longer gets the weekly email, news or profile reminders. Codes, receipts and notices about your own account still arrive.
+                <strong>{s.email}</strong> no longer gets the weekly email, invitations, news or profile reminders. Codes, receipts and notices about your own account still arrive.
               </p>
               <button type="button" className="btn btn-ghost justify-self-start" disabled={busy} onClick={() => set(true)}>
                 {busy ? "Saving…" : "Start them again"}

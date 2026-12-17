@@ -11,6 +11,7 @@ import { inr } from "@/lib/money";
 import { ExpertReview } from "./ExpertReview";
 import { Badge, Msg, navParams, refreshSite, sb, small, type Tone } from "./shared";
 import Loader from "@/components/site/Loader";
+import EventPromo from "./EventPromo";
 
 const TONE: Record<string, Tone> = { pending: "warn", awaiting_fee: "warn", approved: "good", rejected: "bad", paused: "plain", cancelled: "bad", completed: "plain", removed: "bad", draft: "plain" };
 const HOST: Record<string, string> = { graas: "GRAAS", chapter: "Chapter", expert: "Expert" };
@@ -52,7 +53,7 @@ export function Events({ session, role }: { session: Session; role: string }) {
     }
     const { data } = await sb().rpc("staff_event_action", args);
     if (!data?.ok) return setMsg({ tone: "bad", text: data?.error ?? "Could not do that." });
-    setMsg({ tone: "good", text: `${e.title}: ${EV_STATUS[data.status]?.label ?? data.status}.` });
+    setMsg({ tone: "good", text: `${e.title}: ${EV_STATUS[data.status]?.label ?? data.status}.${action === "approve" && data.status === "approved" ? " Members have not been emailed. Open the event and use Tell members when you are ready." : ""}` });
     setOpen(null);
     setNote("");
     await refreshSite(session);
@@ -307,6 +308,11 @@ export function Events({ session, role }: { session: Session; role: string }) {
                   </button>
                 </div>
                 {open.staff_note && <p className="text-sm text-ink2">Last note: {open.staff_note}</p>}
+              </div>
+            )}
+            {isEvents && open.status === "approved" && !open.past && (
+              <div className="mt-5">
+                <EventPromo id={open.id} />
               </div>
             )}
             <div className="mt-6">

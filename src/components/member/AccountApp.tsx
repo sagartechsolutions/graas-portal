@@ -847,7 +847,7 @@ function Alerts({ a, reload }: { a: Account; reload: (msg?: string) => void }) {
         <label className={`${row} cursor-pointer`}>
           <span>
             <span className="block font-semibold">Weekly email, news and reminders</span>
-            <span className="block text-sm text-ink2">One short email a week, announcements, and a few reminders until your profile is complete.</span>
+            <span className="block text-sm text-ink2">One short email a week, invitations to events, announcements, and a reminder or two until your profile is complete.</span>
           </span>
           <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[#067a2e]" checked={news} onChange={(e) => save({ news: e.target.checked })} />
         </label>
