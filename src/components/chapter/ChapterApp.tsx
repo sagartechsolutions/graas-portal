@@ -21,6 +21,7 @@ import { INDIAN_STATES, inr, shortDate } from "@/lib/money";
 import ChapterCertificates, { LogoCard } from "./ChapterCertificates";
 import { readFileTable, rowsFromTable, type RosterRow } from "./sheet";
 import Loader from "@/components/site/Loader";
+import { signInHere } from "@/lib/login";
 
 const sb = () => browserClient();
 const lbl = "grid content-start gap-1.5 text-[0.95rem] font-medium";
@@ -1048,7 +1049,7 @@ export default function ChapterApp() {
           <h1 className="h-section">Chapter console</h1>
           <p className="lede mt-3">For chapter coordinators. Sign in with your coordinator account, or start a new chapter.</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/signin?next=/chapter" className="btn btn-primary">
+            <Link href={signInHere() === "/signin" ? "/signin?next=/chapter" : signInHere()} className="btn btn-primary">
               Sign in
             </Link>
             <Link href="/chapters/apply" className="btn btn-ghost">

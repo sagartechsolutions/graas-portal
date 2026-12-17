@@ -44,6 +44,7 @@ import { ChangeEmailBox, VerifyCard } from "./Verify";
 import { LockedPage, UnlockCard, UnpaidBar } from "./Unlock";
 import DeviceSetting from "./DeviceSetting";
 import Loader from "@/components/site/Loader";
+import { signInHere } from "@/lib/login";
 
 /* The games load only for a school student who opens the lab. */
 const ProLab = dynamic(() => import("@/components/prolab/ProLab"), { loading: () => <Loader size="card" label="Robo Lab" /> });
@@ -845,8 +846,8 @@ function Alerts({ a, reload }: { a: Account; reload: (msg?: string) => void }) {
         </div>
         <label className={`${row} cursor-pointer`}>
           <span>
-            <span className="block font-semibold">News and updates by email</span>
-            <span className="block text-sm text-ink2">Events, programmes and announcements for members.</span>
+            <span className="block font-semibold">Weekly email, news and reminders</span>
+            <span className="block text-sm text-ink2">One short email a week, announcements, and a few reminders until your profile is complete.</span>
           </span>
           <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[#067a2e]" checked={news} onChange={(e) => save({ news: e.target.checked })} />
         </label>
@@ -1541,7 +1542,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    if (session === null) router.replace("/signin");
+    if (session === null) router.replace(signInHere());
     if (!session) return;
     load().then(async (acct) => {
       if (isSchoolStudent(acct?.membership, acct?.profile)) {

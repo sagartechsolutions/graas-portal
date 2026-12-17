@@ -21,7 +21,8 @@
 .lab-range::-webkit-slider-thumb { appearance: none; width: 34px; height: 34px; margin-top: -11px; border: 4px solid #000e21; border-radius: 50%; background: #02ae3e; }
 .lab-range::-moz-range-thumb { width: 28px; height: 28px; border: 4px solid #000e21; border-radius: 50%; background: #02ae3e; }
 
-.lab-robot g, .lab-robot circle, .lab-robot ellipse { transform-box: fill-box; }
+/* Only the moving parts turn about their own box; parts placed with a rotate() in the drawing keep the drawing's origin. */
+.lab-robot .lab-body, .lab-robot .lab-eyes, .lab-robot .lab-wave, .lab-robot .lab-prop { transform-box: fill-box; }
 .lab-alive .lab-body { animation: lab-bob 2.6s ease-in-out infinite; }
 .lab-alive .lab-eyes { transform-origin: 50% 50%; animation: lab-blink-eye 4.2s linear infinite; }
 .lab-alive .lab-wave { transform-origin: 0% 100%; animation: lab-wave 2.6s ease-in-out infinite; }

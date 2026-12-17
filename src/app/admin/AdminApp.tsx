@@ -16,6 +16,7 @@ import { Chapters } from "./Chapters";
 import { Members } from "./Members";
 import { ProfileOptionsEditor } from "./Options";
 import { Broadcast, Messages } from "./Messages";
+import { Weekly } from "./Weekly";
 import { Coupons, Gateway, Payments } from "./Money";
 import { MyLogin, PledgeEditor } from "./Platform";
 import { Opportunities } from "./Opportunities";
@@ -593,7 +594,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   { title: "Platform", items: [["events", "Events and experts"], ["opportunities", "Opportunities"]] },
   { title: "Records", items: [["records", "Activity records"], ["profile", "GRAAS profile"]] },
   { title: "People", items: [["leads", "Enquiries"], ["helpdesk", "Help requests"]] },
-  { title: "Messages", items: [["messages", "Email and WhatsApp"], ["broadcast", "Send an update"]] },
+  { title: "Messages", items: [["weekly", "Weekly email and reminders"], ["broadcast", "Send an update"], ["messages", "Email and WhatsApp"]] },
   { title: "System", items: [["staff", "Staff"], ["settings", "Settings"], ["activity", "Activity log"], ["mylogin", "My login"]] },
 ];
 
@@ -686,6 +687,7 @@ export default function AdminApp() {
     helpdesk: is("support", "membership_desk"),
     messages: is("communications", "support", "membership_desk"),
     broadcast: is("communications"),
+    weekly: is("communications", "membership_desk"),
     staff: role === "super_admin",
     settings: role === "super_admin",
     activity: role === "super_admin",
@@ -801,6 +803,7 @@ export default function AdminApp() {
           {current === "myinvites" && <MyInvites />}
           {current === "mylogin" && <MyLogin email={session.user.email ?? ""} />}
           {current === "messages" && <Messages role={role} />}
+          {current === "weekly" && <Weekly onOpen={allowed.people ? (id) => setTab("people", { open: id }) : undefined} />}
           {current === "broadcast" && <Broadcast key={prefill?.subject ?? "new"} prefill={prefill} onSent={() => setPrefill(null)} />}
         </div>
       </div>

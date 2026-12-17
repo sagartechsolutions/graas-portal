@@ -3,7 +3,7 @@
 // key can start it; it takes no input.
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { deliver, loadMessaging } from "../_shared/messaging.ts";
+import { deliver, loadMessaging, syncBlocked } from "../_shared/messaging.ts";
 import { provisionRows } from "../_shared/provision.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
@@ -45,5 +45,7 @@ Deno.serve(async (req) => {
   }
   // Chapter students approved by GRAAS (or paid for by their chapter): accounts, memberships and login emails.
   const logins = await provisionRows(admin, m, { deadline: started + 55_000 });
-  return json({ ok: true, sent, failed, logins });
+  // Once a day: people who unsubscribed at Brevo stop getting news, and keep getting codes and receipts.
+  const released = (await admin.rpc("svc_news_sync_due")).data === true ? await syncBlocked(m, admin) : 0;
+  return json({ ok: true, sent, failed, logins, released });
 });

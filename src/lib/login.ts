@@ -10,3 +10,12 @@ export function toLogin(v: string) {
 
 /** The login a person types: their user ID if they have one, otherwise their email. */
 export const loginOf = (p: { login_id?: string | null; email?: string | null } | null | undefined) => p?.login_id ?? p?.email ?? "";
+
+/** Sign-in address that brings the person back to the part of their account they were opening, for example from a link in
+ *  an email (/account?tab=career). Anything that is not a plain account address goes to the normal sign-in page. */
+export function signInHere(extra = "") {
+  const here = typeof window === "undefined" ? "" : window.location.pathname + window.location.search;
+  const next = /^\/(account|chapter|studio)\?tab=[a-z]{2,20}$/.test(here) ? `next=${encodeURIComponent(here)}` : "";
+  const q = [extra, next].filter(Boolean).join("&");
+  return q ? `/signin?${q}` : "/signin";
+}

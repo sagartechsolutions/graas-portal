@@ -51,6 +51,8 @@ const SAMPLE: Record<string, string> = {
   new_email: "asha.new@example.com",
   when: "24 Nov 2026, 9:40 pm",
   subject: "Robotics workshop in Nashik",
+  headline: "Work on a robot arm in the Robo Lab",
+  intro: "Here is what is new at GRAAS this week, and one thing to try.",
   body: "Registrations are open for the GRAAS robotics workshop on 14 December in Nashik.\n\n[Register now](https://graas.org.in/updates)",
   next_step: "It is waiting for your approval.",
   kind: "new membership",
@@ -97,6 +99,7 @@ function EmailPreview({ subject, body }: { subject: string; body: string }) {
     if (/^\{\{\s*code\s*\}\}$/.test(line)) return <p key={key} className="readout my-3 inline-block rounded-xl border border-[#bfe6cc] bg-go-soft px-5 py-3 text-2xl font-bold tracking-[0.3em]">{SAMPLE.code}</p>;
     const btn = line.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
     if (btn) return <p key={key} className="my-3"><span className="inline-block rounded-lg bg-go-deep px-4 py-2.5 text-[0.95rem] font-bold text-white">{fill(btn[1], SAMPLE)}</span></p>;
+    if (/^\{\{\s*digest\s*\}\}$/.test(line)) return <p key={key} className="my-3 rounded-xl border border-dashed border-slate3 bg-mist px-4 py-5 text-center text-sm text-ink2">The content made for each person goes here. See it under Weekly email and reminders.</p>;
     const solo = line.match(/^\{\{\s*(body|reply|message)\s*\}\}$/);
     if (solo) return <Fragment key={key}>{SAMPLE[solo[1]].split(/\n\s*\n/).map((x, i) => render(x, `${key}-${i}`))}</Fragment>;
     return <p key={key} className="mb-3"><Inline text={fill(line, SAMPLE)} /></p>;
