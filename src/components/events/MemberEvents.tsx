@@ -11,6 +11,7 @@ import { inr } from "@/lib/money";
 import { payOnline } from "@/lib/pay";
 import { EVENT_KINDS, EventBody, EventCard, REG_STATUS } from "./EvBits";
 import Loader from "@/components/site/Loader";
+import PrintSave from "@/components/ui/PrintSave";
 
 /* Events in the account: what is coming up (with the member price), registration and payment, the joining link,
    and participation certificates afterwards. Also used by signed-in visitors who are not members (public price). */
@@ -73,9 +74,7 @@ export default function MemberEvents({ a }: { a: any }) {
           <button type="button" className="link" onClick={() => setCert(null)}>
             Back to my events
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-            Print or save as PDF
-          </button>
+          <PrintSave />
         </div>
         <ParticipationCertificate name={a.profile.full_name} memberNo={a.membership?.status === "active" ? a.membership?.member_no : null} e={cert} regId={cert.registration.id} photo={a.profile.photo_updated_at ? { id: a.profile.id, stamp: a.profile.photo_updated_at } : undefined} school={isSchoolStudent(a.membership, a.profile) ? { study_year: a.profile.study_year, organisation: a.profile.organisation } : null} />
       </div>

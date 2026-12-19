@@ -140,7 +140,7 @@ function Landscape({ photo, name, title, line, facts, panel, seal, issued, url, 
     <div className="overflow-x-auto pb-2">
       {/* Only while the certificate is on screen: print it on A4 landscape, edge to edge. */}
       <style>{"@media print { @page { size: A4 landscape; margin: 0; } }"}</style>
-      <div className="print-area print-cert min-w-[720px]">
+      <div className="print-area print-cert min-w-[720px]" data-pdf={`GRAAS ${title} ${name}`}>
         <div style={{ containerType: "inline-size" }}>
           <div className="cert-sheet relative aspect-[297/210] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
             <svg viewBox="0 0 297 210" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
@@ -377,7 +377,7 @@ export function SchoolPledge(props: DocProps & { pledge: { title: string; intro:
   return (
     <div className="overflow-x-auto pb-2">
       <style>{"@media print { @page { size: A4 portrait; margin: 0; } }"}</style>
-      <div className="print-area print-cert-p mx-auto min-w-[560px] max-w-[820px]">
+      <div className="print-area print-cert-p mx-auto min-w-[560px] max-w-[820px]" data-pdf={`GRAAS pledge certificate ${title}`}>
         <div style={{ containerType: "inline-size" }}>
           <div className="cert-sheet relative aspect-[210/297] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
             <svg viewBox="0 0 210 297" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">

@@ -156,7 +156,7 @@ export function IdBack(props: DocProps) {
 /** Both sides, side by side on wide screens and stacked on phones; printed at true card size with cutting edges. */
 export function IdCards(props: DocProps) {
   return (
-    <div className="print-area print-id grid gap-6 lg:grid-cols-2">
+    <div className="print-area print-id grid gap-6 lg:grid-cols-2" data-pdf={`GRAAS member ID ${props.a.membership?.member_no ?? ""}`}>
       <figure className="grid gap-2">
         <IdFront {...props} />
         <figcaption className="text-sm text-ink2 print:hidden">Front</figcaption>
@@ -315,7 +315,7 @@ export function PledgeCertificate(props: DocProps & { pledge: { title: string; i
   return (
     <div className="overflow-x-auto pb-2">
       <style>{"@media print { @page { size: A4 portrait; margin: 0; } }"}</style>
-      <div className="print-area print-cert-p mx-auto min-w-[560px] max-w-[820px]">
+      <div className="print-area print-cert-p mx-auto min-w-[560px] max-w-[820px]" data-pdf={`GRAAS pledge certificate ${title}`}>
         <div style={{ containerType: "inline-size" }}>
           <div className="cert-sheet relative aspect-[210/297] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
             <Frame family={look.family} W={210} H={297} plate={typeName} />

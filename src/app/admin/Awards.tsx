@@ -6,6 +6,7 @@ import { AwardCertificate, type Award } from "@/components/engage/EngageDocs";
 import Loader from "@/components/site/Loader";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, istToday, lbl, sb, small, type Tone } from "./shared";
+import PrintSave from "@/components/ui/PrintSave";
 
 export type AwardDraft = { title?: string; citation?: string; category?: string; to?: any[] } | null;
 const IDEAS: { title: string; category: string; citation: string }[] = [
@@ -63,7 +64,7 @@ export function Awards({ role, draft }: { role: string; draft: AwardDraft }) {
     setF((x) => ({ ...x, title: "", citation: "", points: "0" }));
     load();
   }
-  if (see) return <div className="grid gap-4"><div className="flex flex-wrap items-center justify-between gap-3 print:hidden"><button type="button" className="link text-sm" onClick={() => setSee(null)}>Back to awards</button><button type="button" className="btn btn-go !min-h-10" onClick={() => window.print()}>Print or save as PDF</button></div><AwardCertificate w={see} /></div>;
+  if (see) return <div className="grid gap-4"><div className="flex flex-wrap items-center justify-between gap-3 print:hidden"><button type="button" className="link text-sm" onClick={() => setSee(null)}>Back to awards</button><PrintSave admin /></div><AwardCertificate w={see} /></div>;
   const shown = q.trim().length < 2 ? [] : hits.filter((h) => !to.some((t) => t.id === h.id));
   return (
     <div className="grid gap-5">

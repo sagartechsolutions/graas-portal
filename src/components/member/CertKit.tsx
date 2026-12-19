@@ -597,7 +597,7 @@ export function Sheet({ id, family, art, plate, seal, heading, intro = "This is 
     <div className="overflow-x-auto pb-2">
       {/* Only while the certificate is on screen: print it on A4 landscape, edge to edge. */}
       <style>{"@media print { @page { size: A4 landscape; margin: 0; } }"}</style>
-      <div className="print-area print-cert min-w-[720px]">
+      <div className="print-area print-cert min-w-[720px]" data-pdf={`GRAAS ${heading} ${name}`}>
         <div style={{ containerType: "inline-size" }}>
           <div className="cert-sheet relative aspect-[297/210] w-full overflow-hidden bg-white text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
             <Frame family={family} plate={plate} />

@@ -8,6 +8,7 @@ import { ChapterCertificate, CoordinatorCertificate } from "@/components/member/
 import Icon from "@/components/ui/Icon";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
+import PrintSave from "@/components/ui/PrintSave";
 
 /* The two certificates of a chapter: one for the college or school with its logo, one for the coordinator with their
    photo. GRAAS issues them; the coordinator then generates each one. Before that step the picture is asked for, with a
@@ -56,9 +57,7 @@ export default function ChapterCertificates({ c, reload }: Props) {
         <div className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
             <h2 className="h-card !text-2xl">{cur.title}</h2>
-            <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-              Print or save as PDF
-            </button>
+            <PrintSave />
           </div>
           {doc === "chapter" ? <ChapterCertificate c={c} /> : <CoordinatorCertificate c={c} cert={own} />}
           <div className="card p-5 print:hidden sm:p-6">

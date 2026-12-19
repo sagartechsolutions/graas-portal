@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Icon from "@/components/ui/Icon";
+import PrintSave from "@/components/ui/PrintSave";
 
 type F = Record<string, string>;
 const today = () => new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-");
@@ -58,9 +59,7 @@ export default function LetterApp({ freeSeats, minMembers }: { freeSeats: number
             ))}
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
-            <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-              Print or save as PDF
-            </button>
+            <PrintSave />
             <a href={`/templates/graas-${kind}-chapter-principal-letter.docx`} download className="btn btn-ghost">
               <Icon name="letter" size={18} /> Download for Word
             </a>
@@ -68,7 +67,7 @@ export default function LetterApp({ freeSeats, minMembers }: { freeSeats: number
           <p className="mt-4 text-sm text-ink2">Nothing you type here is saved or sent anywhere.</p>
         </div>
 
-        <div className="print-area print-letter">
+        <div className="print-area print-letter" data-pdf="GRAAS principal letter">
           <style>{"@media print { @page { size: A4 portrait; margin: 0; } .print-letter { width: 210mm !important; } .print-letter article { width: 210mm !important; height: 297mm !important; max-width: none !important; font-size: 11.5pt !important; padding: 20mm 22mm !important; } }"}</style>
           <article className="mx-auto aspect-[210/297] w-full max-w-[760px] overflow-hidden bg-white p-[7%] text-[clamp(0.72rem,0.55rem+0.45vw,0.98rem)] leading-relaxed text-ink shadow-[var(--shadow-lift)] print:max-w-none print:shadow-none">
             <p className="text-center text-[0.72em] font-semibold tracking-[0.18em] text-slate5">ON THE LETTERHEAD OF THE {inst.toUpperCase()}</p>

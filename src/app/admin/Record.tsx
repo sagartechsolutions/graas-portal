@@ -23,6 +23,7 @@ import { EditMember } from "./Manage";
 import { DocRow } from "./Documents";
 import { UserChanges } from "./Corrections";
 import Loader from "@/components/site/Loader";
+import PrintSave from "@/components/ui/PrintSave";
 
 /*
  * Full user record (14 Dec 2026, Sagar: "all details of all users should be accessible, from their documentation to
@@ -374,11 +375,7 @@ function Details({ r, reload }: { r: any; reload: (m?: string) => void }) {
 }
 
 function PrintBtn() {
-  return (
-    <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => window.print()}>
-      Print or save as PDF
-    </button>
-  );
+  return <PrintSave admin />;
 }
 
 function IdAndCertificates({ r, org }: { r: any; org: any }) {

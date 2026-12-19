@@ -21,6 +21,8 @@ const PATHS: Record<string, string> = {
   robot: "M8 8h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3ZM12 8V5M12 4.5v.01M9.5 13v.5M14.5 13v.5M9.5 16.5h5M3 13v2M21 13v2",
   check: "M5 12.5 10 17 19 7",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
+  download: "M12 4v12M7 11l5 5 5-5M4 16v4h16v-4",
+  printer: "M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z",
   letter: "M4 6h16v12H4zM4 7l8 6 8-6",
   key: "M14.5 9.5a4 4 0 1 1-1.2-2.8l7.2 7.2V17h-2.5v2H15.5v-2.5l-2.2-2.2M8.5 11a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
   sparkle: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18",

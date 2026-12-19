@@ -7,6 +7,7 @@ import { usePhoto } from "@/components/member/Details";
 import { browserClient } from "@/lib/browser";
 import { mix } from "@/lib/lab";
 import { QuizCertificate } from "./EngageDocs";
+import PrintSave from "@/components/ui/PrintSave";
 
 const sb = () => browserClient();
 export const when = (d?: string | null) => (d ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(d)) : "");
@@ -59,7 +60,7 @@ export default function Quizzes({ a }: { a: any }) {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
               <h2 className="h-card !text-2xl">Your certificate</h2>
-              <button type="button" className="btn btn-primary" onClick={() => window.print()}>Print or save as PDF</button>
+              <PrintSave />
             </div>
             <QuizCertificate name={a.profile.full_name} title={q.title} r={r} memberNo={a.membership?.member_no} photo={photo} />
           </>

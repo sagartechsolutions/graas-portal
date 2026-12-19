@@ -7,6 +7,7 @@ import { usePhoto } from "@/components/member/Details";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { AwardCertificate, type Award } from "./EngageDocs";
+import PrintSave from "@/components/ui/PrintSave";
 
 export function useAwards(on = true) {
   const [list, setList] = useState<Award[] | null>(null);
@@ -32,7 +33,7 @@ export default function Awards({ list, only, photo }: { list: Award[] | null; on
       <div className="grid gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <button type="button" className="link" onClick={() => setOpen(null)}>All awards</button>
-          <button type="button" className="btn btn-primary" onClick={() => window.print()}>Print or save as PDF</button>
+          <PrintSave />
         </div>
         <AwardCertificate w={open} photo={img} />
       </div>

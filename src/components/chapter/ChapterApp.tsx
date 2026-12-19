@@ -22,6 +22,7 @@ import ChapterCertificates, { LogoCard } from "./ChapterCertificates";
 import { readFileTable, rowsFromTable, type RosterRow } from "./sheet";
 import Loader from "@/components/site/Loader";
 import { signInHere } from "@/lib/login";
+import PrintSave from "@/components/ui/PrintSave";
 
 const sb = () => browserClient();
 const lbl = "grid content-start gap-1.5 text-[0.95rem] font-medium";
@@ -1354,9 +1355,7 @@ function ChapterReceipts({ orders }: { orders: any[] }) {
           </button>
         ))}
         {open && (
-          <button type="button" className="btn btn-primary !min-h-10" onClick={() => window.print()}>
-            Print or save as PDF
-          </button>
+          <PrintSave compact />
         )}
       </div>
       {open && <Receipt o={{ ...open, chapter_id: open.chapter_id ?? true }} org={org} />}

@@ -474,6 +474,25 @@ input[type="range"].jog::-moz-range-thumb {
   .print-cert-p .cert-sheet { width: 210mm !important; height: 297mm !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; }
 }
 
+/* A PDF made on the device (src/lib/pdf.ts, PrintSave): a copy of the print area is laid out off screen exactly as it
+   prints, with the same sizes as the print rules above, then drawn onto an A4 page. */
+.pdf-host { position: fixed; left: -12000px; top: 0; z-index: -1; pointer-events: none; background: #fff; }
+.pdf-host .print-area { position: static !important; margin: 0 !important; box-shadow: none !important; }
+.pdf-host .print\:hidden { display: none !important; }
+.pdf-host .print\:block { display: block !important; }
+.pdf-host .print\:max-w-none { max-width: none !important; }
+.pdf-host .print\:shadow-none { box-shadow: none !important; }
+.pdf-host .print-cert { min-width: 0 !important; width: 297mm !important; }
+.pdf-host .print-cert .cert-sheet { width: 297mm !important; height: 210mm !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; }
+.pdf-host .print-cert-p { min-width: 0 !important; max-width: none !important; width: 210mm !important; }
+.pdf-host .print-cert-p .cert-sheet { width: 210mm !important; height: 297mm !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; }
+.pdf-host .print-id { display: flex !important; flex-wrap: wrap; gap: 8mm; width: 186mm; padding: 1.5mm; }
+.pdf-host .print-id .id-side { width: 85.6mm !important; }
+.pdf-host .print-id .id-side > div { box-shadow: none !important; outline: 0.2mm dashed #8e919a; outline-offset: 0.6mm; }
+.pdf-host .print-id figure { margin: 0; }
+.pdf-host .print-letter { width: 210mm !important; }
+.pdf-host .print-letter article { width: 210mm !important; height: 297mm !important; max-width: none !important; font-size: 11.5pt !important; padding: 20mm 22mm !important; box-shadow: none !important; }
+
 /* Step rails fill as they scroll into view (where the browser supports scroll-driven animation) */
 @keyframes rail-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .rail-fill { transform: scaleX(1); }

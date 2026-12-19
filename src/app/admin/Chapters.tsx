@@ -10,6 +10,7 @@ import { AskFor } from "./Corrections";
 import { ChapterAdd, ChapterManage } from "./Manage";
 import { staffLogo, staffPhoto } from "@/components/member/Details";
 import { ChapterCertificate, CoordinatorCertificate } from "@/components/member/MemberDocs";
+import PrintSave from "@/components/ui/PrintSave";
 
 const STATUS: Record<string, [string, Tone]> = {
   draft: ["Being prepared", "plain"],
@@ -282,7 +283,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                     <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(e) => picture(x.id, e)} />
                   </label>
                   <button type="button" className="btn btn-quiet !min-h-10" onClick={() => setCert(cert === x.id ? "" : x.id)}>{cert === x.id ? "Hide" : "See it"}</button>
-                  {cert === x.id && x.at && <button type="button" className="btn btn-quiet !min-h-10" onClick={() => window.print()}>Print</button>}
+                  {cert === x.id && x.at && <PrintSave admin />}
                   {c.status === "approved" && !x.at && <button type="button" className={`btn ${x.id === "chapter" || c.certificate_issued_at ? "btn-go" : "btn-quiet"} !min-h-10`} disabled={busy} onClick={() => certificate(x.on)}>{x.id === "chapter" && !own?.cert ? "Approve and issue both" : "Approve and issue"}</button>}
                   {x.at && <button type="button" className="btn btn-quiet !min-h-10" disabled={busy} onClick={() => certificate(x.off)}>Withdraw (reason above)</button>}
                 </div>

@@ -45,6 +45,7 @@ import { LockedPage, UnlockCard, UnpaidBar } from "./Unlock";
 import DeviceSetting from "./DeviceSetting";
 import Loader from "@/components/site/Loader";
 import { signInHere } from "@/lib/login";
+import PrintSave from "@/components/ui/PrintSave";
 
 /* The games load only for a school student who opens the lab. */
 const ProLab = dynamic(() => import("@/components/prolab/ProLab"), { loading: () => <Loader size="card" label="Robo Lab" /> });
@@ -286,7 +287,7 @@ function PayPanel({ a, renewal, onChange }: { a: Account; renewal: boolean; onCh
 export function Receipt({ o, org }: { o: any; org: any }) {
   const row = "flex justify-between gap-6 py-1.5";
   return (
-    <div className="print-area mx-auto w-full max-w-2xl rounded-[18px] border border-line bg-white p-6 shadow-[var(--shadow-card)] sm:p-10">
+    <div data-pdf={`GRAAS receipt ${o.receipt_no ?? ""}`} className="print-area mx-auto w-full max-w-2xl rounded-[18px] border border-line bg-white p-6 shadow-[var(--shadow-card)] sm:p-10">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-6">
         <div>
           <Logo full />
@@ -348,12 +349,9 @@ export function Receipt({ o, org }: { o: any; org: any }) {
   );
 }
 
-function PrintButton({ label }: { label: string }) {
-  return (
-    <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
-      {label}
-    </button>
-  );
+/** Download an A4 PDF or print: certificates landscape, the pledge portrait, the ID card at bank-card size. */
+function PrintButton() {
+  return <PrintSave />;
 }
 
 /** The fields a member type needs: organisation, role (not for students), gender and student details. */
@@ -1418,7 +1416,7 @@ function Certificates({ a, org, state, go, lab, skill, pro, level, first }: { a:
               <h2 className="h-card !text-2xl">Digital member ID</h2>
               <p className="text-ink2">Prints at bank-card size, front and back. Cut along the edges and keep it in your wallet.</p>
             </div>
-            <PrintButton label="Print or save as PDF" />
+            <PrintButton />
           </div>
           {!a.profile.photo_updated_at && (
             <div className="print:hidden">
@@ -1488,7 +1486,7 @@ function Certificates({ a, org, state, go, lab, skill, pro, level, first }: { a:
         <div className="grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
             <h2 className="h-card !text-2xl">{cur.title}</h2>
-            <PrintButton label="Print or save as PDF" />
+            <PrintButton />
           </div>
           {doc === "membership" ? <Certificate a={a} org={org} /> : doc === "lab" && lab ? <LabCertificate a={a} org={org} lab={lab} /> : doc === "prolab" && pro?.certificate_no ? <ProLabCertificate level={(pro.level ?? level)} name={a.profile.full_name} no={pro.certificate_no} on={pro.completed_at} memberNo={m?.member_no} college={a.profile.organisation} photo={photo} /> : doc === "skill" && skill?.certificate_no ? <SkillCertificate name={a.profile.full_name} no={skill.certificate_no} on={skill.completed_at} memberNo={m?.member_no} college={a.profile.organisation} photo={photo} /> : pledge ? <PledgeCertificate a={a} org={org} pledge={pledge} /> : <Loader size="card" label="Preparing your certificate" />}
         </div>
@@ -1800,7 +1798,7 @@ export default function AccountApp({ plans: allPlans }: { plans: Plan[] }) {
                   <button type="button" className="link" onClick={() => setReceipt(null)}>
                     Back to payments
                   </button>
-                  <PrintButton label="Print or save as PDF" />
+                  <PrintButton />
                 </div>
                 <Receipt o={receipt} org={org} />
               </div>
