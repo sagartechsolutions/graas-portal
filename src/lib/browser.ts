@@ -101,6 +101,12 @@ export async function signOutAndReset(to = "/") {
 export type PortalResult = { ok: boolean; error?: string; field?: string; [k: string]: unknown };
 
 /** Calls the server-side `portal` function (accounts, payments). Network trouble comes back as a plain message. */
+/** Supabase refused a sign-in because too many came from one network in a few minutes (a college hall on one Wi-Fi).
+ *  Telling people their password is wrong would send them to reset it, which makes the crowd bigger. */
+export const tooBusy = (e: { status?: number; message?: string; code?: string } | null | undefined) =>
+  !!e && (e.status === 429 || e.code === "over_request_rate_limit" || /rate limit|too many requests/i.test(e.message ?? ""));
+export const BUSY = "Many people are signing in from this network right now. Wait one minute and try again.";
+
 export async function portal(action: string, body: Record<string, unknown> = {}, fn = "portal"): Promise<PortalResult> {
   try {
     const { data, error } = await browserClient().functions.invoke(fn, { body: { action, ...body } });

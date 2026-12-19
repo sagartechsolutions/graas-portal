@@ -4,7 +4,7 @@ import PasswordInput from "@/components/ui/PasswordInput";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { browserClient, markActive, setOwnDevice } from "@/lib/browser";
+import { browserClient, markActive, setOwnDevice, tooBusy, BUSY } from "@/lib/browser";
 import { toLogin } from "@/lib/login";
 
 export default function SignInForm() {
@@ -33,7 +33,7 @@ export default function SignInForm() {
       setOwnDevice(f.get("own_device") === "on" ? (data.user?.id ?? null) : null);
     }
     if (error) {
-      setErr(String(f.get("email")).includes("@") ? "That email and password do not match an account." : "That user ID and password do not match an account. Check the spelling on your login slip.");
+      setErr(tooBusy(error) ? BUSY : String(f.get("email")).includes("@") ? "That email and password do not match an account." : "That user ID and password do not match an account. Check the spelling on your login slip.");
       setBusy(false);
       return;
     }

@@ -3,7 +3,7 @@
 import PasswordInput from "@/components/ui/PasswordInput";
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { browserClient, markActive, setOwnDevice, signOutAndReset } from "@/lib/browser";
+import { browserClient, markActive, setOwnDevice, signOutAndReset, tooBusy, BUSY } from "@/lib/browser";
 import { OwnDeviceBox } from "@/components/member/SignInForm";
 import { LEAD_KINDS } from "@/lib/site";
 import { SOCIAL, socialUrl } from "@/lib/social";
@@ -81,7 +81,7 @@ function SignIn() {
     setBusy(true);
     setErr("");
     const { data, error } = await sb().auth.signInWithPassword({ email: String(f.get("email")), password: String(f.get("password")) });
-    if (error) setErr("That email and password do not match a staff account.");
+    if (error) setErr(tooBusy(error) ? BUSY : "That email and password do not match a staff account.");
     else {
       markActive();
       setOwnDevice(f.get("own_device") === "on" ? (data.user?.id ?? null) : null);
