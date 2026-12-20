@@ -51,6 +51,7 @@ export default async function Page() {
       priceNote: "for every school student, every year while at school",
       points: [
         "Led by a teacher, who gets the chapter login",
+        `Starts with at least ${s.min_members} students`,
         "A letter from the principal asking GRAAS to form the chapter",
         "Only the school can add its students: no student joins on their own",
         "GRAAS approves every student before their login is sent",

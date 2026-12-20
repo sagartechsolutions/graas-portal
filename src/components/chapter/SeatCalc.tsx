@@ -11,7 +11,7 @@ export default function SeatCalc({ freeSeats, minMembers, seatFee }: { freeSeats
   const free = kind === "school" ? n : Math.min(n, freeSeats);
   const paid = kind === "school" ? 0 : Math.max(0, n - freeSeats);
   const cost = seatFee ? paid * seatFee : null;
-  const tooFew = kind === "college" && n < minMembers;
+  const tooFew = n < minMembers;
   const max = 120;
   return (
     <div className="grid overflow-hidden rounded-[28px] border border-line bg-white shadow-[var(--shadow-card)] lg:grid-cols-[1.2fr_1fr]">
@@ -57,7 +57,7 @@ export default function SeatCalc({ freeSeats, minMembers, seatFee }: { freeSeats
           <p className="readout mt-1 text-4xl font-medium">{kind === "school" || paid === 0 ? "₹0" : cost !== null ? rupees(cost) : "Student fee"}</p>
           {kind === "college" && paid > 0 && seatFee && <p className="mt-2 text-sm text-white/65">{paid} × {rupees(seatFee)}. The chapter can pay in one go, or each student pays from their own account.</p>}
         </div>
-        {tooFew && <p className="rounded-xl bg-[#fff4e5] px-4 py-3 text-sm font-medium text-[#8a4b00]">A college chapter starts with at least {minMembers} students.</p>}
+        {tooFew && <p className="rounded-xl bg-[#fff4e5] px-4 py-3 text-sm font-medium text-[#8a4b00]">A {kind === "school" ? "school" : "college"} chapter starts with at least {minMembers} students.</p>}
       </div>
     </div>
   );

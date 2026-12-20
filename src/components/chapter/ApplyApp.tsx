@@ -151,7 +151,7 @@ export default function ApplyApp({ freeSeats, minMembers, open }: { freeSeats: n
                       <IconTile name={k === "college" ? "college" : "school"} tone={on ? "ink" : "mist"} />
                       <span>
                         <span className="block text-lg font-semibold">{k === "college" ? "College chapter" : "School chapter"}</span>
-                        <span className="block text-sm text-ink2">{k === "college" ? `One branch, at least ${minMembers} students, ${freeSeats} free seats` : "Up to Class 12, every student free"}</span>
+                        <span className="block text-sm text-ink2">{k === "college" ? `One branch, at least ${minMembers} students, ${freeSeats} free seats` : `Up to Class 12, at least ${minMembers} students, every student free`}</span>
                       </span>
                       <span aria-hidden="true" className={`absolute right-4 top-4 flex h-5 w-5 items-center justify-center rounded-full border-2 ${on ? "border-ink" : "border-slate3"}`}>{on && <span className="dot" />}</span>
                     </label>

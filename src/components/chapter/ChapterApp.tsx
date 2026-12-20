@@ -1135,7 +1135,7 @@ export default function ChapterApp() {
                 <StepCard n={2} title="The principal's letter" done={!!c.letter_path} open={!c.letter_path}>
                   <LetterBox d={d} onSaved={(m) => reload(m)} />
                 </StepCard>
-                <StepCard n={3} title={`Students: ${listed.length} on the list${c.kind === "college" ? `, at least ${min} needed` : ""}`} done={listed.length >= (c.kind === "college" ? min : 1)} open>
+                <StepCard n={3} title={`Students: ${listed.length} on the list, at least ${min} needed`} done={listed.length >= min} open>
                   <div className="grid gap-6">
                     <AddStudents d={d} onAdded={(m) => reload(m)} />
                     <SeatBill d={d} reload={reload} />
@@ -1148,7 +1148,7 @@ export default function ChapterApp() {
                       {[
                         ["Chapter details saved", true],
                         ["Principal's letter uploaded", !!c.letter_path],
-                        [c.kind === "college" ? `At least ${min} students on the list (${pendingCount} now)` : `Students on the list (${pendingCount} now)`, c.kind === "college" ? pendingCount >= min : pendingCount >= Math.min(min, 1)],
+                        [`At least ${min} students on the list (${pendingCount} now)`, pendingCount >= min],
                         ["Your email confirmed", !needEmail],
                       ].map(([t, ok]) => (
                         <li key={String(t)} className="flex items-center gap-3">
