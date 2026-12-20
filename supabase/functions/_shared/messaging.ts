@@ -210,6 +210,7 @@ function footerFor(t: Template) {
   if (t.event === "weekly_member") return "You get this weekly email because you are a GRAAS member.";
   if (t.event === "profile_reminder") return "You get this reminder because your GRAAS profile is not complete yet.";
   if (t.event === "event_invite") return "You get this invitation because you are part of GRAAS and can attend this event.";
+  if (t.event === "followup") return "A personal message from the GRAAS team. Reply to this email to answer us.";
   if (t.event.startsWith("code_")) return "Never share this code. GRAAS staff will never ask you for it.";
   return "This message is about your GRAAS account. Reply to this email if you need help.";
 }

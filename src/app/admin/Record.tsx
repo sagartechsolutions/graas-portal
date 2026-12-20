@@ -20,6 +20,7 @@ import Resume from "@/components/member/Resume";
 import { Receipt, missingForCertificate } from "@/components/member/AccountApp";
 import { Badge, Msg, STATUS_TONE, downloadCsv, istToday, lbl, navParams, sb, small, type Tone } from "./shared";
 import { EditMember } from "./Manage";
+import { Composer } from "./FollowUps";
 import { DocRow } from "./Documents";
 import { UserChanges } from "./Corrections";
 import Loader from "@/components/site/Loader";
@@ -1059,6 +1060,7 @@ export function UserRecord({ userId, role, onBack, onChanged, backLabel = "Back 
   const [tab, setTab] = useState(startTab);
   const [flash, setFlash] = useState("");
   const [org, setOrg] = useState<any>(null);
+  const [reach, setReach] = useState(false);
   const load = useCallback(async () => {
     const { data, error } = await sb().rpc("staff_user_record", { p_user: userId });
     setR(error ? { ok: false, error: error.message } : data);
@@ -1154,6 +1156,11 @@ export function UserRecord({ userId, role, onBack, onChanged, backLabel = "Back 
                   GRAAS page
                 </a>
               )}
+              {!r.staff && (
+                <button type="button" className="btn btn-go !min-h-9 !px-3 !py-1 text-sm" onClick={() => setReach(true)}>
+                  Send a message
+                </button>
+              )}
               <button type="button" className={small} onClick={exportCsv}>
                 Download details (CSV)
               </button>
@@ -1176,6 +1183,15 @@ export function UserRecord({ userId, role, onBack, onChanged, backLabel = "Back 
             ))}
           </nav>
           <div className="min-w-0">
+            {reach && (
+              <Composer
+                target={{ kind: "user", id: p.id, name: p.full_name, stage: m?.status === "pending_payment" ? "pay" : m?.status === "pending_approval" ? "verify" : null }}
+                onClose={() => {
+                  setReach(false);
+                  load();
+                }}
+              />
+            )}
             {tab === "overview" && <Overview r={r} role={role} reload={reload} go={setTab} />}
             {tab === "details" && <Details r={r} reload={reload} />}
             {tab === "id" && <IdAndCertificates key={p.updated_at ?? ""} r={r} org={org} />}

@@ -11,7 +11,7 @@ function Text({ t }: { t: string }) {
 }
 
 /** The conversation itself. `side` is who is looking at it. */
-export function Thread({ list, side, onSend, empty, quick = [] }: { list: ChatMsg[]; side: "staff" | "applicant"; onSend: (t: string) => Promise<string | null>; empty: string; quick?: string[] }) {
+export function Thread({ list, side, onSend, empty, quick = [], tools }: { list: ChatMsg[]; side: "staff" | "applicant"; onSend: (t: string) => Promise<string | null>; empty: string; quick?: string[]; tools?: (add: (text: string) => void) => React.ReactNode }) {
   const [t, setT] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -47,6 +47,7 @@ export function Thread({ list, side, onSend, empty, quick = [] }: { list: ChatMs
           {quick.map((q) => <button key={q} type="button" className="rounded-full border border-line bg-white px-3 py-1.5 text-left text-sm hover:border-ink" onClick={() => setT((x) => (x ? `${x}\n${q}` : q))}>{q}</button>)}
         </div>
       )}
+      {tools?.((x) => setT((y) => (y.trim() ? `${y.trimEnd()}\n\n${x}` : x)))}
       <form onSubmit={send} className="grid gap-2">
         <textarea className="field min-h-24" maxLength={2000} value={t} onChange={(e) => setT(e.target.value)} placeholder={side === "staff" ? "Ask the applicant a question" : "Write to GRAAS. You can paste links to your work or a recording."} aria-label="Message" />
         {err && <p role="alert" className="font-medium text-[#8f1a11]">{err}</p>}

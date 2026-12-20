@@ -17,6 +17,8 @@ import { Members } from "./Members";
 import { ProfileOptionsEditor } from "./Options";
 import { Broadcast, Messages } from "./Messages";
 import { Weekly } from "./Weekly";
+import { Composer, FollowUps, type Target } from "./FollowUps";
+import { ReadyLibrary } from "./Ready";
 import { Coupons, Gateway, Payments } from "./Money";
 import { MyLogin, PledgeEditor } from "./Platform";
 import { Opportunities } from "./Opportunities";
@@ -126,6 +128,7 @@ function Leads({ canEdit }: { canEdit: boolean }) {
   const [kind, setKind] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const [one, setOne] = useState<Target | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -199,7 +202,7 @@ function Leads({ canEdit }: { canEdit: boolean }) {
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead className="border-b border-line bg-paper text-ink2">
             <tr>
-              {["No.", "Date", "Name", "Type", "Mobile", "Email", "College or company", "City", "Interested in", "Status"].map((h) => (
+              {["No.", "Date", "Name", "Type", "Mobile", "Email", "College or company", "City", "Interested in", "Status", ""].map((h) => (
                 <th key={h} className="px-3 py-2.5 font-semibold">
                   {h}
                 </th>
@@ -232,11 +235,18 @@ function Leads({ canEdit }: { canEdit: boolean }) {
                     ))}
                   </select>
                 </td>
+                <td className="px-3 py-2.5">
+                  {canEdit && ["new", "contacted", "qualified"].includes(r.status) && (
+                    <button type="button" className="btn btn-go !min-h-9 whitespace-nowrap !px-3 !py-1 text-sm" onClick={() => setOne({ kind: "lead", id: r.id, stage: r.status === "new" ? "lead_new" : "lead_open", name: r.full_name })}>
+                      Follow up
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
             {!loading && shown.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-3 py-10 text-center text-ink2">
+                <td colSpan={11} className="px-3 py-10 text-center text-ink2">
                   No pre-registrations match. New ones appear here as soon as people submit the form.
                 </td>
               </tr>
@@ -244,6 +254,7 @@ function Leads({ canEdit }: { canEdit: boolean }) {
           </tbody>
         </table>
       </div>
+      {one && <Composer target={one} onClose={() => { setOne(null); load(); }} />}
     </div>
   );
 }
@@ -593,7 +604,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   { title: "Website", items: [["updates", "Updates"], ["gallery", "Gallery"], ["policies", "Rules and policies"], ["pledge", "Member pledge"]] },
   { title: "Platform", items: [["events", "Events and experts"], ["opportunities", "Opportunities"]] },
   { title: "Records", items: [["records", "Activity records"], ["profile", "GRAAS profile"]] },
-  { title: "People", items: [["leads", "Enquiries"], ["helpdesk", "Help requests"]] },
+  { title: "People", items: [["followups", "Follow-ups"], ["leads", "Enquiries"], ["helpdesk", "Help requests"], ["ready", "Ready messages"]] },
   { title: "Messages", items: [["weekly", "Weekly email and reminders"], ["broadcast", "Send an update"], ["messages", "Email and WhatsApp"]] },
   { title: "System", items: [["staff", "Staff"], ["settings", "Settings"], ["activity", "Activity log"], ["mylogin", "My login"]] },
 ];
@@ -635,8 +646,9 @@ export default function AdminApp() {
   useEffect(() => {
     if (!role) return;
     sb().rpc("staff_todo").then(({ data }) => {
-      if (data) setTodo({ events: Math.max(data.events ?? 0, data.expert_replies ?? 0), rewards: data.rewards ?? 0, chapters: data.chapters ?? 0, corrections: data.changes ?? 0 });
+      if (data) setTodo((x) => ({ ...x, events: Math.max(data.events ?? 0, data.expert_replies ?? 0), rewards: data.rewards ?? 0, chapters: data.chapters ?? 0, corrections: data.changes ?? 0 }));
     });
+    sb().rpc("staff_followup_todo").then(({ data, error }) => !error && typeof data === "number" && setTodo((x) => ({ ...x, followups: data })));
   }, [role, navKey]);
   useEffect(() => {
     if (!session) return setRole(undefined);
@@ -684,6 +696,8 @@ export default function AdminApp() {
     gallery: is("communications"),
     policies: is("communications"),
     leads: true,
+    followups: is("support", "membership_desk", "communications", "chapter_manager", "event_manager"),
+    ready: is("support", "membership_desk", "communications", "chapter_manager", "event_manager"),
     helpdesk: is("support", "membership_desk"),
     messages: is("communications", "support", "membership_desk"),
     broadcast: is("communications"),
@@ -787,6 +801,17 @@ export default function AdminApp() {
           {current === "gallery" && <Gallery session={session} />}
           {current === "policies" && <Policies session={session} />}
           {current === "leads" && <Leads canEdit={is("support", "communications", "membership_desk")} />}
+          {current === "followups" && (
+            <FollowUps
+              canOpen={{ user: !!allowed.people, chapter: !!allowed.chapters, expert: !!allowed.events }}
+              open={(kind, id) => {
+                if (kind === "user" && allowed.people) setTab("people", { open: id });
+                else if (kind === "chapter" && allowed.chapters) setTab("chapters", { open: id });
+                else if (kind === "expert" && allowed.events) setTab("events", { view: "experts", open: id });
+              }}
+            />
+          )}
+          {current === "ready" && <ReadyLibrary />}
           {current === "helpdesk" && <Helpdesk session={session} />}
           {current === "staff" && <Staff session={session} />}
           {current === "settings" && <Settings session={session} />}

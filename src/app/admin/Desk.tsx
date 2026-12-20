@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { portal } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { POLICY_DEFAULTS, type Policy } from "@/lib/policy-defaults";
+import { QuestionPicker, useReady } from "./Ready";
 import { Badge, Msg, type Tone, lbl, refreshSite, sb, small } from "./shared";
 
 /* ---------- Policies ---------- */
@@ -114,6 +115,18 @@ export function Helpdesk({ session }: { session: Session }) {
   const [rows, setRows] = useState<any[]>([]);
   const [show, setShow] = useState("open");
   const [reply, setReply] = useState<Record<string, string>>({});
+  const [ask, setAsk] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const { list } = useReady();
+  const replies = (list ?? []).filter((r) => r.kind === "message" && r.active && (r.grp === "help" || r.grp === "general"));
+  async function fillReply(t: any, id: string) {
+    if (!id) return;
+    if ((reply[t.id] ?? "").trim() && !window.confirm("Replace what you have written with this ready reply?")) return;
+    setErr("");
+    const { data, error } = await sb().rpc("staff_followup_draft", { p_kind: "user", p_id: t.user_id, p_ready: id });
+    if (error || !data?.ok) return setErr(data?.error ?? "The ready reply could not be filled in for this member.");
+    setReply((r) => ({ ...r, [t.id]: data.body }));
+  }
   const load = useCallback(async () => {
     const { data } = await sb().from("tickets").select("*, profile:profiles(full_name,email,phone)").order("created_at", { ascending: false }).limit(500);
     setRows(data ?? []);
@@ -143,9 +156,10 @@ export function Helpdesk({ session }: { session: Session }) {
           <option value="all">All</option>
         </select>
       </div>
+      {err && <Msg tone="bad">{err}</Msg>}
       <ul className="grid gap-3">
         {shown.map((t) => (
-          <li key={t.id} className="plate p-5">
+          <li key={t.id} className="plate min-w-0 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-semibold">{t.subject}</p>
@@ -159,7 +173,21 @@ export function Helpdesk({ session }: { session: Session }) {
             {t.reply && <p className="mt-3 whitespace-pre-line rounded-xl bg-cobalt-soft p-3 text-[0.95rem]">Reply sent {shortDate(t.replied_at)}: {t.reply}</p>}
             {t.status !== "closed" && (
               <div className="mt-3 grid gap-2">
-                <textarea className="field min-h-20" placeholder={t.reply ? "Replace the reply" : "Write a reply"} value={reply[t.id] ?? ""} maxLength={2000} onChange={(e) => setReply((r) => ({ ...r, [t.id]: e.target.value }))} aria-label="Reply" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <select className="field !min-h-9 w-full min-w-0 !py-1 text-sm sm:w-auto" value="" onChange={(e) => fillReply(t, e.target.value)} aria-label="Use a ready reply">
+                    <option value="">Use a ready reply…</option>
+                    {replies.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className={small} onClick={() => setAsk(ask === t.id ? null : t.id)}>
+                    {ask === t.id ? "Hide questions" : "Ask for details"}
+                  </button>
+                </div>
+                {ask === t.id && <QuestionPicker groups={["help"]} onInsert={(x) => { setReply((r) => ({ ...r, [t.id]: (r[t.id] ?? "").trim() ? `${(r[t.id] ?? "").trimEnd()}\n\n${x}` : x })); setAsk(null); }} onClose={() => setAsk(null)} />}
+                <textarea className="field min-h-40" placeholder={t.reply ? "Replace the reply" : "Write a reply"} value={reply[t.id] ?? ""} maxLength={2000} onChange={(e) => setReply((r) => ({ ...r, [t.id]: e.target.value }))} aria-label="Reply" />
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className={small} onClick={() => answer(t.id)}>
                     Send reply

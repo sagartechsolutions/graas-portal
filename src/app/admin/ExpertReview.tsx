@@ -6,7 +6,9 @@ import { Thread } from "@/components/engage/ExpertChat";
 import Loader from "@/components/site/Loader";
 import { phoneText } from "@/lib/format";
 import { shortDate } from "@/lib/money";
-import { Badge, Msg, sb, type Tone } from "./shared";
+import { Composer } from "./FollowUps";
+import { QuestionPicker } from "./Ready";
+import { Badge, Msg, sb, small, type Tone } from "./shared";
 
 const CHECKS: [string, string][] = [
   ["identity", "The name, email and mobile look genuine"],
@@ -14,12 +16,6 @@ const CHECKS: [string, string][] = [
   ["topic", "The topics fit robotics, automation or a skill our members need"],
   ["sample", "I have seen a past session, recording or sample slides"],
   ["safe", "Suitable for students, including school students if they will attend"],
-];
-const ASK = [
-  "Please share a link to a past session, recording or sample slides.",
-  "Please share your LinkedIn profile or company website.",
-  "Which topic would you like to teach first, and for whom (school, college or professionals)?",
-  "How long is the session, and is it free or paid?",
 ];
 const DID: Record<string, string> = { expert_approve: "Approved", expert_reject: "Declined", expert_pause: "Paused", expert_resume: "Resumed" };
 
@@ -31,6 +27,8 @@ export function ExpertReview({ id, onBack, onChanged }: { id: string; onBack: ()
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [reach, setReach] = useState(false);
   const load = useCallback(async (first = false) => {
     const { data } = await sb().rpc("staff_expert", { p_user: id });
     setD(data ?? { ok: false });
@@ -113,7 +111,15 @@ export function ExpertReview({ id, onBack, onChanged }: { id: string; onBack: ()
         <div className="grid gap-5">
           <section className="plate grid gap-4 p-5 sm:p-6">
             <div><h3 className="text-lg font-semibold">Ask the applicant</h3><p className="text-sm text-ink2">They get your message by email and answer in their Expert studio. Their reply appears here, and the staff alert address gets an email.</p></div>
-            <Thread list={d.messages} side="staff" empty="No messages yet. Tap a question below, or write your own." quick={d.messages.length ? [] : ASK} onSend={async (b) => { const { data, error } = await sb().rpc("staff_expert_message", { p_user: id, p_body: b }); if (error || !data?.ok) return data?.error ?? "Could not send."; setD((y: any) => ({ ...y, messages: data.messages })); onChanged(); return null; }} />
+            <Thread list={d.messages} side="staff" empty="No messages yet. Add questions from a question set below, or write your own." tools={(add) => (
+              <div className="grid gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={small} onClick={() => setAsk(!ask)}>{ask ? "Hide question sets" : "Add questions from a question set"}</button>
+                  <button type="button" className={small} onClick={() => setReach(true)}>Email, WhatsApp or call</button>
+                </div>
+                {ask && <QuestionPicker groups={["expert"]} onInsert={(t) => { add(t); setAsk(false); }} onClose={() => setAsk(false)} />}
+              </div>
+            )} onSend={async (b) => { const { data, error } = await sb().rpc("staff_expert_message", { p_user: id, p_body: b }); if (error || !data?.ok) return data?.error ?? "Could not send."; setD((y: any) => ({ ...y, messages: data.messages })); onChanged(); return null; }} />
           </section>
           <section className="plate grid gap-3 p-5 sm:p-6">
             <h3 className="text-lg font-semibold">Checks before approval <span className="readout text-sm text-ink2">{done} of {CHECKS.length}</span></h3>
@@ -135,6 +141,7 @@ export function ExpertReview({ id, onBack, onChanged }: { id: string; onBack: ()
           </section>
         </div>
       </div>
+      {reach && <Composer target={{ kind: "expert", id, stage: x.status === "approved" ? "expert_idle" : d.messages.length && d.messages[d.messages.length - 1].staff ? "expert_waiting" : "expert_new", name: x.full_name }} onClose={() => setReach(false)} />}
     </div>
   );
 }

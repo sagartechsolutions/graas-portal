@@ -20,7 +20,8 @@ const HOST: Record<string, string> = { graas: "GRAAS", chapter: "Chapter", exper
 export function Events({ session, role }: { session: Session; role: string }) {
   const [d, setD] = useState<any>(null);
   const [view, setView] = useState<"events" | "experts" | "payouts">(() => (navParams("events").view === "experts" ? "experts" : "events"));
-  const [review, setReview] = useState<string | null>(null);
+  // A link from Follow-ups opens one expert application straight away.
+  const [review, setReview] = useState<string | null>(() => (/^[0-9a-f-]{36}$/.test(navParams("events").open ?? "") ? navParams("events").open : null));
   const [todo, setTodo] = useState<any>({});
   const [filter, setFilter] = useState("pending");
   const [open, setOpen] = useState<any>(null);

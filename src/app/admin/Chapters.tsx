@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips";
 import { portal } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
-import { Badge, Msg, downloadCsv, lbl, sb, small, type Tone } from "./shared";
+import { Badge, Msg, downloadCsv, lbl, navParams, sb, small, type Tone } from "./shared";
+import { Composer } from "./FollowUps";
 import { AskFor } from "./Corrections";
 import { ChapterAdd, ChapterManage } from "./Manage";
 import { staffLogo, staffPhoto } from "@/components/member/Details";
@@ -47,6 +48,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
   const [filter, setFilter] = useState("all");
   const [own, setOwn] = useState<any>(null);
   const [free, setFree] = useState<{ seats: number; used: number; waiting: number; left: number; next_on: string | null } | null>(null);
+  const [reach, setReach] = useState(false);
 
   const load = useCallback(async () => {
     const { data } = await sb().from("chapter_members").select("*, membership:memberships(member_no,status), profile:profiles!chapter_members_user_id_fkey(must_change_password,photo_updated_at)").eq("chapter_id", c.id).neq("status", "removed").order("created_at");
@@ -156,7 +158,12 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
               {c.code ? `, ${c.code}` : ""}
             </p>
           </div>
-          <Badge tone={STATUS[c.status]?.[1]}>{STATUS[c.status]?.[0]}</Badge>
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge tone={STATUS[c.status]?.[1]}>{STATUS[c.status]?.[0]}</Badge>
+            <button type="button" className={small} onClick={() => setReach(true)}>
+              Message the coordinator
+            </button>
+          </span>
         </div>
         <dl className="grid gap-x-6 gap-y-3 text-[0.95rem] sm:grid-cols-2 lg:grid-cols-3">
           {[
@@ -398,6 +405,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
           </table>
         </div>
       </div>
+      {reach && <Composer target={{ kind: "chapter", id: c.id, stage: c.status === "draft" ? "chapter_draft" : c.status === "rejected" ? "chapter_changes" : c.status === "approved" ? "chapter_students" : null, name: c.head_name }} onClose={() => setReach(false)} />}
     </div>
   );
 }
@@ -407,6 +415,7 @@ export function Chapters() {
   const [counts, setCounts] = useState<Record<string, { all: number; waiting: number; active: number }>>({});
   const [tab, setTab] = useState("submitted");
   const [open, setOpen] = useState<any | null>(null);
+  const [want] = useState(() => (/^[0-9a-f-]{36}$/.test(navParams("chapters").open ?? "") ? navParams("chapters").open : null));
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [addedMsg, setAddedMsg] = useState("");
@@ -427,6 +436,13 @@ export function Chapters() {
   useEffect(() => {
     Promise.resolve().then(load);
   }, [load]);
+  // A link from Follow-ups opens that chapter once the list is in.
+  useEffect(() => {
+    if (want && !open && list.length) {
+      const c = list.find((x) => x.id === want);
+      if (c) Promise.resolve().then(() => setOpen(c));
+    }
+  }, [want, open, list]);
   if (open) {
     const fresh = list.find((x) => x.id === open.id) ?? open;
     return <Chapter key={fresh.id + fresh.status + fresh.free_seats + fresh.valid_until + (fresh.removed_at ?? "") + fresh.head_user} c={fresh} onBack={() => setOpen(null)} onChanged={load} />;
