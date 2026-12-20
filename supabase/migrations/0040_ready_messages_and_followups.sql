@@ -1142,7 +1142,13 @@ Warm regards,
  $t$Hello {{name}}, your GRAAS profile still needs: {{missing_short}}. It takes a few minutes: {{link}}
 
 Problem with the photo upload? Send the photo here and we will help.
-{{sign_off}}$t$, null),
+{{sign_off}}$t$, null)
+
+) as s(b, k, g, st, so, ti, pu, su, bo, wa, it)
+on conflict (builtin) do nothing;
+
+insert into private.ready_messages (builtin, kind, grp, stage, sort, title, purpose, subject, body, wa_text, items)
+select b, k, g, st, so, ti, pu, su, bo, wa, coalesce(it, '[]'::jsonb) from (values
 
 -- Chapters -------------------------------------------------------------------------------------------------------
 ('chapter_draft', 'message', 'chapter', 'chapter_draft', 10, 'Chapter application not sent yet',
