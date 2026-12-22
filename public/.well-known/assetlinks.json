@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.org.graas.app",
+      "sha256_cert_fingerprints": ["76:BD:4E:E7:22:49:07:F8:49:55:9A:B4:BA:AB:01:A8:E2:5B:C3:39:58:58:5B:23:71:BF:39:2D:98:15:E8:05"]
+    }
+  }
+]
