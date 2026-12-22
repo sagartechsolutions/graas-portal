@@ -23,6 +23,68 @@ const FILTERS = [
   ["cancelled", "Closed"],
 ] as const;
 
+/* Sorting: a click on a column title, or the "Sort by" box (easier on a phone, where the table scrolls sideways).
+ * First direction is the useful one for that column: names from A, dates from the newest. Empty cells always go last. */
+type SortKey = "name" | "plan" | "status" | "number" | "organisation" | "city" | "applied" | "until";
+type Dir = "asc" | "desc";
+const COLUMNS: [SortKey, string, Dir][] = [
+  ["name", "Name", "asc"],
+  ["plan", "Plan", "asc"],
+  ["status", "Status", "asc"],
+  ["number", "Member number", "asc"],
+  ["organisation", "Organisation", "asc"],
+  ["city", "City", "asc"],
+  ["applied", "Applied", "desc"],
+  ["until", "Valid until", "asc"],
+];
+const SORTS: [string, string][] = [
+  ["applied:desc", "Newest first"],
+  ["applied:asc", "Oldest first"],
+  ["name:asc", "Name, A to Z"],
+  ["name:desc", "Name, Z to A"],
+  ["plan:asc", "Plan, A to Z"],
+  ["plan:desc", "Plan, Z to A"],
+  ["status:asc", "Status, to verify first"],
+  ["status:desc", "Status, closed first"],
+  ["number:asc", "Member number, low to high"],
+  ["number:desc", "Member number, high to low"],
+  ["organisation:asc", "Organisation, A to Z"],
+  ["organisation:desc", "Organisation, Z to A"],
+  ["city:asc", "City, A to Z"],
+  ["city:desc", "City, Z to A"],
+  ["until:asc", "Valid until, ending soonest"],
+  ["until:desc", "Valid until, ending last"],
+];
+const STATUS_ORDER: string[] = FILTERS.map(([id]) => id);
+const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const nameOf = (r: Row) => r.profile?.full_name ?? r.profile?.login_id ?? r.profile?.email;
+
+function sortValue(r: Row, key: SortKey, today: string): string {
+  const v = {
+    name: () => nameOf(r),
+    plan: () => r.plan?.name,
+    status: () => String(STATUS_ORDER.indexOf(effectiveStatus(r, today)) + 1),
+    number: () => r.member_no,
+    organisation: () => r.organisation ?? r.profile?.organisation,
+    city: () => r.profile?.city,
+    applied: () => r.applied_at,
+    until: () => r.ends_on,
+  }[key]();
+  return String(v ?? "").trim();
+}
+
+function sortRows(rows: Row[], key: SortKey, dir: Dir, today: string): Row[] {
+  const dates = key === "applied" || key === "until";
+  return rows
+    .map((r) => ({ r, v: sortValue(r, key, today) }))
+    .sort((a, b) => {
+      if (!a.v || !b.v) return a.v ? -1 : b.v ? 1 : 0;
+      const n = dates ? (a.v < b.v ? -1 : a.v > b.v ? 1 : 0) : collator.compare(a.v, b.v);
+      return dir === "asc" ? n : -n;
+    })
+    .map((x) => x.r);
+}
+
 /** Short view for staff roles without the full record (finance, support and others): details, membership and payments. */
 function Detail({ row, role, today, onBack, onChanged }: { row: Row; role: string; today: string; onBack: () => void; onChanged: () => void }) {
   const p = row.profile ?? {};
@@ -111,6 +173,7 @@ export function Members({ role }: { role: string }) {
   const [year, setYear] = useState(init.year ?? "");
   const [gender, setGender] = useState(init.gender ?? "");
   const [q, setQ] = useState(init.q ?? "");
+  const [sort, setSort] = useState<{ key: SortKey; dir: Dir }>({ key: "applied", dir: "desc" });
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState("");
@@ -142,8 +205,10 @@ export function Members({ role }: { role: string }) {
   );
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return rows.filter((r) => match(r, filter) && (!aud || (aud === "school" ? r.plan?.code === "school-student" : r.plan?.audience === aud)) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.login_id, r.profile?.contact_email, r.profile?.phone, r.member_no, r.organisation, r.profile?.city, r.profile?.state, r.profile?.country].some((v) => String(v ?? "").toLowerCase().includes(s))));
-  }, [rows, filter, aud, course, branch, year, gender, q, match]);
+    const found = rows.filter((r) => match(r, filter) && (!aud || (aud === "school" ? r.plan?.code === "school-student" : r.plan?.audience === aud)) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.login_id, r.profile?.contact_email, r.profile?.phone, r.member_no, r.organisation, r.profile?.city, r.profile?.state, r.profile?.country].some((v) => String(v ?? "").toLowerCase().includes(s))));
+    return sortRows(found, sort.key, sort.dir, today);
+  }, [rows, filter, aud, course, branch, year, gender, q, match, sort, today]);
+  const sortBy = (key: SortKey, first: Dir) => setSort((p) => ({ key, dir: p.key === key ? (p.dir === "asc" ? "desc" : "asc") : first }));
   const values = (k: string) => [...new Set(rows.map((r) => r.profile?.[k]).filter(Boolean))].sort() as string[];
   const tally = (k: string) => {
     const m = new Map<string, number>();
@@ -223,6 +288,23 @@ export function Members({ role }: { role: string }) {
             </select>
           </label>
         ))}
+        <label className={lbl}>
+          Sort by
+          <select
+            className="field !min-h-10 max-w-64"
+            value={`${sort.key}:${sort.dir}`}
+            onChange={(e) => {
+              const [key, dir] = e.target.value.split(":") as [SortKey, Dir];
+              setSort({ key, dir });
+            }}
+          >
+            {SORTS.map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           className="btn btn-quiet !min-h-10 !py-2"
@@ -263,11 +345,20 @@ export function Members({ role }: { role: string }) {
         <table className="w-full min-w-[900px] text-left text-[0.95rem]">
           <thead className="border-b border-line text-sm text-ink2">
             <tr>
-              {["Name", "Plan", "Status", "Member number", "Organisation", "City", "Applied", "Valid until"].map((h) => (
-                <th key={h} className="px-4 py-3 font-semibold">
-                  {h}
-                </th>
-              ))}
+              {COLUMNS.map(([key, h, first]) => {
+                const on = sort.key === key;
+                return (
+                  <th key={key} className="p-0 font-semibold" aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
+                    <button type="button" title={`Sort by ${h.toLowerCase()}`} onClick={() => sortBy(key, first)} className={`flex w-full items-center gap-1.5 whitespace-nowrap px-4 py-3 text-left font-semibold hover:text-ink ${on ? "text-ink" : ""}`}>
+                      {h}
+                      <svg aria-hidden="true" viewBox="0 0 10 14" className="h-3.5 w-2.5 shrink-0" fill="currentColor">
+                        <path d="M5 0 9 5H1z" opacity={on && sort.dir === "asc" ? 1 : 0.28} />
+                        <path d="M5 14 1 9h8z" opacity={on && sort.dir === "desc" ? 1 : 0.28} />
+                      </svg>
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -277,7 +368,7 @@ export function Members({ role }: { role: string }) {
                 <tr key={r.id} className="cursor-pointer border-b border-line last:border-0 hover:bg-cobalt-soft" onClick={() => setOpenId(r.id)}>
                   <td className="px-4 py-3">
                     <button type="button" className="text-left font-semibold underline decoration-line underline-offset-4" onClick={() => setOpenId(r.id)}>
-                      {r.profile?.full_name ?? r.profile?.login_id ?? r.profile?.email}
+                      {nameOf(r)}
                     </button>
                     <span className="block text-sm text-ink2">{r.profile?.login_id ? <span className="readout">{r.profile.login_id}</span> : r.profile?.phone}</span>
                   </td>
