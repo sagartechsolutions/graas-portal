@@ -11,13 +11,29 @@ import { EV_STATUS, EventCard, REG_STATUS, fmtWhen } from "./EvBits";
 import EventForm from "./EventForm";
 import RecordEditor from "@/components/records/RecordEditor";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { ChangeState, useFixed } from "@/components/member/Fixed";
+
+const REG_SORT: SortCol<any>[] = [
+  { key: "name", label: "Name", get: (r) => r.name },
+  { key: "number", label: "Member number", get: (r) => r.member_no, asc: "Member number, low to high", desc: "Member number, high to low" },
+  { key: "org", label: "College or company", get: (r) => r.organisation },
+  { key: "city", label: "City", get: (r) => r.city },
+  { key: "status", label: "Status", get: (r) => REG_STATUS[r.status]?.label },
+];
+const HOST_SORT: SortCol<any>[] = [
+  { key: "when", label: "Date", type: "date", get: (e) => e.starts_at, asc: "Date, earliest first", desc: "Date, latest first" },
+  { key: "title", label: "Title", get: (e) => e.title },
+  { key: "registered", label: "Registered", type: "number", get: (e) => Number(e.registered ?? 0), asc: "Registered, fewest first", desc: "Registered, most first" },
+  { key: "status", label: "Status", get: (e) => EV_STATUS[e.status]?.label },
+];
 
 /** Who registered, with attendance marking once the event has started. Staff also see email and phone. */
 export function Registrations({ e, onClose, staff = false }: { e: any; onClose: () => void; staff?: boolean }) {
   const [list, setList] = useState<any[] | null>(null);
   const [sel, setSel] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
+  const sorter = useSort("registrations", REG_SORT, "name:asc");
   const load = useCallback(async () => {
     const { data } = await browserClient().rpc("host_registrations", { p_event: e.id });
     setList((data as any[]) ?? []);
@@ -33,7 +49,7 @@ export function Registrations({ e, onClose, staff = false }: { e: any; onClose: 
     load();
   }
   function csv() {
-    const rows = [["Name", "Member number", "Organisation", "City", "Status", ...(staff ? ["Email", "Phone"] : [])], ...(list ?? []).map((r) => [r.name, r.member_no ?? "", r.organisation ?? "", r.city ?? "", r.status, ...(staff ? [r.email, r.phone] : [])])];
+    const rows = [["Name", "Member number", "Organisation", "City", "Status", ...(staff ? ["Email", "Phone"] : [])], ...sorter.apply(list ?? []).map((r) => [r.name, r.member_no ?? "", r.organisation ?? "", r.city ?? "", r.status, ...(staff ? [r.email, r.phone] : [])])];
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + rows.map((r) => r.map((c: any) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = `${e.ref}-registrations.csv`;
@@ -76,8 +92,9 @@ export function Registrations({ e, onClose, staff = false }: { e: any; onClose: 
               </button>
             </div>
           )}
+          {list.length > 1 && <SortBox s={sorter} className="mt-3" />}
           <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
-            {list.map((r) => (
+            {sorter.apply(list).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 {started && r.status !== "cancelled" && (
                   <input type="checkbox" className="h-4 w-4 accent-[#067a2e]" checked={sel.includes(r.id)} onChange={(x) => setSel(x.target.checked ? [...sel, r.id] : sel.filter((y) => y !== r.id))} aria-label={`Select ${r.name}`} />
@@ -105,6 +122,7 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
   const [now] = useState(() => Date.now());
   const [flash, setFlash] = useState("");
   const { reload: again } = useFixed();
+  const sorter = useSort(`host-${mode}`, HOST_SORT, "when:desc");
   async function act(e: any, action: string) {
     const { data } = await browserClient().rpc("host_event_action", { p_id: e.id, p_action: action });
     setFlash(data?.ok ? (action === "submit" ? "Sent to GRAAS for approval." : "Moved back to drafts.") : data?.error ?? "Could not do that.");
@@ -134,8 +152,10 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
       {events.length === 0 ? (
         <div className="card p-8 text-center text-ink2">Nothing yet.</div>
       ) : (
+        <>
+        {events.length > 1 && <SortBox s={sorter} />}
         <ul className="grid gap-3">
-          {events.map((e) => (
+          {sorter.apply(events).map((e) => (
             <li key={e.id} className="grid gap-2">
               <EventCard e={e} badge={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${EV_STATUS[e.status]?.tone}`}>{EV_STATUS[e.status]?.label}</span>} />
               {e.staff_note && ["rejected", "cancelled"].includes(e.status) && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 text-sm text-[#8f1a11]"><b>GRAAS:</b> {e.staff_note}</p>}
@@ -187,6 +207,7 @@ export default function HostEvents({ mode, events, reload }: { mode: "chapter" |
             </li>
           ))}
         </ul>
+        </>
       )}
       {regs && <Registrations e={regs} onClose={() => { setRegs(null); reload(); }} />}
     </div>

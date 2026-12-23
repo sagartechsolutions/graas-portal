@@ -6,7 +6,7 @@ import type { Session } from "@supabase/supabase-js";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Logo from "@/components/site/Logo";
 import Icon from "@/components/ui/Icon";
 import { browserClient, portal, signOutAndReset } from "@/lib/browser";
@@ -1199,13 +1199,22 @@ function Profile({ a, reload }: { a: Account; reload: (msg?: string) => void }) 
 
 function Help({ a, reload }: { a: Account; reload: (msg?: string) => void }) {
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
   async function send(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
+    const subject = String(f.get("subject")).trim(), message = String(f.get("message")).trim();
+    if (lock.current) return;
+    if (subject.length < 3 || message.length < 5) return setErr("The subject needs at least 3 characters and the message at least 5.");
+    lock.current = true;
+    setBusy(true);
     setErr("");
-    const { error } = await sb().from("tickets").insert({ user_id: a.profile.id, subject: String(f.get("subject")).trim(), message: String(f.get("message")).trim() });
-    if (error) return setErr("Could not send. The subject needs at least 3 characters and the message at least 5.");
+    const { error } = await sb().from("tickets").insert({ user_id: a.profile.id, subject, message });
+    lock.current = false;
+    setBusy(false);
+    if (error) return setErr("Could not send. Check your internet and try again. Your message is still in the box.");
     form.reset();
     reload("Your message has been sent to GRAAS. The reply will appear here.");
   }
@@ -1221,7 +1230,7 @@ function Help({ a, reload }: { a: Account; reload: (msg?: string) => void }) {
           Message
           <textarea name="message" className="field min-h-36" maxLength={2000} required />
         </label>
-        <button className="btn btn-primary justify-self-start">Send message</button>
+        <button className="btn btn-primary justify-self-start" disabled={busy}>{busy ? "Sending…" : "Send message"}</button>
         {err && <Notice tone="bad">{err}</Notice>}
         <p className="text-sm text-ink2">
           Rules, refunds and privacy are explained in{" "}

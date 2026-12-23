@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import LoginSlips, { makeSlips, type Slip } from "@/components/member/LoginSlips";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 import { portal } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, downloadCsv, lbl, navParams, sb, small, type Tone } from "./shared";
@@ -35,6 +36,17 @@ const ROW: Record<string, [string, Tone]> = {
 };
 const label = (c: any) => `${c.institution}${c.kind === "college" ? `, ${c.branch === "Other" ? c.branch_other : c.branch} chapter` : " school chapter"}`;
 
+const seatText = (r: any) => (r.seat === "free" ? "Free" : r.seat === "self" ? "Pays self" : ["pending", "awaiting_payment"].includes(r.status) ? "Beyond free seats" : "Paid by college");
+const STUDENT_SORT: SortCol<any>[] = [
+  { key: "added", label: "Added", type: "date", first: "asc", get: (r) => r.created_at, asc: "In the order they were added", desc: "Added last first" },
+  { key: "name", label: "Student", get: (r) => r.full_name },
+  { key: "details", label: "Course and year", get: (r) => [r.course === "Other" ? r.course_other : r.course, r.study_year].filter(Boolean).join(", ") },
+  { key: "guardian", label: "Parent or guardian", get: (r) => r.guardian_name },
+  { key: "seat", label: "Seat", get: seatText },
+  { key: "status", label: "Status", get: (r) => rowBadge(r)[0] },
+  { key: "number", label: "Member number", get: (r) => r.membership?.member_no, asc: "Member number, low to high", desc: "Member number, high to low" },
+];
+
 function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChanged: () => void }) {
   const [rows, setRows] = useState<any[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
@@ -46,6 +58,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
   const [busy, setBusy] = useState(false);
   const [letter, setLetter] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
+  const sorter = useSort("chapter-students", STUDENT_SORT, "added:asc");
   const [own, setOwn] = useState<any>(null);
   const [free, setFree] = useState<{ seats: number; used: number; waiting: number; left: number; next_on: string | null } | null>(null);
   const [reach, setReach] = useState(false);
@@ -139,7 +152,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
     setOwn(data);
     onChanged();
   }
-  const shown = rows.filter((r) => filter === "all" || r.status === filter || (filter === "notsent" && r.status === "active" && !r.login_sent_at));
+  const shown = sorter.apply(rows.filter((r) => filter === "all" || r.status === filter || (filter === "notsent" && r.status === "active" && !r.login_sent_at)));
   const counts = useMemo(() => rows.reduce((a: Record<string, number>, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {}), [rows]);
 
   return (
@@ -307,8 +320,8 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
       <div className="plate grid gap-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-lg font-semibold">Students</p>
-          <div className="flex flex-wrap gap-2">
-            <select className="field !min-h-10 w-auto" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <div className="flex flex-wrap items-end gap-2">
+            <select className="field !min-h-10 w-auto" aria-label="Show" value={filter} onChange={(e) => setFilter(e.target.value)}>
               <option value="all">All ({rows.length})</option>
               {Object.entries(counts).map(([k, n]) => (
                 <option key={k} value={k}>
@@ -317,13 +330,14 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
               ))}
               <option value="notsent">Login not sent or given</option>
             </select>
+            <SortBox s={sorter} />
             <button
               type="button"
               className={small}
               onClick={() =>
                 downloadCsv(`chapter-${c.code ?? c.id.slice(0, 8)}`, [
                   ["Name", "Email or user ID", "Contact email", "Mobile", "Gender", "Date of birth", "Course", "Year or class", "Branch", "Roll", "Parent or guardian", "Parent mobile", "Seat", "Status", "Member number"],
-                  ...rows.map((r) => [r.full_name, r.login_id ?? r.email, r.contact_email, r.phone, r.gender, r.dob, r.course === "Other" ? r.course_other : r.course, r.study_year, r.branch === "Other" ? r.branch_other : r.branch, r.roll_no, r.guardian_name, r.guardian_phone, r.seat, ROW[r.status]?.[0] ?? r.status, r.membership?.member_no]),
+                  ...sorter.apply(rows).map((r) => [r.full_name, r.login_id ?? r.email, r.contact_email, r.phone, r.gender, r.dob, r.course === "Other" ? r.course_other : r.course, r.study_year, r.branch === "Other" ? r.branch_other : r.branch, r.roll_no, r.guardian_name, r.guardian_phone, r.seat, ROW[r.status]?.[0] ?? r.status, r.membership?.member_no]),
                 ])
               }
             >
@@ -351,12 +365,11 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                 <th className="p-2.5">
                   <input type="checkbox" className="h-4 w-4" checked={shown.length > 0 && shown.every((r) => picked.includes(r.id))} onChange={(e) => setPicked(e.target.checked ? shown.map((r) => r.id) : [])} aria-label="Tick all" />
                 </th>
-                <th className="p-2.5">Student</th>
-                <th className="p-2.5">Details</th>
-                <th className="p-2.5">Parent or guardian</th>
-                <th className="p-2.5">Seat</th>
-                <th className="p-2.5">Status</th>
-                <th className="p-2.5">Member number</th>
+                {[["name", "Student"], ["details", "Details"], ["guardian", "Parent or guardian"], ["seat", "Seat"], ["status", "Status"], ["number", "Member number"]].map(([k, h]) => (
+                  <SortTh key={k} s={sorter} k={k} className="p-2.5">
+                    {h}
+                  </SortTh>
+                ))}
                 <th className="p-2.5" />
               </tr>
             </thead>
@@ -379,7 +392,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
                     {r.roll_no ? `, roll ${r.roll_no}` : ""}
                   </td>
                   <td className="p-2.5 text-ink2">{r.guardian_name ? `${r.guardian_name}, ${r.guardian_phone ?? ""}` : "—"}</td>
-                  <td className="p-2.5">{r.seat === "free" ? "Free" : r.seat === "self" ? "Pays self" : ["pending", "awaiting_payment"].includes(r.status) ? "Beyond free seats" : "Paid by college"}</td>
+                  <td className="p-2.5">{seatText(r)}</td>
                   <td className="p-2.5">
                     <Badge tone={rowBadge(r)[1]}>{rowBadge(r)[0]}</Badge>
                     {r.status === "active" && <span className="mt-1 block text-xs text-ink2">{r.login_sent_at ? `Login ${r.login_id ? "given" : "sent"} ${shortDate(r.login_sent_at)}` : r.login_id ? "Waiting for a login slip" : r.login_error ? `Not sent: ${r.login_error}` : "Sending…"}</span>}
@@ -410,9 +423,25 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
   );
 }
 
+type Counts = Record<string, { all: number; waiting: number; active: number }>;
+
 export function Chapters() {
   const [list, setList] = useState<any[]>([]);
-  const [counts, setCounts] = useState<Record<string, { all: number; waiting: number; active: number }>>({});
+  const [counts, setCounts] = useState<Counts>({});
+  const cols = useMemo<SortCol<any>[]>(
+    () => [
+      { key: "opened", label: "Started", type: "date", get: (c) => c.created_at, asc: "Oldest first", desc: "Newest first" },
+      { key: "name", label: "Institution", get: (c) => c.institution },
+      { key: "code", label: "Chapter number", get: (c) => c.code, asc: "Chapter number, low to high", desc: "Chapter number, high to low" },
+      { key: "city", label: "City", get: (c) => c.city },
+      { key: "head", label: "Coordinator", get: (c) => c.head_name },
+      { key: "students", label: "Students", type: "number", get: (c) => counts[c.id]?.all ?? 0, asc: "Students, fewest first", desc: "Students, most first" },
+      { key: "waiting", label: "Students waiting", type: "number", only: "desc", get: (c) => counts[c.id]?.waiting ?? 0, desc: "Students waiting, most first" },
+      { key: "until", label: "Valid until", type: "date", first: "asc", get: (c) => c.valid_until, asc: "Valid until, ending soonest", desc: "Valid until, ending last" },
+    ],
+    [counts],
+  );
+  const sorter = useSort("chapters", cols, "opened:desc");
   const [tab, setTab] = useState("submitted");
   const [open, setOpen] = useState<any | null>(null);
   const [want] = useState(() => (/^[0-9a-f-]{36}$/.test(navParams("chapters").open ?? "") ? navParams("chapters").open : null));
@@ -423,7 +452,7 @@ export function Chapters() {
     const { data } = await sb().from("chapters").select("*").order("created_at", { ascending: false });
     setList(data ?? []);
     const { data: r } = await sb().from("chapter_members").select("chapter_id,status");
-    const c: Record<string, { all: number; waiting: number; active: number }> = {};
+    const c: Counts = {};
     for (const x of r ?? []) {
       if (x.status === "removed") continue;
       c[x.chapter_id] ??= { all: 0, waiting: 0, active: 0 };
@@ -477,8 +506,9 @@ export function Chapters() {
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <input className="field max-w-sm" placeholder="Search institution, number, city or coordinator" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="flex flex-wrap items-end gap-3">
+        <input className="field !min-h-10 max-w-sm" placeholder="Search institution, number, city or coordinator" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SortBox s={sorter} />
         <button type="button" className="btn btn-go !min-h-10 !py-2 ml-auto" onClick={() => setAdding(true)}>
           Open a chapter
         </button>
@@ -486,7 +516,7 @@ export function Chapters() {
       {addedMsg && <Msg tone="good">{addedMsg}</Msg>}
       {shown.length === 0 && <p className="text-ink2">Nothing here.</p>}
       <ul className="grid gap-3">
-        {shown.map((c) => (
+        {sorter.apply(shown).map((c) => (
           <li key={c.id}>
             <button type="button" onClick={() => setOpen(c)} className="plate grid w-full gap-1 p-4 text-left transition-colors hover:border-ink sm:grid-cols-[1fr_auto] sm:items-center">
               <span>

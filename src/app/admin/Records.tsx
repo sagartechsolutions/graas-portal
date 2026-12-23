@@ -2,12 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import Icon from "@/components/ui/Icon";
 import RecordEditor from "@/components/records/RecordEditor";
 import { MODE, dayText, gaps, placeText, rpc, useUrls, type Rec } from "@/components/records/lib";
 import { Badge, Msg, downloadCsv } from "./shared";
 
 const VIEWS: [string, string, (r: Rec) => boolean][] = [["all", "All", () => true], ["offline", "In person", (r) => r.mode !== "online"], ["online", "Online", (r) => r.mode !== "offline"], ["open", "To complete", (r) => gaps(r).length > 0]];
+
+const RECORD_SORT: SortCol<Rec>[] = [
+  { key: "held", label: "Held on", type: "date", get: (r) => r.days[0], asc: "Oldest first", desc: "Latest first" },
+  { key: "title", label: "Title", get: (r) => r.title },
+  { key: "kind", label: "Kind", get: (r) => r.kind_label },
+  { key: "city", label: "City", get: (r) => r.city },
+  { key: "people", label: "Participants", type: "number", get: (r) => r.participants, asc: "Participants, fewest first", desc: "Participants, most first" },
+  { key: "photos", label: "Photos", type: "number", get: (r) => r.photos, asc: "Photos, fewest first", desc: "Photos, most first" },
+  { key: "gaps", label: "To complete", type: "number", only: "desc", get: (r) => gaps(r).length, desc: "Most to complete first" },
+];
 
 /** Every event and activity that was held, with attendance and photos. The GRAAS profile is made from these. */
 export function Records({ toProfile, foot }: { toProfile: () => void; foot?: string }) {
@@ -16,6 +27,7 @@ export function Records({ toProfile, foot }: { toProfile: () => void; foot?: str
   const [view, setView] = useState("all");
   const [year, setYear] = useState("");
   const [q, setQ] = useState("");
+  const sorter = useSort("records", RECORD_SORT, "held:desc");
   const [open, setOpen] = useState<{ id: string | null; event: string | null } | null>(null);
   const load = useCallback(async () => {
     const x = await rpc("records_list");
@@ -26,7 +38,7 @@ export function Records({ toProfile, foot }: { toProfile: () => void; foot?: str
     Promise.resolve().then(load);
   }, [load]);
   const years = useMemo(() => [...new Set((d?.records ?? []).map((r) => r.days[0]?.slice(0, 4)))].filter(Boolean).sort().reverse(), [d]);
-  const list = useMemo(() => (d?.records ?? []).filter((r) => (VIEWS.find(([k]) => k === view)?.[2] ?? (() => true))(r) && (!year || r.days[0]?.startsWith(year)) && `${r.title} ${r.kind_label} ${r.city ?? ""} ${r.venue ?? ""} ${r.organiser ?? ""} ${r.partner ?? ""} ${r.trainer ?? ""} ${r.ref}`.toLowerCase().includes(q.trim().toLowerCase())), [d, view, year, q]);
+  const list = useMemo(() => sorter.apply((d?.records ?? []).filter((r) => (VIEWS.find(([k]) => k === view)?.[2] ?? (() => true))(r) && (!year || r.days[0]?.startsWith(year)) && `${r.title} ${r.kind_label} ${r.city ?? ""} ${r.venue ?? ""} ${r.organiser ?? ""} ${r.partner ?? ""} ${r.trainer ?? ""} ${r.ref}`.toLowerCase().includes(q.trim().toLowerCase()))), [d, view, year, q, sorter]);
   const urls = useUrls(useMemo(() => list.map((r) => r.cover).filter(Boolean) as string[], [list]));
   if (err) return <Msg tone="bad">{err}</Msg>;
   if (!d) return <Loader size="card" label="Activity records" />;
@@ -60,10 +72,11 @@ export function Records({ toProfile, foot }: { toProfile: () => void; foot?: str
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-end gap-2.5">
             {VIEWS.map(([k, t, f]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`min-h-10 rounded-full px-4 text-[0.95rem] font-semibold ${view === k ? "bg-ink text-white" : "bg-mist"}`}>{t} <span className="readout opacity-70">{d.records.filter(f).length}</span></button>)}
             <select className="field !min-h-10 !w-auto !py-1.5" aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}><option value="">Every year</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
             <input type="search" className="field !min-h-10 !w-full sm:!w-60" placeholder="Find an activity" aria-label="Find an activity" value={q} onChange={(e) => setQ(e.target.value)} />
+            <SortBox s={sorter} />
             <button type="button" className="btn btn-quiet !min-h-10 sm:ml-auto" onClick={() => downloadCsv("graas-activity-register", [["Reference", "Title", "Kind", "Held", "First day", "Last day", "Days", "Time", "Hours", "Place", "City", "State", "Organised by", "Together with", "Trainer or speaker", "For", "Registered", "Participants", "Photos", "Attendance sheets", "Report", "Outcome"], ...list.map((r) => [r.ref, r.title, r.kind_label, MODE[r.mode], r.days[0], r.days[r.days.length - 1], r.days.length, r.timing, r.hours, r.venue, r.city, r.state, r.organiser, r.partner, [r.trainer, r.trainer_title].filter(Boolean).join(", "), r.audience, r.registered, r.participants, r.photos, r.sheets, r.summary, r.outcomes])])}>Download register</button>
           </div>
           <ul className="grid grid-cols-1 gap-3">

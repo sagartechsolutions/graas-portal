@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { clock, when } from "@/components/engage/Quizzes";
 import Loader from "@/components/site/Loader";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 import { Badge, Msg, downloadCsv, lbl, refreshSite, sb, small, type Tone } from "./shared";
 
 type Q = { question: string; options: string[]; answer: number; reason: string };
@@ -30,11 +31,30 @@ export function parseRows(text: string): { ok: Q[]; bad: number[] } {
   return { ok, bad };
 }
 
+const QUIZ_SORT: SortCol<any>[] = [
+  { key: "made", label: "Created", type: "date", get: (q) => q.created_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "title", label: "Title", get: (q) => q.title },
+  { key: "state", label: "Status", type: "number", only: "asc", get: (q) => ["open", "upcoming", "draft", "closed"].indexOf(q.state), asc: "Status, open now first" },
+  { key: "opens", label: "Opens", type: "date", get: (q) => q.opens_at },
+  { key: "closes", label: "Closes", type: "date", first: "asc", get: (q) => q.closes_at, asc: "Closes, soonest first", desc: "Closes, latest first" },
+  { key: "takers", label: "People who took it", type: "number", get: (q) => Number(q.takers ?? 0), asc: "Took it, fewest first", desc: "Took it, most first" },
+];
+type Ranked = { r: any; rank: number };
+const RESULT_SORT: SortCol<Ranked>[] = [
+  { key: "rank", label: "Rank", type: "number", first: "asc", get: (x) => x.rank, asc: "Rank, best first", desc: "Rank, lowest first" },
+  { key: "name", label: "Member", get: (x) => x.r.name },
+  { key: "score", label: "Score", type: "number", get: (x) => x.r.score / (x.r.total || 1) },
+  { key: "time", label: "Time", type: "number", first: "asc", get: (x) => x.r.seconds, asc: "Time, fastest first", desc: "Time, slowest first" },
+  { key: "certificate", label: "Certificate", get: (x) => (x.r.merit ? "A " : "B ") + (x.r.certificate_no ?? ""), asc: "Certificate, merit first", desc: "Certificate, merit last" },
+  { key: "finished", label: "Finished", type: "date", get: (x) => x.r.submitted_at },
+];
+
 export function Quizzes({ session, role, onAward }: { session: Session; role: string; onAward?: (p: { title: string; citation: string; to: any[] }) => void }) {
   const [list, setList] = useState<any[] | null>(null);
   const [edit, setEdit] = useState<string | "new" | null>(null);
   const [res, setRes] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
+  const sorter = useSort("quizzes", QUIZ_SORT, "made:desc");
   const load = useCallback(async () => {
     const { data } = await sb().rpc("staff_quizzes");
     setList(data ?? []);
@@ -72,8 +92,9 @@ export function Quizzes({ session, role, onAward }: { session: Session; role: st
       </div>
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
       {list.length === 0 && <p className="plate p-6 text-ink2">No quiz yet. Start with ten questions on one topic, open for a week.</p>}
+      {list.length > 1 && <SortBox s={sorter} />}
       <ul className="grid gap-3">
-        {list.map((q) => (
+        {sorter.apply(list).map((q) => (
           <li key={q.id} className="plate grid gap-3 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -222,11 +243,13 @@ function Editor({ id, onDone }: { id: string; onDone: (msg?: string) => void }) 
 function Results({ id, onBack, onAward }: { id: string; onBack: () => void; onAward?: (p: { title: string; citation: string; to: any[] }) => void }) {
   const [d, setD] = useState<any>(null);
   const [pick, setPick] = useState<string[]>([]);
+  const sorter = useSort("quiz-results", RESULT_SORT, "rank:asc");
   useEffect(() => {
     sb().rpc("staff_quiz", { p_id: id }).then(({ data }) => setD(data));
   }, [id]);
   if (!d) return <Loader size="card" />;
   const rows: any[] = d.results, avg = rows.length ? Math.round((rows.reduce((n, r) => n + r.score / r.total, 0) / rows.length) * 100) : 0;
+  const ranked = sorter.apply(rows.map((r, i) => ({ r, rank: i + 1 })));
   return (
     <div className="grid gap-5">
       <button type="button" className="link justify-self-start text-sm" onClick={onBack}>Back to quizzes</button>
@@ -234,16 +257,17 @@ function Results({ id, onBack, onAward }: { id: string; onBack: () => void; onAw
         <div><h2 className="text-2xl font-semibold tracking-tight">{d.quiz.title}</h2><p className="text-ink2">{rows.length} results, average {avg}%, {rows.filter((r) => r.merit).length} with merit. {d.started ? `${d.started} started but did not finish.` : ""}</p></div>
         <div className="flex flex-wrap gap-2">
           {onAward && <button type="button" className="btn btn-go !min-h-10" disabled={!pick.length} onClick={() => onAward({ title: "Quiz Winner", citation: `for an outstanding result in the GRAAS quiz "${d.quiz.title}".`, to: rows.filter((r) => pick.includes(r.user_id)).filter((r, i, x) => x.findIndex((y) => y.user_id === r.user_id) === i).map((r) => ({ for: "person", id: r.user_id, name: r.name })) })}>Give an award to {pick.length || "the ticked"}</button>}
-          <button type="button" className="btn btn-quiet !min-h-10" onClick={() => downloadCsv(`quiz-${d.quiz.ref}`, [["Rank", "Name", "Email", "Group", "Score", "Out of", "Time", "Merit", "Certificate", "Finished"], ...rows.map((r, i) => [i + 1, r.name, r.email, r.group, r.score, r.total, clock(r.seconds), r.merit ? "Yes" : "", r.certificate_no, when(r.submitted_at)])])}>CSV</button>
+          <button type="button" className="btn btn-quiet !min-h-10" onClick={() => downloadCsv(`quiz-${d.quiz.ref}`, [["Rank", "Name", "Email", "Group", "Score", "Out of", "Time", "Merit", "Certificate", "Finished"], ...ranked.map(({ r, rank }) => [rank, r.name, r.email, r.group, r.score, r.total, clock(r.seconds), r.merit ? "Yes" : "", r.certificate_no, when(r.submitted_at)])])}>CSV</button>
         </div>
       </div>
+      {rows.length > 1 && <SortBox s={sorter} />}
       <div className="overflow-x-auto rounded-xl border border-line bg-white">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-mist text-left"><tr>{["", "Rank", "Member", "Score", "Time", "Certificate", "Finished"].map((h) => <th key={h} className="p-2.5">{h}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => (
-            <tr key={i} className="border-t border-line">
+          <thead className="bg-mist text-left"><tr><th />{[["rank", "Rank"], ["name", "Member"], ["score", "Score"], ["time", "Time"], ["certificate", "Certificate"], ["finished", "Finished"]].map(([k, h]) => <SortTh key={k} s={sorter} k={k} className="p-2.5">{h}</SortTh>)}</tr></thead>
+          <tbody>{ranked.map(({ r, rank }) => (
+            <tr key={rank} className="border-t border-line">
               <td className="p-2.5"><input type="checkbox" className="h-4 w-4" checked={pick.includes(r.user_id)} onChange={(e) => setPick((x) => (e.target.checked ? [...x, r.user_id] : x.filter((y) => y !== r.user_id)))} aria-label={`Tick ${r.name}`} /></td>
-              <td className="readout p-2.5">{r.over_time ? "Late" : i + 1}</td>
+              <td className="readout p-2.5">{r.over_time ? "Late" : rank}</td>
               <td className="p-2.5"><b className="font-medium">{r.name}</b><span className="block text-ink2">{r.email ?? r.group}</span></td>
               <td className="readout p-2.5">{r.score} of {r.total}</td><td className="readout p-2.5">{clock(r.seconds)}</td>
               <td className="p-2.5">{r.merit && <Badge tone="good">Merit</Badge>} <span className="readout text-xs">{r.certificate_no}</span></td><td className="p-2.5 text-ink2">{when(r.submitted_at)}</td>

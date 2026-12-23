@@ -7,6 +7,8 @@ import { shortDate } from "@/lib/money";
 import { PinInput, PinNote, PinSetup, usePinStatus } from "./Pin";
 import { Badge, Msg, Stat, lbl, sb, small, type Tone } from "./shared";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
+import { useRefresh } from "@/components/engage/ExpertChat";
 
 type Template = {
   event: string;
@@ -718,6 +720,17 @@ function Log() {
   const [channel, setChannel] = useState("");
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
+  const cols = useMemo<SortCol<any>[]>(
+    () => [
+      { key: "when", label: "Time", type: "date", get: (r) => r.created_at, asc: "Oldest first", desc: "Newest first" },
+      { key: "message", label: "Message", get: (r) => labels[r.event] ?? r.event },
+      { key: "to", label: "Sent to", get: (r) => r.to_addr },
+      { key: "status", label: "Status", type: "number", only: "asc", get: (r) => ["failed", "skipped", "queued", "sending", "sent"].indexOf(r.status), asc: "Status, failed first" },
+      { key: "channel", label: "Channel", get: (r) => r.channel, asc: "Channel, email first", desc: "Channel, WhatsApp first" },
+    ],
+    [labels],
+  );
+  const sorter = useSort("messages", cols, "when:desc");
 
   const load = useCallback(async () => {
     let query = sb().from("messages").select("id,created_at,event,channel,to_addr,status,attempts,subject,error,sent_at,user_id,delivery").order("created_at", { ascending: false }).limit(400);
@@ -768,6 +781,7 @@ function Log() {
             <option value="whatsapp">WhatsApp</option>
           </select>
         </label>
+        <SortBox s={sorter} field="" />
         <button type="button" className="btn btn-quiet !min-h-11" onClick={load}>
           Refresh
         </button>
@@ -779,7 +793,7 @@ function Log() {
         <p className="plate p-5 text-ink2">No messages yet. They appear here as members sign up, pay and get updates.</p>
       ) : (
         <ul className="plate divide-y divide-line">
-          {shown.map((r) => (
+          {sorter.apply(shown).map((r) => (
             <li key={r.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center">
               <span className="text-sm text-ink2">
                 {shortDate(r.created_at)}, {new Date(r.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
@@ -815,20 +829,41 @@ function Log() {
 const when = (d: string) => `${shortDate(d)}, ${new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
 const WA_OUT: Record<string, string> = { sent: "Sent", delivered: "Delivered", read: "Read", failed: "Not delivered" };
 
+const INBOX_SORT: SortCol<any>[] = [
+  { key: "last", label: "Last message", type: "date", get: (x) => x.last_at },
+  { key: "unread", label: "New messages", type: "number", only: "desc", get: (x) => x.unread, desc: "New messages first" },
+  { key: "name", label: "Name", get: (x) => x.member?.name || x.name || x.wa_id },
+];
+
 function Inbox({ onRead }: { onRead: () => void }) {
   const [threads, setThreads] = useState<any[] | null>(null);
-  const [open, setOpen] = useState("");
+  const [open, setOpenId] = useState("");
   const [msgs, setMsgs] = useState<any[] | null>(null);
-  const [text, setText] = useState("");
+  // One unsent reply for each person, so that text written for one can never go to another.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const text = drafts[open] ?? "";
+  const sorter = useSort("wa-inbox", INBOX_SORT, "last:desc");
+  const now = useRef("");
+  const lock = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
+  const setOpen = (id: string) => {
+    if (id === open) return;
+    now.current = id;
+    setMsgs(null);
+    setMsg(null);
+    setOpenId(id);
+  };
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
   const loadThreads = useCallback(async () => {
-    const { data } = await sb().rpc("staff_wa_threads");
-    setThreads(data ?? []);
+    const { data, error } = await sb().rpc("staff_wa_threads");
+    setThreads((old) => (error ? (old ?? []) : (data ?? [])));
   }, []);
   const loadThread = useCallback(
     async (wa: string) => {
-      const { data } = await sb().rpc("staff_wa_thread", { p_wa: wa });
+      const { data, error } = await sb().rpc("staff_wa_thread", { p_wa: wa });
+      // An answer that arrives after another chat was opened belongs to that other person, so it is left out.
+      if (now.current !== wa || error) return;
       setMsgs(data ?? []);
       onRead();
     },
@@ -836,20 +871,27 @@ function Inbox({ onRead }: { onRead: () => void }) {
   );
   async function reply(e: React.FormEvent) {
     e.preventDefault();
+    if (lock.current || !text.trim()) return;
+    lock.current = true;
+    const to = open;
     setBusy(true);
     setMsg(null);
-    const r = await waAdmin("wa_reply", { wa_id: open, text });
+    const r = await waAdmin("wa_reply", { wa_id: to, text });
+    lock.current = false;
     setBusy(false);
     if (!r.ok) return setMsg({ tone: "bad", text: r.error ?? "The reply was not sent." });
-    setText("");
-    loadThread(open);
+    setDrafts((x) => ({ ...x, [to]: "" }));
+    loadThread(to);
     loadThreads();
   }
   useEffect(() => {
-    loadThreads();
-    const t = setInterval(loadThreads, 30000);
-    return () => clearInterval(t);
+    Promise.resolve().then(loadThreads);
   }, [loadThreads]);
+  useRefresh(loadThreads);
+  // The newest message is at the foot of the chat.
+  useEffect(() => {
+    box.current?.scrollTo({ top: box.current.scrollHeight });
+  }, [msgs?.length, open]);
   useEffect(() => {
     if (!open) return;
     loadThread(open);
@@ -867,8 +909,10 @@ function Inbox({ onRead }: { onRead: () => void }) {
         <p className="plate p-5 text-ink2">No WhatsApp messages yet. They appear here once the number is live and someone writes to it.</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+          <div className="grid content-start gap-3">
+          <SortBox s={sorter} />
           <ul className="plate max-h-[70vh] divide-y divide-line overflow-y-auto">
-            {threads.map((x) => (
+            {sorter.apply(threads).map((x) => (
               <li key={x.wa_id}>
                 <button type="button" onClick={() => setOpen(x.wa_id)} className={`grid w-full gap-0.5 px-4 py-3 text-left ${open === x.wa_id ? "bg-go-soft" : "hover:bg-mist"}`}>
                   <span className="flex items-center justify-between gap-2">
@@ -885,6 +929,7 @@ function Inbox({ onRead }: { onRead: () => void }) {
               </li>
             ))}
           </ul>
+          </div>
           <div className="plate grid min-h-[24rem] grid-rows-[auto_minmax(0,1fr)_auto]">
             {open && t ? (
               <>
@@ -896,7 +941,8 @@ function Inbox({ onRead }: { onRead: () => void }) {
                     {t.member?.member_no ? ` · ${t.member.member_no}` : ""}
                   </p>
                 </div>
-                <div className="grid max-h-[55vh] content-start gap-2 overflow-y-auto bg-mist px-4 py-4">
+                <div ref={box} className="grid max-h-[55vh] content-start gap-2 overflow-y-auto bg-mist px-4 py-4">
+                  {msgs === null && <Loader size="line" label="Loading the chat" />}
                   {(msgs ?? []).map((m) => (
                     <div key={m.id} className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[0.95rem] ${m.direction === "in" ? "justify-self-start bg-white" : "justify-self-end bg-go-soft"}`}>
                       <p className="whitespace-pre-wrap break-words">{m.body}</p>
@@ -911,7 +957,7 @@ function Inbox({ onRead }: { onRead: () => void }) {
                 <form onSubmit={reply} className="grid gap-2 border-t border-line p-4">
                   {t.window_open ? (
                     <>
-                      <textarea className="field" rows={3} maxLength={4096} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a reply" />
+                      <textarea className="field" rows={3} maxLength={4096} value={text} readOnly={busy} onChange={(e) => setDrafts((x) => ({ ...x, [open]: e.target.value }))} placeholder="Write a reply" />
                       <button className="btn btn-go justify-self-end !min-h-10 !py-2" disabled={busy || !text.trim()}>
                         Send on WhatsApp
                       </button>

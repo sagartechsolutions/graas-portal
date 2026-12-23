@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { shortDate } from "@/lib/money";
 import MailFrame from "./MailFrame";
 import { Badge, Msg, Stat, downloadCsv, lbl, sb, small, type Tone } from "./shared";
@@ -37,6 +38,15 @@ function Preview({ kind, note }: { kind: string; note: string }) {
   return <MailFrame template={d.template} vars={{ ...d.vars, digest }} />;
 }
 
+const PROFILE_SORT: SortCol<any>[] = [
+  { key: "name", label: "Name", get: (p) => p.name },
+  { key: "pct", label: "Profile", type: "number", first: "asc", get: (p) => (p.done ? 100 : p.first ? -1 : (p.pct ?? 0)), asc: "Profile, least complete first", desc: "Profile, most complete first" },
+  { key: "number", label: "Member number", get: (p) => p.member_no, asc: "Member number, low to high", desc: "Member number, high to low" },
+  { key: "missing", label: "Things missing", type: "number", get: (p) => (p.missing ?? []).length, asc: "Fewest things missing first", desc: "Most things missing first" },
+  { key: "sent", label: "Reminders sent", type: "number", get: (p) => Number(p.sent ?? 0), asc: "Reminders, fewest first", desc: "Reminders, most first" },
+  { key: "last", label: "Last reminder", type: "date", get: (p) => p.last },
+];
+
 export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
   const [d, setD] = useState<any>(null);
   const [f, setF] = useState<{ weekly: boolean; reminders: boolean; day: number; note: string; daily_limit: string } | null>(null);
@@ -45,6 +55,7 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
   const [all, setAll] = useState(false);
 
+  const sorter = useSort("weekly", PROFILE_SORT, "name:asc");
   const load = useCallback(async () => {
     const { data, error } = await sb().rpc("staff_engage");
     const r = error ? { ok: false, error: error.message } : data;
@@ -61,7 +72,7 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
   const people: any[] = d.people ?? [];
   const open = people.filter((p) => !p.done);
   const getters = people.filter((p) => p.news && !p.first).length;
-  const shown = all ? people : open;
+  const shown = sorter.apply(all ? people : open);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -167,7 +178,8 @@ export function Weekly({ onOpen }: { onOpen?: (id: string) => void }) {
       <div className="plate overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
           <h3 className="text-lg font-semibold">{all ? "All active members" : "Profiles still to finish"}</h3>
-          <span className="flex flex-wrap gap-2">
+          <span className="flex flex-wrap items-end gap-2">
+            <SortBox s={sorter} />
             <button type="button" className={small} onClick={() => setAll(!all)}>
               {all ? "Show unfinished only" : "Show everyone"}
             </button>

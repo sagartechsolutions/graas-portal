@@ -9,6 +9,7 @@ import { shortDate } from "@/lib/money";
 import { Modal } from "./MemberOpps";
 import { APP_STATUS, OPP_STATUS, OppCard } from "./OppBits";
 import OppForm from "./OppForm";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import Loader from "@/components/site/Loader";
 
 /* For Industry and Institution members (and GRAAS staff for its own posts): post opportunities, review
@@ -95,12 +96,23 @@ function Applicant({ x, onAct, school }: { x: any; onAct: (id: string, action: s
   );
 }
 
+const APPLICANT_SORT: SortCol<any>[] = [
+  { key: "new", label: "New", type: "number", only: "asc", get: (x) => (x.status === "applied" ? 0 : 1), asc: "New applicants first" },
+  { key: "date", label: "Applied", type: "date", get: (x) => x.created_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "match", label: "Match", type: "number", get: (x) => Number(x.score ?? 0), asc: "Match, lowest first", desc: "Best match first" },
+  { key: "name", label: "Name", get: (x) => x.card?.full_name },
+  { key: "status", label: "Status", get: (x) => APP_STATUS[x.status]?.label },
+  { key: "org", label: "College or company", get: (x) => x.card?.organisation },
+  { key: "city", label: "City", get: (x) => x.card?.city },
+];
+
 export function PostDetail({ o, onClose }: { o: any; onClose: () => void }) {
   const [tab, setTab] = useState<"applicants" | "matches">("applicants");
   const [list, setList] = useState<any[] | null>(null);
   const [matches, setMatches] = useState<any[] | null>(null);
   const [msg, setMsg] = useState("");
   const [inviteMsg, setInviteMsg] = useState("");
+  const sorter = useSort("applicants", APPLICANT_SORT, "new:asc");
   const load = useCallback(async () => {
     const sb = browserClient();
     const [a, m] = await Promise.all([sb.rpc("org_applicants", { p_opp: o.id }), o.status === "approved" ? sb.rpc("org_matches", { p_opp: o.id }) : Promise.resolve({ data: [] })]);
@@ -146,11 +158,14 @@ export function PostDetail({ o, onClose }: { o: any; onClose: () => void }) {
         ) : list.length === 0 ? (
           <p className="mt-6 rounded-2xl bg-mist p-6 text-ink2">No applicants yet. Look at the top matches and invite the people you like.</p>
         ) : (
-          <ul className="mt-5 grid gap-3">
-            {list.map((x) => (
-              <Applicant key={x.id} x={x} onAct={act} school={school} />
-            ))}
-          </ul>
+          <>
+            {list.length > 1 && <SortBox s={sorter} className="mt-5" />}
+            <ul className="mt-5 grid gap-3">
+              {sorter.apply(list).map((x) => (
+                <Applicant key={x.id} x={x} onAct={act} school={school} />
+              ))}
+            </ul>
+          </>
         )
       ) : o.status !== "approved" ? (
         <p className="mt-6 rounded-2xl bg-mist p-6 text-ink2">Matches appear once the opportunity is live.</p>

@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { Diff, type Change } from "@/components/member/Fixed";
 import { photoPath, useLogo, usePhoto } from "@/components/member/Details";
 import { phoneText } from "@/lib/format";
@@ -230,11 +231,24 @@ function AskRow({ k, onDone }: { k: Ask; onDone: (text: string) => void }) {
   );
 }
 
+const REQUEST_SORT: SortCol<Row>[] = [
+  { key: "sent", label: "Sent", type: "date", get: (r) => r.created_at, asc: "Waiting longest first", desc: "Newest first" },
+  { key: "name", label: "Name", get: (r) => r.who?.full_name ?? r.who?.name },
+  { key: "kind", label: "What changes", get: (r) => KIND[r.kind] ?? r.kind },
+  { key: "status", label: "Decision", get: (r) => STATUS[r.status]?.[0] ?? r.status },
+];
+const ASK_SORT: SortCol<Ask>[] = [
+  { key: "asked", label: "Asked", type: "date", get: (k) => k.created_at, asc: "Waiting longest first", desc: "Newest first" },
+  { key: "name", label: "Name", get: (k) => k.chapter ?? k.who },
+  { key: "what", label: "Asked for", get: (k) => k.label },
+];
 const TABS = [["pending", "Waiting for a decision"], ["asks", "Asked by GRAAS"], ["done", "Decided"]] as const;
 export function Corrections({ onOpen, onCount }: { onOpen?: (id: string) => void; onCount?: () => void }) {
   const [d, setD] = useState<{ requests: Row[]; asks: Ask[] } | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("pending");
   const [msg, setMsg] = useState("");
+  const sorter = useSort("corrections", REQUEST_SORT, "sent:desc");
+  const askSorter = useSort("corrections-asked", ASK_SORT, "asked:desc");
   const load = useCallback(async () => {
     const { data } = await sb().rpc("staff_changes", { p_status: "all" });
     setD(data?.ok ? data : { requests: [], asks: [] });
@@ -267,10 +281,11 @@ export function Corrections({ onOpen, onCount }: { onOpen?: (id: string) => void
           <Msg tone="good">{msg}</Msg>
         </div>
       )}
+      {(tab === "asks" ? d.asks.length : rows.length) > 1 && (tab === "asks" ? <SortBox s={askSorter} className="mt-4" /> : <SortBox s={sorter} className="mt-4" />)}
       {tab === "asks" ? (
-        <ul className="mt-5 grid gap-3">{d.asks.map((k) => <AskRow key={k.id} k={k} onDone={done} />)}</ul>
+        <ul className="mt-5 grid gap-3">{askSorter.apply(d.asks).map((k) => <AskRow key={k.id} k={k} onDone={done} />)}</ul>
       ) : (
-        <div className="mt-5 grid items-start gap-4 xl:grid-cols-2">{rows.map((r) => <RequestCard key={r.id} r={r} onDone={done} onOpen={onOpen} />)}</div>
+        <div className="mt-5 grid items-start gap-4 xl:grid-cols-2">{sorter.apply(rows).map((r) => <RequestCard key={r.id} r={r} onDone={done} onOpen={onOpen} />)}</div>
       )}
       {(tab === "asks" ? d.asks.length : rows.length) === 0 && <p className="mt-6 text-ink2">{tab === "pending" ? "Nothing is waiting." : "Nothing here yet."}</p>}
     </div>

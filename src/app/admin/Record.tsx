@@ -23,6 +23,7 @@ import { EditMember } from "./Manage";
 import { Composer } from "./FollowUps";
 import { DocRow } from "./Documents";
 import { UserChanges } from "./Corrections";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 import Loader from "@/components/site/Loader";
 import PrintSave from "@/components/ui/PrintSave";
 
@@ -586,8 +587,18 @@ function Career({ r }: { r: any }) {
   );
 }
 
+const orderFor = (o: any) => (o.event_title ? `Event: ${o.event_title}` : o.chapter_id ? "Chapter seats" : (o.plan_name ?? ""));
+const ORDER_SORT: SortCol<any>[] = [
+  { key: "date", label: "Date", type: "date", get: (o) => o.paid_at ?? o.created_at },
+  { key: "for", label: "For", get: orderFor },
+  { key: "amount", label: "Amount", type: "number", get: (o) => o.total_paise },
+  { key: "status", label: "Status", get: (o) => o.status },
+  { key: "receipt", label: "Receipt", get: (o) => o.receipt_no, asc: "Receipt, low to high", desc: "Receipt, high to low" },
+];
+
 function Payments({ r, org }: { r: any; org: any }) {
   const [rec, setRec] = useState<any>(null);
+  const sorter = useSort("record-payments", ORDER_SORT, "date:desc");
   if (rec)
     return (
       <div className="grid gap-4">
@@ -607,19 +618,22 @@ function Payments({ r, org }: { r: any; org: any }) {
         {r.orders.length === 0 ? (
           <Empty>No payments yet.</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="grid gap-3 overflow-x-auto">
+            {r.orders.length > 1 && <SortBox s={sorter} className="md:hidden" />}
             <table className="stack-table w-full text-left text-[0.95rem] md:min-w-[760px]">
               <thead className="border-b border-line text-sm text-ink2">
                 <tr>
-                  {["Date", "For", "Amount", "Status", "Receipt", "Razorpay", ""].map((h) => (
-                    <th key={h} className="px-3 py-2 font-semibold">
+                  {[["date", "Date"], ["for", "For"], ["amount", "Amount"], ["status", "Status"], ["receipt", "Receipt"]].map(([k, h]) => (
+                    <SortTh key={k} s={sorter} k={k} className="px-3 py-2">
                       {h}
-                    </th>
+                    </SortTh>
                   ))}
+                  <th className="px-3 py-2 font-semibold">Razorpay</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
-                {r.orders.map((o: any) => (
+                {sorter.apply(r.orders).map((o: any) => (
                   <tr key={o.id} className="border-b border-line align-top last:border-0">
                     <td data-th="Date" className="whitespace-nowrap px-3 py-2.5">{shortDate(o.paid_at ?? o.created_at)}</td>
                     <td data-th="For" className="px-3 py-2.5">
@@ -840,8 +854,16 @@ function Activity({ r }: { r: any }) {
 
 const MSG_TONE: Record<string, Tone> = { sent: "good", delivered: "good", read: "good", queued: "plain", pending: "plain", failed: "bad", skipped: "plain" };
 
+const SENT_SORT: SortCol<any>[] = [
+  { key: "when", label: "When", type: "date", get: (x) => x.sent_at ?? x.created_at },
+  { key: "message", label: "Message", get: (x) => x.subject || words(x.event) },
+  { key: "to", label: "Sent to", get: (x) => x.to_addr },
+  { key: "status", label: "Status", get: (x) => words(x.delivery ?? x.status) },
+];
+
 function Messages({ r }: { r: any }) {
   const [ch, setCh] = useState("");
+  const sorter = useSort("record-messages", SENT_SORT, "when:desc");
   const shown = r.messages.filter((x: any) => !ch || x.channel === ch);
   return (
     <div className="grid gap-5">
@@ -867,19 +889,20 @@ function Messages({ r }: { r: any }) {
         {shown.length === 0 ? (
           <Empty>Nothing sent yet.</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="grid gap-3 overflow-x-auto">
+            <SortBox s={sorter} className="md:hidden" />
             <table className="stack-table w-full text-left text-sm md:min-w-[720px]">
               <thead className="border-b border-line text-ink2">
                 <tr>
-                  {["When", "Message", "Sent to", "Status"].map((h) => (
-                    <th key={h} className="px-3 py-2 font-semibold">
+                  {[["when", "When"], ["message", "Message"], ["to", "Sent to"], ["status", "Status"]].map(([k, h]) => (
+                    <SortTh key={k} s={sorter} k={k} className="px-3 py-2">
                       {h}
-                    </th>
+                    </SortTh>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {shown.map((x: any) => (
+                {sorter.apply(shown).map((x: any) => (
                   <tr key={x.id} className="border-b border-line align-top last:border-0">
                     <td data-th="When" className="whitespace-nowrap px-3 py-2">{when(x.sent_at ?? x.created_at)}</td>
                     <td data-th="Message" className="px-3 py-2">
@@ -907,6 +930,12 @@ function Messages({ r }: { r: any }) {
 const ENTITY: Record<string, string> = { profiles: "Account", memberships: "Membership", member_documents: "Document", plan_change_requests: "Type change", chapters: "Chapter", orders: "Payment" };
 const ACTION: Record<string, string> = { insert: "Created", update: "Changed", delete: "Removed", record_viewed: "Opened this record", identity_changed: "Important details changed", change_asked: "GRAAS asked for a correction", change_approved: "Change approved", change_declined: "Change not approved", login_slip_made: "Login slip made", made_school_student: "Changed to School Student" };
 
+const HIST_SORT: SortCol<any>[] = [
+  { key: "when", label: "When", type: "date", get: (h) => h.created_at },
+  { key: "what", label: "What", get: (h) => ACTION[h.action] ?? words(h.action) },
+  { key: "by", label: "By", get: (h) => (h.by === "self" ? "The person" : (h.by ?? "System")) },
+];
+
 function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => void }) {
   const p = r.profile;
   const lg = r.login ?? {};
@@ -915,6 +944,7 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [onlyViews, setOnlyViews] = useState(false);
   const [slips, setSlips] = useState<Slip[]>([]);
+  const sorter = useSort("record-history", HIST_SORT, "when:desc");
   const hist = (r.history ?? []).filter((h: any) => (onlyViews ? h.action === "record_viewed" : true));
   async function setPassword() {
     setMsg(null);
@@ -1003,19 +1033,21 @@ function Login({ r, role, onDeleted }: { r: any; role: string; onDeleted: () => 
           {hist.length === 0 ? (
             <Empty>Nothing recorded yet.</Empty>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="grid gap-3 overflow-x-auto">
+              <SortBox s={sorter} className="md:hidden" />
               <table className="stack-table w-full text-left text-sm md:min-w-[640px]">
                 <thead className="border-b border-line text-ink2">
                   <tr>
-                    {["When", "What", "By", "Details"].map((h) => (
-                      <th key={h} className="px-3 py-2 font-semibold">
+                    {[["when", "When"], ["what", "What"], ["by", "By"]].map(([k, h]) => (
+                      <SortTh key={k} s={sorter} k={k} className="px-3 py-2">
                         {h}
-                      </th>
+                      </SortTh>
                     ))}
+                    <th className="px-3 py-2 font-semibold">Details</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {hist.map((h: any) => (
+                  {sorter.apply(hist).map((h: any) => (
                     <tr key={h.id} className="border-b border-line align-top last:border-0">
                       <td data-th="When" className="whitespace-nowrap px-3 py-2">{when(h.created_at)}</td>
                       <td data-th="What" className="px-3 py-2 font-medium">
@@ -1231,6 +1263,16 @@ const KINDS: [string, string][] = [
   ["docs", "Documents to check"],
 ];
 
+const PEOPLE_SORT: SortCol<any>[] = [
+  { key: "joined", label: "Joined", type: "date", get: (x) => x.created_at, asc: "Joined first", desc: "Newest first" },
+  { key: "name", label: "Name", get: (x) => x.full_name || x.login_id || x.email },
+  { key: "what", label: "What they are", get: (x) => x.membership?.plan ?? (x.staff_role ? "Staff" : x.coordinator ? "Chapter coordinator" : x.chapter_student ? "Chapter student" : x.expert ? "Expert" : "Signed up only") },
+  { key: "membership", label: "Membership", get: (x) => (x.membership ? (STATUS_LABEL[effectiveStatus(x.membership, istToday())] ?? null) : null) },
+  { key: "number", label: "Member number", get: (x) => x.membership?.member_no, asc: "Member number, low to high", desc: "Member number, high to low" },
+  { key: "docs", label: "Documents", type: "number", get: (x) => (x.docs_waiting ?? 0) * 1000 + (x.docs ?? 0), asc: "Documents, fewest first", desc: "Documents, to check first" },
+  { key: "signin", label: "Last sign-in", type: "date", get: (x) => x.last_sign_in_at },
+];
+
 export function People({ role }: { role: string }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [err, setErr] = useState("");
@@ -1239,6 +1281,7 @@ export function People({ role }: { role: string }) {
   const [kind, setKind] = useState(init.kind ?? "all");
   const [openId, setOpenId] = useState<string | null>(/^[0-9a-f-]{36}$/.test(init.open ?? "") ? init.open : null);
   const today = useMemo(() => istToday(), []);
+  const sorter = useSort("people", PEOPLE_SORT, "joined:desc");
   const load = useCallback(async () => {
     const { data, error } = await sb().rpc("staff_people", { p_search: null });
     if (error || !data?.ok) setErr(data?.error ?? error?.message ?? "Could not load accounts.");
@@ -1275,8 +1318,8 @@ export function People({ role }: { role: string }) {
   );
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (items ?? []).filter((x) => kindOf(x, kind) && (!s || [x.full_name, x.email, x.login_id, x.contact_email, x.phone, x.organisation, x.city, x.membership?.member_no].some((v) => String(v ?? "").toLowerCase().includes(s))));
-  }, [items, q, kind, kindOf]);
+    return sorter.apply((items ?? []).filter((x) => kindOf(x, kind) && (!s || [x.full_name, x.email, x.login_id, x.contact_email, x.phone, x.organisation, x.city, x.membership?.member_no].some((v) => String(v ?? "").toLowerCase().includes(s)))));
+  }, [items, q, kind, kindOf, sorter]);
 
   if (openId) return <UserRecord userId={openId} role={role} onBack={() => setOpenId(null)} onChanged={load} backLabel="Back to all users" />;
 
@@ -1295,6 +1338,7 @@ export function People({ role }: { role: string }) {
           Search
           <input className="field !min-h-10" placeholder="Name, email, mobile, member number, college or city" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
+        <SortBox s={sorter} />
         <button
           type="button"
           className="btn btn-quiet !min-h-10 !py-2"
@@ -1314,10 +1358,10 @@ export function People({ role }: { role: string }) {
         <table className="w-full min-w-[920px] text-left text-[0.95rem]">
           <thead className="border-b border-line text-sm text-ink2">
             <tr>
-              {["Name", "What they are", "Membership", "Documents", "Joined", "Last sign-in"].map((h) => (
-                <th key={h} className="px-4 py-3 font-semibold">
+              {[["name", "Name"], ["what", "What they are"], ["membership", "Membership"], ["docs", "Documents"], ["joined", "Joined"], ["signin", "Last sign-in"]].map(([k, h]) => (
+                <SortTh key={k} s={sorter} k={k}>
                   {h}
-                </th>
+                </SortTh>
               ))}
             </tr>
           </thead>

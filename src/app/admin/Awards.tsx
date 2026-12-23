@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AwardCertificate, type Award } from "@/components/engage/EngageDocs";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, istToday, lbl, sb, small, type Tone } from "./shared";
 import PrintSave from "@/components/ui/PrintSave";
@@ -20,6 +21,14 @@ const IDEAS: { title: string; category: string; citation: string }[] = [
   { title: "Outstanding Volunteer", category: "Service", citation: "for valuable voluntary work at GRAAS programmes." },
 ];
 
+const AWARD_SORT: SortCol<any>[] = [
+  { key: "given", label: "Given", type: "date", get: (w) => w.awarded_on, asc: "Oldest first", desc: "Newest first" },
+  { key: "name", label: "Name", get: (w) => w.name },
+  { key: "title", label: "Award", get: (w) => w.title },
+  { key: "number", label: "Award number", get: (w) => w.award_no, asc: "Award number, low to high", desc: "Award number, high to low" },
+  { key: "points", label: "Points", type: "number", get: (w) => Number(w.points ?? 0) },
+];
+
 /** Give an award to any person or chapter. Each one gets a numbered certificate, an email and, if wanted, points. */
 export function Awards({ role, draft }: { role: string; draft: AwardDraft }) {
   const [list, setList] = useState<any[] | null>(null);
@@ -32,6 +41,7 @@ export function Awards({ role, draft }: { role: string; draft: AwardDraft }) {
   const [busy, setBusy] = useState(false);
   const [see, setSee] = useState<Award | null>(null);
   const [back, setBack] = useState<{ id: string; note: string } | null>(null);
+  const sorter = useSort("awards", AWARD_SORT, "given:desc");
   const load = useCallback(async () => {
     const { data } = await sb().rpc("staff_awards");
     setList(data ?? []);
@@ -96,10 +106,13 @@ export function Awards({ role, draft }: { role: string; draft: AwardDraft }) {
         </div>
       </form>
       <section className="plate grid gap-3 p-5 sm:p-6">
-        <h2 className="text-xl font-semibold">Awards given</h2>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-xl font-semibold">Awards given</h2>
+          {(list?.length ?? 0) > 1 && <SortBox s={sorter} />}
+        </div>
         {!list ? <Loader size="card" /> : list.length === 0 ? <p className="text-ink2">None yet.</p> : (
           <ul className="divide-y divide-line">
-            {list.map((w) => (
+            {sorter.apply(list).map((w) => (
               <li key={w.id} className="grid gap-2 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span><b className="font-semibold">{w.name}</b> <span className="text-ink2">{w.title}</span>{w.withdrawn_at && <> <Badge tone="bad">Withdrawn</Badge></>}<span className="block text-sm text-ink2"><span className="readout">{w.award_no}</span>, {shortDate(w.awarded_on)}{w.points ? `, ${w.points} points` : ""}{w.withdrawn_note ? `. ${w.withdrawn_note}` : ""}</span></span>

@@ -4,6 +4,7 @@ import { TypeTag } from "@/components/home/PostCard";
 import { UPDATE_TYPES, updateType } from "@/lib/updates";
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { browserClient } from "@/lib/browser";
 import { longDate } from "@/lib/format";
 import { photoSrc } from "@/lib/photos";
@@ -48,6 +49,13 @@ const storagePath = (url: string) => {
 type PostRow = { id: string; slug: string; title: string; summary: string | null; body: string | null; category: string; cover_url: string | null; is_published: boolean; published_at: string };
 const blank = { id: "", slug: "", title: "", summary: "", body: "", category: "News", cover_url: "", is_published: true };
 type Draft = typeof blank;
+
+const POST_SORT: SortCol<PostRow>[] = [
+  { key: "date", label: "Date", type: "date", get: (r) => r.published_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "title", label: "Title", get: (r) => r.title },
+  { key: "type", label: "Type", get: (r) => r.category },
+  { key: "shown", label: "On the website", type: "number", get: (r) => (r.is_published ? 1 : 0), asc: "Hidden first", desc: "Shown on website first" },
+];
 
 /** A hidden draft for the week, filled with what is already on the website: the last seven days' posts and the next events. */
 async function weeklyDraft(posts: PostRow[]): Promise<Draft> {
@@ -185,6 +193,7 @@ export function Updates({ session, onShare }: { session: Session; onShare?: (p: 
   const [edit, setEdit] = useState<Draft | null>(null);
   const [ask, setAsk] = useState<string | null>(null);
   const [err, setErr] = useState("");
+  const sorter = useSort("updates", POST_SORT, "date:desc");
   const load = useCallback(async () => {
     const { data, error } = await sb().from("posts").select("*").order("published_at", { ascending: false });
     if (error) setErr(error.message);
@@ -238,8 +247,9 @@ export function Updates({ session, onShare }: { session: Session; onShare?: (p: 
         </div>
       </div>
       {err && <p role="alert" className="mt-3 font-semibold text-[#8f1a11]">{err}</p>}
+      {rows.length > 1 && <SortBox s={sorter} className="mt-6" />}
       <ul className="mt-6 grid gap-3">
-        {rows.map((r) => (
+        {sorter.apply(rows).map((r) => (
           <li key={r.id} className="plate-soft flex flex-wrap items-center gap-4 p-4">
             {r.cover_url ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -298,7 +308,7 @@ export function Updates({ session, onShare }: { session: Session; onShare?: (p: 
 
 type GalleryRow = { id: string; image_url: string; caption: string | null; credit: string | null; width: number | null; height: number | null; is_published: boolean; sort_order: number };
 
-function GalleryCard({ row, first, last, onChange, onMove, onDelete }: { row: GalleryRow; first: boolean; last: boolean; onChange: (patch: Partial<GalleryRow>) => void; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
+function GalleryCard({ row, first, last, movable, onChange, onMove, onDelete }: { row: GalleryRow; first: boolean; last: boolean; movable: boolean; onChange: (patch: Partial<GalleryRow>) => void; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   const [caption, setCaption] = useState(row.caption ?? "");
   const [ask, setAsk] = useState(false);
   const small = "btn btn-quiet !min-h-9 !px-3 !py-1 text-sm";
@@ -320,12 +330,16 @@ function GalleryCard({ row, first, last, onChange, onMove, onDelete }: { row: Ga
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={small} onClick={() => onMove(-1)} disabled={first}>
-              Earlier
-            </button>
-            <button type="button" className={small} onClick={() => onMove(1)} disabled={last}>
-              Later
-            </button>
+            {movable && (
+              <>
+                <button type="button" className={small} onClick={() => onMove(-1)} disabled={first}>
+                  Earlier
+                </button>
+                <button type="button" className={small} onClick={() => onMove(1)} disabled={last}>
+                  Later
+                </button>
+              </>
+            )}
             <button type="button" className={small} onClick={() => onChange({ is_published: !row.is_published })}>
               {row.is_published ? "Hide" : "Show"}
             </button>
@@ -339,9 +353,17 @@ function GalleryCard({ row, first, last, onChange, onMove, onDelete }: { row: Ga
   );
 }
 
+const PHOTO_SORT: SortCol<GalleryRow>[] = [
+  { key: "order", label: "Order", type: "number", only: "asc", get: () => 0, asc: "As shown on the website" },
+  { key: "added", label: "Added", type: "date", get: (r) => (r as GalleryRow & { created_at?: string }).created_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "caption", label: "Caption", get: (r) => r.caption },
+  { key: "shown", label: "On the website", type: "number", get: (r) => (r.is_published ? 1 : 0), asc: "Hidden first", desc: "Shown on website first" },
+];
+
 export function Gallery({ session }: { session: Session }) {
   const [rows, setRows] = useState<GalleryRow[]>([]);
   const [state, setState] = useState("");
+  const sorter = useSort("gallery", PHOTO_SORT, "order:asc");
   const load = useCallback(async () => {
     const { data, error } = await sb().from("gallery_items").select("*").order("sort_order").order("created_at", { ascending: false });
     if (error) setState(error.message);
@@ -412,9 +434,10 @@ export function Gallery({ session }: { session: Session }) {
       <p className="mt-3 min-h-6 text-sm font-semibold" aria-live="polite">
         {state}
       </p>
+      {rows.length > 1 && <SortBox s={sorter} className="mt-3" />}
       <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {rows.map((r, i) => (
-          <GalleryCard key={r.id} row={r} first={i === 0} last={i === rows.length - 1} onChange={(patch) => change(r, patch)} onMove={(d) => move(i, d)} onDelete={() => remove(r)} />
+        {sorter.apply(rows).map((r, i) => (
+          <GalleryCard key={r.id} row={r} first={i === 0} last={i === rows.length - 1} movable={sorter.key === "order"} onChange={(patch) => change(r, patch)} onMove={(d) => move(i, d)} onDelete={() => remove(r)} />
         ))}
       </ul>
       {rows.length === 0 && <p className="mt-6 text-ink2">No photos yet. Add the first ones.</p>}

@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import type { Template } from "../../../supabase/functions/_shared/messaging";
 import MailFrame from "./MailFrame";
 import { Badge, Msg, lbl, sb, small, type Tone } from "./shared";
@@ -398,6 +399,13 @@ function Editor({ start, onDone, onCancel }: { start: Draft; onDone: (msg: strin
   );
 }
 
+const READY_SORT: SortCol<Ready>[] = [
+  { key: "group", label: "Group", type: "number", only: "asc", get: (r) => GROUPS.findIndex(([g]) => g === r.grp), asc: "By group" },
+  { key: "title", label: "Name", get: (r) => r.title },
+  { key: "changed", label: "Last changed", type: "date", get: (r) => r.updated_at },
+  { key: "on", label: "Switched on", type: "number", get: (r) => (r.active ? 1 : 0), asc: "Switched off first", desc: "Switched on first" },
+];
+
 export function ReadyLibrary() {
   const { d, list, canEdit, reload } = useReady();
   const [kind, setKind] = useState<"message" | "questions">("message");
@@ -406,12 +414,15 @@ export function ReadyLibrary() {
   const [edit, setEdit] = useState<Draft | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
+  const sorter = useSort("ready", READY_SORT, "group:asc");
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (list ?? [])
-      .filter((r) => r.kind === kind && (!grp || r.grp === grp))
-      .filter((r) => !s || [r.title, r.purpose, r.subject, r.body, ...(r.items ?? [])].some((x) => x?.toLowerCase().includes(s)));
-  }, [list, kind, grp, q]);
+    return sorter.apply(
+      (list ?? [])
+        .filter((r) => r.kind === kind && (!grp || r.grp === grp))
+        .filter((r) => !s || [r.title, r.purpose, r.subject, r.body, ...(r.items ?? [])].some((x) => x?.toLowerCase().includes(s))),
+    );
+  }, [list, kind, grp, q, sorter]);
 
   if (!d) return <Loader size="card" />;
   if (!d.ok) return <Msg tone="bad">{d.error ?? "This could not be loaded."}</Msg>;
@@ -474,6 +485,7 @@ export function ReadyLibrary() {
           Search
           <input className="field !min-h-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Words in the name or text" />
         </label>
+        <SortBox s={sorter} />
         {canEdit && (
           <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={() => setEdit(blank(kind))}>
             {kind === "message" ? "Add a message" : "Add a question set"}

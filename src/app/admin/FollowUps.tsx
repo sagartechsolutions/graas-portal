@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { phoneText } from "@/lib/format";
 import { shortDate } from "@/lib/money";
 import MailFrame from "./MailFrame";
@@ -474,6 +475,16 @@ function Detail({ r }: { r: any }) {
   );
 }
 
+const FOLLOW_SORT: SortCol<any>[] = [
+  { key: "since", label: "Waiting since", type: "date", get: (r) => r.since, asc: "Waiting longest first", desc: "Newest first" },
+  { key: "name", label: "Name", get: (r) => r.name },
+  { key: "step", label: "Step", type: "number", only: "asc", get: (r) => STAGES.findIndex(([s]) => s === r.stage), asc: "By step" },
+  { key: "contact", label: "Last contact", type: "date", get: (r) => r.last?.at },
+  { key: "never", label: "Not contacted", type: "number", only: "asc", get: (r) => (r.last ? 1 : 0), asc: "Not contacted yet first" },
+  { key: "org", label: "College or company", get: (r) => r.org },
+  { key: "place", label: "Place", get: (r) => r.place },
+];
+
 export function FollowUps({ open, canOpen = {} }: { open?: (kind: string, id: string) => void; canOpen?: Record<string, boolean> }) {
   const [d, setD] = useState<any>(null);
   const [all, setAll] = useState(false);
@@ -483,6 +494,7 @@ export function FollowUps({ open, canOpen = {} }: { open?: (kind: string, id: st
   const [one, setOne] = useState<Target | null>(null);
   const [bulk, setBulk] = useState(false);
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
+  const sorter = useSort("followups", FOLLOW_SORT, "since:desc");
   const load = useCallback(async () => {
     const { data, error } = await sb().rpc("staff_followups", { p_all: all });
     setD(error ? { ok: false, error: error.message } : data);
@@ -494,8 +506,8 @@ export function FollowUps({ open, canOpen = {} }: { open?: (kind: string, id: st
   const counts = useMemo(() => rows.reduce((a: Record<string, number>, r) => ((a[r.stage] = (a[r.stage] ?? 0) + 1), a), {}), [rows]);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return rows.filter((r) => (!stage || r.stage === stage) && (!s || [r.name, r.email, r.phone, r.org, r.place].some((v) => v?.toLowerCase().includes(s))));
-  }, [rows, stage, q]);
+    return sorter.apply(rows.filter((r) => (!stage || r.stage === stage) && (!s || [r.name, r.email, r.phone, r.org, r.place].some((v) => v?.toLowerCase().includes(s)))));
+  }, [rows, stage, q, sorter]);
   const key = (r: any) => `${r.kind}:${r.id}:${r.stage}`;
   const picked = shown.filter((r) => sel.includes(key(r)));
 
@@ -536,6 +548,7 @@ export function FollowUps({ open, canOpen = {} }: { open?: (kind: string, id: st
             Search
             <input className="field !min-h-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email, mobile, college or city" />
           </label>
+          <SortBox s={sorter} />
           <label className="flex items-center gap-2 pb-2 text-sm font-semibold">
             <input type="checkbox" className="h-5 w-5 accent-[#067a2e]" checked={all} onChange={(e) => setAll(e.target.checked)} />
             Also show snoozed and done

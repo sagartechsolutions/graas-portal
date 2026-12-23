@@ -3,11 +3,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import PasswordInput from "@/components/ui/PasswordInput";
 import type { Session } from "@supabase/supabase-js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { portal } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 import { POLICY_DEFAULTS, type Policy } from "@/lib/policy-defaults";
 import { QuestionPicker, useReady } from "./Ready";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 import { Badge, Msg, type Tone, lbl, refreshSite, sb, small } from "./shared";
 
 /* ---------- Policies ---------- */
@@ -111,6 +112,14 @@ export function Policies({ session }: { session: Session }) {
 
 /* ---------- Help requests ---------- */
 
+const TICKET_SORT: SortCol<any>[] = [
+  { key: "sent", label: "Sent", type: "date", get: (t) => t.created_at, asc: "Waiting longest first", desc: "Newest first" },
+  { key: "name", label: "Name", get: (t) => t.profile?.full_name },
+  { key: "subject", label: "Subject", get: (t) => t.subject },
+  { key: "status", label: "Status", type: "number", only: "asc", get: (t) => ["open", "answered", "closed"].indexOf(t.status), asc: "Status, waiting first" },
+  { key: "replied", label: "Reply sent", type: "date", get: (t) => t.replied_at },
+];
+
 export function Helpdesk({ session }: { session: Session }) {
   const [rows, setRows] = useState<any[]>([]);
   const [show, setShow] = useState("open");
@@ -127,21 +136,36 @@ export function Helpdesk({ session }: { session: Session }) {
     if (error || !data?.ok) return setErr(data?.error ?? "The ready reply could not be filled in for this member.");
     setReply((r) => ({ ...r, [t.id]: data.body }));
   }
+  const [busy, setBusy] = useState("");
+  const [sent, setSent] = useState("");
+  const lock = useRef(false);
+  const sorter = useSort("helpdesk", TICKET_SORT, "sent:desc");
   const load = useCallback(async () => {
-    const { data } = await sb().from("tickets").select("*, profile:profiles(full_name,email,phone)").order("created_at", { ascending: false }).limit(500);
-    setRows(data ?? []);
+    const { data, error } = await sb().from("tickets").select("*, profile:profiles(full_name,email,phone)").order("created_at", { ascending: false }).limit(500);
+    if (!error) setRows(data ?? []);
   }, []);
   useEffect(() => {
     load();
   }, [load]);
   async function answer(id: string, close = false) {
     const text = (reply[id] ?? "").trim();
-    if (!close && text.length < 2) return;
-    await sb()
+    if ((!close && text.length < 2) || lock.current) return;
+    if (text.length > 6000) return setErr("The reply is longer than 6,000 characters. Shorten it before sending.");
+    lock.current = true;
+    setBusy(id);
+    setErr("");
+    setSent("");
+    // The row comes back only when it was really saved, so a reply is never cleared from the box without being sent.
+    const { data, error } = await sb()
       .from("tickets")
       .update(close && !text ? { status: "closed" } : { reply: text, status: close ? "closed" : "answered", replied_by: session.user.id, replied_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id");
+    lock.current = false;
+    setBusy("");
+    if (error || !data?.length) return setErr("The reply was not saved. Check your internet and try again. Your text is still in the box.");
     setReply((r) => ({ ...r, [id]: "" }));
+    setSent(text ? "Reply sent. The member sees it in their account and gets an email." : "Closed.");
     load();
   }
   const shown = rows.filter((t) => show === "all" || t.status === show);
@@ -149,16 +173,23 @@ export function Helpdesk({ session }: { session: Session }) {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-ink2">Messages members send from the Help section of their account. Your reply appears there.</p>
-        <select className="field !min-h-10 w-auto" value={show} onChange={(e) => setShow(e.target.value)} aria-label="Show">
-          <option value="open">Waiting for reply</option>
-          <option value="answered">Answered</option>
-          <option value="closed">Closed</option>
-          <option value="all">All</option>
-        </select>
+        <span className="flex flex-wrap items-end gap-3">
+          <label className={lbl}>
+            Show
+            <select className="field !min-h-10 w-auto" value={show} onChange={(e) => setShow(e.target.value)}>
+              <option value="open">Waiting for reply</option>
+              <option value="answered">Answered</option>
+              <option value="closed">Closed</option>
+              <option value="all">All</option>
+            </select>
+          </label>
+          <SortBox s={sorter} />
+        </span>
       </div>
+      {sent && <Msg tone="good">{sent}</Msg>}
       {err && <Msg tone="bad">{err}</Msg>}
       <ul className="grid gap-3">
-        {shown.map((t) => (
+        {sorter.apply(shown).map((t) => (
           <li key={t.id} className="plate min-w-0 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -187,12 +218,12 @@ export function Helpdesk({ session }: { session: Session }) {
                   </button>
                 </div>
                 {ask === t.id && <QuestionPicker groups={["help"]} onInsert={(x) => { setReply((r) => ({ ...r, [t.id]: (r[t.id] ?? "").trim() ? `${(r[t.id] ?? "").trimEnd()}\n\n${x}` : x })); setAsk(null); }} onClose={() => setAsk(null)} />}
-                <textarea className="field min-h-40" placeholder={t.reply ? "Replace the reply" : "Write a reply"} value={reply[t.id] ?? ""} maxLength={2000} onChange={(e) => setReply((r) => ({ ...r, [t.id]: e.target.value }))} aria-label="Reply" />
+                <textarea className="field min-h-40" placeholder={t.reply ? "Replace the reply" : "Write a reply"} value={reply[t.id] ?? ""} onChange={(e) => setReply((r) => ({ ...r, [t.id]: e.target.value }))} aria-label="Reply" />
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className={small} onClick={() => answer(t.id)}>
-                    Send reply
+                  <button type="button" className="btn btn-go !min-h-10 !px-4 !py-1.5" disabled={busy === t.id || (reply[t.id] ?? "").trim().length < 2} onClick={() => answer(t.id)}>
+                    {busy === t.id ? "Sending…" : "Send reply"}
                   </button>
-                  <button type="button" className={small} onClick={() => answer(t.id, true)}>
+                  <button type="button" className={small} disabled={busy === t.id} onClick={() => answer(t.id, true)}>
                     {(reply[t.id] ?? "").trim() ? "Reply and close" : "Close"}
                   </button>
                 </div>
@@ -220,10 +251,18 @@ const ROLES: [string, string][] = [
   ["moderator", "Moderator (for the community module)"],
 ];
 
+const STAFF_SORT: SortCol<any>[] = [
+  { key: "added", label: "Added", type: "date", first: "asc", get: (s) => s.created_at },
+  { key: "name", label: "Name", get: (s) => s.profile?.full_name ?? s.profile?.email },
+  { key: "role", label: "Role", get: (s) => s.role?.replace("_", " ") },
+  { key: "access", label: "Access", type: "number", only: "desc", get: (s) => (s.is_active ? 1 : 0), desc: "Access on first" },
+];
+
 export function Staff({ session }: { session: Session }) {
   const [rows, setRows] = useState<any[]>([]);
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const sorter = useSort("staff", STAFF_SORT, "added:asc");
   const load = useCallback(async () => {
     const { data: staff } = await sb().from("staff_members").select("*").order("created_at");
     const ids = (staff ?? []).map((s: any) => s.user_id);
@@ -256,8 +295,9 @@ export function Staff({ session }: { session: Session }) {
   return (
     <div className="grid gap-6">
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
+      {rows.length > 1 && <SortBox s={sorter} />}
       <ul className="grid gap-2">
-        {rows.map((s) => {
+        {sorter.apply(rows).map((s) => {
           const me = s.user_id === session.user.id;
           return (
             <li key={s.user_id} className={`plate-soft flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${s.is_active ? "" : "opacity-60"}`}>
@@ -323,6 +363,17 @@ export function Staff({ session }: { session: Session }) {
 export function Activity() {
   const [rows, setRows] = useState<any[]>([]);
   const [who, setWho] = useState<Record<string, string>>({});
+  const cols = useMemo<SortCol<any>[]>(
+    () => [
+      { key: "when", label: "When", type: "date", get: (r) => r.created_at, asc: "Oldest first", desc: "Newest first" },
+      { key: "who", label: "Who", get: (r) => (r.actor ? (who[r.actor] ?? "staff") : "system or member") },
+      { key: "what", label: "What", get: (r) => r.action },
+      { key: "where", label: "Where", get: (r) => r.entity },
+      { key: "record", label: "Record", get: (r) => r.entity_id },
+    ],
+    [who],
+  );
+  const sorter = useSort("activity", cols, "when:desc");
   useEffect(() => {
     (async () => {
       const { data } = await sb().from("audit_log").select("id,actor,action,entity,entity_id,created_at").order("id", { ascending: false }).limit(300);
@@ -337,19 +388,20 @@ export function Activity() {
   return (
     <div>
       <p className="max-w-2xl text-ink2">The latest 300 changes to memberships, fees, coupons, refunds, policies, updates, gallery and settings. Entries cannot be edited.</p>
+      <SortBox s={sorter} className="mt-4" />
       <div className="plate mt-4 overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-line text-ink2">
             <tr>
-              {["When", "Who", "What", "Where", "Record"].map((h) => (
-                <th key={h} className="px-4 py-3 font-semibold">
+              {[["when", "When"], ["who", "Who"], ["what", "What"], ["where", "Where"], ["record", "Record"]].map(([k, h]) => (
+                <SortTh key={k} s={sorter} k={k}>
                   {h}
-                </th>
+                </SortTh>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {sorter.apply(rows).map((r) => (
               <tr key={r.id} className="border-b border-line last:border-0">
                 <td className="whitespace-nowrap px-4 py-2.5">{new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</td>
                 <td className="px-4 py-2.5">{r.actor ? (who[r.actor] ?? "staff") : "system or member"}</td>

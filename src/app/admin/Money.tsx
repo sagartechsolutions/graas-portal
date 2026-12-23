@@ -8,12 +8,30 @@ import { inr, shortDate } from "@/lib/money";
 import { PinInput, PinNote, PinSetup, usePinStatus } from "./Pin";
 import { Badge, Msg, Stat, type Tone, downloadCsv, lbl, navParams, refreshSite, sb, small } from "./shared";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 
 const ORDER_TONE: Record<string, Tone> = { paid: "good", created: "plain", failed: "bad", refunded: "plain", cancelled: "plain" };
 const ORDER_LABEL: Record<string, string> = { paid: "Paid", created: "Started, not paid", failed: "Failed", refunded: "Refunded", cancelled: "Replaced" };
 const WEBHOOK_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/razorpay-webhook`;
 
 /* ---------- Payments and refunds ---------- */
+
+const PAYMENT_SORT: SortCol<any>[] = [
+  { key: "date", label: "Date", type: "date", get: (o) => o.paid_at ?? o.created_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "amount", label: "Amount", type: "number", get: (o) => o.total_paise },
+  { key: "name", label: "Name", get: (o) => o.payer_name },
+  { key: "plan", label: "Plan", get: (o) => o.plan_name },
+  { key: "receipt", label: "Receipt", get: (o) => o.receipt_no, asc: "Receipt, low to high", desc: "Receipt, high to low" },
+  { key: "status", label: "Status", get: (o) => ORDER_LABEL[o.status] },
+  { key: "refunded", label: "Refunded", type: "number", get: (o) => o.refunded_paise },
+];
+const COUPON_SORT: SortCol<any>[] = [
+  { key: "made", label: "Created", type: "date", get: (c) => c.created_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "code", label: "Code", get: (c) => c.code },
+  { key: "used", label: "Times used", type: "number", get: (c) => c.used_count },
+  { key: "until", label: "Valid until", type: "date", first: "asc", get: (c) => c.valid_until, asc: "Valid until, ending soonest", desc: "Valid until, ending last" },
+  { key: "on", label: "On or off", type: "number", only: "desc", get: (c) => (c.is_active ? 1 : 0), desc: "Switched on first" },
+];
 
 export function Payments({ role }: { role: string }) {
   const [orders, setOrders] = useState<any[]>([]);
@@ -27,6 +45,7 @@ export function Payments({ role }: { role: string }) {
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const canRefund = role === "super_admin" || role === "finance";
+  const sorter = useSort("payments", PAYMENT_SORT, "date:desc");
 
   const load = useCallback(async () => {
     const [o, r] = await Promise.all([
@@ -42,8 +61,8 @@ export function Payments({ role }: { role: string }) {
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return orders.filter((o) => (status === "all" || (status === "review" ? o.needs_review : o.status === status)) && (!s || [o.payer_name, o.payer_email, o.payer_phone, o.receipt_no, o.rzp_order_id, o.rzp_payment_id, o.plan_name, o.term_label].some((v) => String(v ?? "").toLowerCase().includes(s))));
-  }, [orders, status, q]);
+    return sorter.apply(orders.filter((o) => (status === "all" || (status === "review" ? o.needs_review : o.status === status)) && (!s || [o.payer_name, o.payer_email, o.payer_phone, o.receipt_no, o.rzp_order_id, o.rzp_payment_id, o.plan_name, o.term_label].some((v) => String(v ?? "").toLowerCase().includes(s)))));
+  }, [orders, status, q, sorter]);
   const paid = orders.filter((o) => o.status === "paid" || o.status === "refunded");
   const collected = paid.reduce((n, o) => n + o.total_paise - o.refunded_paise, 0);
   const waiting = refunds.filter((r) => r.status === "requested");
@@ -114,6 +133,7 @@ export function Payments({ role }: { role: string }) {
               <option value="all">Everything</option>
             </select>
           </label>
+          <SortBox s={sorter} />
           <button
             type="button"
             className="btn btn-quiet !min-h-10 !py-2"
@@ -205,6 +225,7 @@ export function Coupons({ role, session }: { role: string; session: Session }) {
   const [msg, setMsg] = useState("");
   const [ask, setAsk] = useState<string | null>(null);
   const canEdit = role === "super_admin" || role === "finance";
+  const sorter = useSort("coupons", COUPON_SORT, "made:desc");
   const load = useCallback(async () => {
     setRows((await sb().from("coupons").select("*").order("created_at", { ascending: false })).data ?? []);
   }, []);
@@ -292,8 +313,9 @@ export function Coupons({ role, session }: { role: string; session: Session }) {
           {msg && <p role="alert" className="font-semibold text-[#8f1a11] sm:col-span-2 xl:col-span-4">{msg}</p>}
         </form>
       )}
+      {rows.length > 1 && <SortBox s={sorter} />}
       <ul className="grid gap-2">
-        {rows.map((c) => (
+        {sorter.apply(rows).map((c) => (
           <li key={c.code} className="plate-soft flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <span>
               <span className="readout font-semibold">{c.code}</span>{" "}

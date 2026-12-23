@@ -66,7 +66,7 @@ export default function HostSession({ a, school }: { a: any; school?: boolean })
           {st && <span className={`relative mt-4 inline-flex rounded-full px-3 py-1 text-sm font-semibold ${st.cls}`}>{st.text}</span>}
         </div>
 
-        {x && x.status !== "approved" && <ExpertChat always={x.status === "pending"} />}
+        {x && <ExpertChat always={x.status === "pending"} approved={x.status === "approved"} />}
         {x?.status === "pending" && !edit && (
           <div className="card grid gap-3 p-6">
             <p className="font-semibold">Your request is with GRAAS.</p>

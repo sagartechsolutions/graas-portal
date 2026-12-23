@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, lbl, navParams, sb, small, type Tone } from "./shared";
 import Loader from "@/components/site/Loader";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 
 /* Documents members upload: certificates waiting for a GRAAS check, and every member's files for the
    membership desk. Verifying gives the certificate a "Verified by GRAAS" badge on the member's profile,
@@ -120,12 +121,22 @@ export function DocRow({ d, onDone, hidePerson = false }: { d: any; onDone: (t: 
   );
 }
 
+const DOC_SORT: SortCol<any>[] = [
+  { key: "date", label: "Asked or uploaded", type: "date", get: (d) => d.requested_at ?? d.created_at, asc: "Waiting longest first", desc: "Newest first" },
+  { key: "name", label: "Member", get: (d) => d.name },
+  { key: "title", label: "Document", get: (d) => d.title },
+  { key: "issuer", label: "Issued by", get: (d) => d.issuer },
+  { key: "kind", label: "Kind", get: (d) => d.kind },
+  { key: "status", label: "Status", type: "number", only: "asc", get: (d) => ["requested", "rejected", "none", "verified"].indexOf(d.verify_status), asc: "Status, waiting first" },
+];
+
 export function Documents() {
   const [init] = useState(() => navParams("documents"));
   const [status, setStatus] = useState(init.status ?? "requested");
   const [q, setQ] = useState(init.q ?? "");
   const [data, setData] = useState<any>(null);
   const [msg, setMsg] = useState("");
+  const sorter = useSort("documents", DOC_SORT, "date:desc");
   const load = useCallback(async () => {
     const { data: r, error } = await sb().rpc("staff_documents", { p_status: status, p_search: q.trim() || null });
     setData(error ? { ok: false, error: error.message } : r);
@@ -151,6 +162,7 @@ export function Documents() {
           Search
           <input className="field !min-h-10" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email, member number or title" />
         </label>
+        <SortBox s={sorter} />
       </div>
       {msg && <Msg tone="good">{msg}</Msg>}
       {!data ? (
@@ -161,7 +173,7 @@ export function Documents() {
         <p className="plate p-6 text-ink2">{status === "requested" ? "No certificates are waiting for a check." : "Nothing here."}</p>
       ) : (
         <ul className="grid gap-4 xl:grid-cols-2">
-          {data.items.map((d: any) => (
+          {sorter.apply(data.items as any[]).map((d: any) => (
             <DocRow
               key={d.id + d.verify_status}
               d={d}

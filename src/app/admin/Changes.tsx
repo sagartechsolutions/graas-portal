@@ -2,6 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useState } from "react";
+import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { inr, shortDate } from "@/lib/money";
 import { Badge, Msg, lbl, sb } from "./shared";
 
@@ -94,11 +95,21 @@ function Request({ r, canDecide, onDone }: { r: any; canDecide: boolean; onDone:
   );
 }
 
+const CHANGE_SORT: SortCol<any>[] = [
+  { key: "asked", label: "Asked", type: "date", get: (r) => r.created_at, asc: "Waiting longest first", desc: "Newest first" },
+  { key: "name", label: "Name", get: (r) => r.profile?.full_name },
+  { key: "from", label: "Present type", get: (r) => r.from_plan?.name },
+  { key: "to", label: "New type", get: (r) => r.to_plan?.name },
+  { key: "charge", label: "Fee difference", type: "number", get: (r) => Number(r.charge_paise ?? 0) },
+  { key: "ends", label: "Membership ends", type: "date", first: "asc", get: (r) => r.membership?.ends_on, asc: "Membership ending soonest", desc: "Membership ending last" },
+];
+
 /** Members' requests to change membership type after payment. */
 export function Changes({ role }: { role: string }) {
   const [rows, setRows] = useState<any[]>([]);
   const [tab, setTab] = useState<string>("pending");
   const [err, setErr] = useState("");
+  const sorter = useSort("changes", CHANGE_SORT, "asked:desc");
   const load = useCallback(async () => {
     const { data, error } = await sb()
       .from("plan_change_requests")
@@ -127,8 +138,9 @@ export function Changes({ role }: { role: string }) {
         ))}
       </div>
       {err && <p role="alert" className="mt-3 font-semibold text-[#8f1a11]">{err}</p>}
+      <SortBox s={sorter} className="mt-4" />
       <div className="mt-5 grid gap-4 xl:grid-cols-2">
-        {shown.map((r) => (
+        {sorter.apply(shown).map((r) => (
           <Request key={r.id} r={r} canDecide={canDecide} onDone={load} />
         ))}
       </div>

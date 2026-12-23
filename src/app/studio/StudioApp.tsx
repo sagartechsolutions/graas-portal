@@ -315,7 +315,7 @@ export default function StudioApp() {
               <>
                 {!d.expert && <SwitchLogin email={session.user.email ?? ""} />}
                 {d.expert?.status === "rejected" && <p className="rounded-xl bg-[#fff1ef] px-4 py-3 text-[#8f1a11]"><b>GRAAS:</b> {d.expert.staff_note ?? "The application was not approved."} You can update it and apply again.</p>}
-                {d.expert && <ExpertChat />}
+                {d.expert && <ExpertChat approved={d.expert.status === "approved"} />}
                 {d.expert?.status === "approved" && <AskedNote kind="expert" />}
                 <Apply d={d} reload={() => { setEdit(false); load(); }} />
               </>
@@ -334,15 +334,18 @@ export default function StudioApp() {
               <ExpertChat always />
               </div>
             ) : d.expert.status === "paused" ? (
-              <div className="card p-6 sm:p-8">
-                <h2 className="h-card !text-2xl">Hosting is paused</h2>
-                <p className="mt-2 text-ink2">{d.expert.staff_note ?? "GRAAS has paused your hosting for now. Write to connect@graas.org.in."}</p>
+              <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr] lg:items-start">
+                <div className="card p-6 sm:p-8">
+                  <h2 className="h-card !text-2xl">Hosting is paused</h2>
+                  <p className="mt-2 text-ink2">{d.expert.staff_note ?? "GRAAS has paused your hosting for now."}</p>
+                </div>
+                <ExpertChat always approved />
               </div>
             ) : (
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                 <div className="grid content-start gap-6">
                 <HostEvents mode="expert" events={d.events ?? []} reload={load} />
-                <ExpertChat />
+                <ExpertChat always approved />
                 <InviteRewards />
                 </div>
                 <aside className="grid content-start gap-4">

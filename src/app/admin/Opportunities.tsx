@@ -10,6 +10,7 @@ import { PostDetail } from "@/components/opps/OrgOpps";
 import { shortDate } from "@/lib/money";
 import { Badge, downloadCsv, Msg, refreshSite, sb, small, type Tone } from "./shared";
 import Loader from "@/components/site/Loader";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 
 const TONE: Record<string, Tone> = { pending: "warn", approved: "good", rejected: "bad", paused: "plain", closed: "plain", removed: "bad", draft: "plain" };
 const TABS = [
@@ -21,6 +22,16 @@ const TABS = [
   ["removed", "Removed"],
   ["all", "All"],
 ] as const;
+
+const OPP_SORT: SortCol<any>[] = [
+  { key: "made", label: "Posted", type: "date", get: (o) => o.created_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "title", label: "Opportunity", get: (o) => o.title },
+  { key: "kind", label: "Type", get: (o) => o.kind_label },
+  { key: "org", label: "Organisation", get: (o) => o.org_name },
+  { key: "status", label: "Status", get: (o) => OPP_STATUS[o.status]?.label },
+  { key: "applicants", label: "Applicants", type: "number", get: (o) => Number(o.applicants ?? 0) },
+  { key: "by", label: "Apply by", type: "date", first: "asc", get: (o) => o.apply_by, asc: "Apply by, closing soonest", desc: "Apply by, closing last" },
+];
 
 /** Moderation of opportunities, posting for GRAAS or on behalf of a company, and applicants for GRAAS's own posts. */
 export function Opportunities({ session }: { session: Session }) {
@@ -38,7 +49,8 @@ export function Opportunities({ session }: { session: Session }) {
   useEffect(() => {
     load();
   }, [load]);
-  const shown = useMemo(() => (list ?? []).filter((o) => tab === "all" || o.status === tab), [list, tab]);
+  const sorter = useSort("opportunities", OPP_SORT, "made:desc");
+  const shown = useMemo(() => sorter.apply((list ?? []).filter((o) => tab === "all" || o.status === tab)), [list, tab, sorter]);
   async function act(o: any, action: string) {
     const { data } = await sb().rpc("staff_opportunity_action", { p_id: o.id, p_action: action, p_note: note || null });
     if (!data?.ok) return setMsg({ tone: "bad", text: data?.error ?? "Could not do that." });
@@ -95,6 +107,7 @@ export function Opportunities({ session }: { session: Session }) {
           );
         })}
       </div>
+      {shown.length > 1 && <SortBox s={sorter} />}
       {!list ? (
         <Loader size="card" />
       ) : shown.length === 0 ? (
@@ -104,11 +117,11 @@ export function Opportunities({ session }: { session: Session }) {
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="border-b border-line text-ink2">
               <tr>
-                <th className="p-3">Opportunity</th>
-                <th className="p-3">Organisation</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Applicants</th>
-                <th className="p-3">Apply by</th>
+                {[["title", "Opportunity"], ["org", "Organisation"], ["status", "Status"], ["applicants", "Applicants"], ["by", "Apply by"]].map(([k, h]) => (
+                  <SortTh key={k} s={sorter} k={k} className="p-3">
+                    {h}
+                  </SortTh>
+                ))}
                 <th className="p-3" />
               </tr>
             </thead>

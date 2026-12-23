@@ -20,6 +20,7 @@ import { browserClient, portal, signOutAndReset } from "@/lib/browser";
 import { INDIAN_STATES, inr, shortDate } from "@/lib/money";
 import ChapterCertificates, { LogoCard } from "./ChapterCertificates";
 import { readFileTable, rowsFromTable, type RosterRow } from "./sheet";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 import Loader from "@/components/site/Loader";
 import { signInHere } from "@/lib/login";
 import PrintSave from "@/components/ui/PrintSave";
@@ -652,6 +653,8 @@ function AddStudents({ d, onAdded }: { d: D; onAdded: (msg: string) => void }) {
 
 /* ---------- Student list ---------- */
 
+const rosterSeat = (r: any) => (r.seat === "free" ? "Free" : r.seat === "self" ? "Student pays" : ["pending", "awaiting_payment"].includes(r.status) ? "Beyond free seats" : "Paid by college");
+
 function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
   const c = d.chapter;
   const [q, setQ] = useState("");
@@ -661,8 +664,21 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
   const [slips, setSlips] = useState<Slip[]>([]);
   const school = c.kind === "school";
   const list = d.members.filter((r) => r.status !== "removed");
+  const cols = useMemo<SortCol<any>[]>(
+    () => [
+      { key: "added", label: "Added", type: "number", only: "asc", get: () => 0, asc: "In the order they were added" },
+      { key: "name", label: "Student", get: (r) => r.full_name },
+      { key: "course", label: school ? "Class" : "Course", get: (r) => (school ? r.study_year : [r.course === "Other" ? r.course_other : r.course, r.study_year].filter(Boolean).join(", ")) },
+      { key: "seat", label: school ? "Contact email" : "Seat", get: (r) => (school ? r.contact_email : rosterSeat(r)) },
+      { key: "status", label: "Status", get: (r) => rowState(r, c.status).t },
+      { key: "number", label: "Member number", get: (r) => r.member_no, asc: "Member number, low to high", desc: "Member number, high to low" },
+      { key: "roll", label: "Roll number", get: (r) => r.roll_no, asc: "Roll number, low to high", desc: "Roll number, high to low" },
+    ],
+    [school, c.status],
+  );
+  const sorter = useSort("roster", cols, "added:asc");
   const noLogin = list.filter((r) => r.status === "active" && !gone(r) && r.login_id && !r.signed_in);
-  const shown = list.filter((r) => {
+  const shown = sorter.apply(list).filter((r) => {
     const s = rowState(r, c.status).t;
     const match = !q || `${r.full_name} ${r.login_id ?? r.email} ${r.contact_email ?? ""} ${r.member_no ?? ""} ${r.roll_no ?? ""}`.toLowerCase().includes(q.toLowerCase());
     const f = filter === "all" || (filter === "members" && r.status === "active") || (filter === "waiting" && ["pending", "ready", "provisioning"].includes(r.status)) || (filter === "pay" && r.status === "awaiting_payment") || (filter === "problem" && ["failed", "rejected"].includes(r.status)) || (filter === "notsigned" && r.status === "active" && !r.signed_in);
@@ -697,9 +713,9 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
   }
   function csv() {
     const rows = school
-      ? [["Name", "User ID", "Class", "Roll number", "Contact email", "Parent or guardian", "Parent mobile", "Status", "Member number"], ...list.map((r) => [r.full_name, r.login_id ?? "", r.study_year ?? "", r.roll_no ?? "", r.contact_email ?? "", r.guardian_name ?? "", r.guardian_phone ?? "", rowState(r, c.status).t, r.member_no ?? ""])]
+      ? [["Name", "User ID", "Class", "Roll number", "Contact email", "Parent or guardian", "Parent mobile", "Status", "Member number"], ...sorter.apply(list).map((r) => [r.full_name, r.login_id ?? "", r.study_year ?? "", r.roll_no ?? "", r.contact_email ?? "", r.guardian_name ?? "", r.guardian_phone ?? "", rowState(r, c.status).t, r.member_no ?? ""])]
       : [["Name", "Email", "Mobile", d.chapter.kind === "school" ? "Class" : "Course", "Year", "Branch", "Roll number", "Seat", "Status", "Member number"]];
-    if (!school) for (const r of list)
+    if (!school) for (const r of sorter.apply(list))
       rows.push([r.full_name, r.email, r.phone ?? "", r.course ?? "", r.study_year ?? "", r.branch === "Other" ? r.branch_other ?? "" : r.branch ?? "", r.roll_no ?? "", r.seat, rowState(r, c.status).t, r.member_no ?? ""]);
     const text = rows.map((r) => r.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const a = document.createElement("a");
@@ -710,7 +726,7 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
   if (list.length === 0) return <p className="text-ink2">No students on the list yet.</p>;
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-end gap-3">
         <input className="field !min-h-11 max-w-xs" placeholder={school ? "Search name, user ID or number" : "Search name, email or number"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search students" />
         <select className="field !min-h-11 w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Show">
           <option value="all">Everyone ({list.length})</option>
@@ -720,6 +736,7 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
           {!school && <option value="pay">Needs payment</option>}
           <option value="problem">Not approved or failed</option>
         </select>
+        <SortBox s={sorter} field="!min-h-11" />
         <button type="button" className="btn btn-ghost !min-h-11" onClick={csv}>
           Download list (CSV)
         </button>
@@ -735,11 +752,11 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
         <table className="w-full min-w-[760px] text-[0.93rem]">
           <thead className="bg-mist text-left">
             <tr>
-              <th className="p-3">Student</th>
-              <th className="p-3">{c.kind === "school" ? "Class" : "Course"}</th>
-              <th className="p-3">{school ? "Contact email" : "Seat"}</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Member number</th>
+              {[["name", "Student"], ["course", school ? "Class" : "Course"], ["seat", school ? "Contact email" : "Seat"], ["status", "Status"], ["number", "Member number"]].map(([k, h]) => (
+                <SortTh key={k} s={sorter} k={k} className="p-3">
+                  {h}
+                </SortTh>
+              ))}
               <th className="p-3" />
             </tr>
           </thead>
@@ -753,7 +770,7 @@ function Roster({ d, reload }: { d: D; reload: (msg?: string) => void }) {
                     <span className="text-ink2">{r.login_id ? <span className="readout">{r.login_id}</span> : r.email}</span>
                   </td>
                   <td className="p-3 text-ink2">{c.kind === "school" ? r.study_year : [r.course === "Other" ? r.course_other : r.course, r.study_year].filter(Boolean).join(", ")}</td>
-                  <td className="p-3">{school ? <span className="text-ink2">{r.contact_email ?? "None"}</span> : r.seat === "free" ? "Free" : r.seat === "self" ? "Student pays" : ["pending", "awaiting_payment"].includes(r.status) ? "Beyond free seats" : "Paid by college"}</td>
+                  <td className="p-3">{school ? <span className="text-ink2">{r.contact_email ?? "None"}</span> : rosterSeat(r)}</td>
                   <td className="p-3">
                     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${st.c}`}>{st.t}</span>
                     {(r.reason || (r.login_error && r.status !== "active") || (r.status === "active" && r.login_error)) && <span className="mt-1 block text-xs text-[#8f1a11]">{r.reason ?? r.login_error}</span>}

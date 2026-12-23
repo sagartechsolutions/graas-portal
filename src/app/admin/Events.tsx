@@ -12,9 +12,38 @@ import { ExpertReview } from "./ExpertReview";
 import { Badge, Msg, navParams, refreshSite, sb, small, type Tone } from "./shared";
 import Loader from "@/components/site/Loader";
 import EventPromo from "./EventPromo";
+import { useRefresh, chatTime } from "@/components/engage/ExpertChat";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 
 const TONE: Record<string, Tone> = { pending: "warn", awaiting_fee: "warn", approved: "good", rejected: "bad", paused: "plain", cancelled: "bad", completed: "plain", removed: "bad", draft: "plain" };
 const HOST: Record<string, string> = { graas: "GRAAS", chapter: "Chapter", expert: "Expert" };
+
+const EVENT_SORT: SortCol<any>[] = [
+  { key: "when", label: "Date", type: "date", get: (e) => e.starts_at, asc: "Date, earliest first", desc: "Date, latest first" },
+  { key: "title", label: "Event", get: (e) => e.title },
+  { key: "host", label: "Host", get: (e) => e.host?.name },
+  { key: "fee", label: "Fee", type: "number", get: (e) => Math.max(Number(e.price_public_paise ?? 0), Number(e.price_member_paise ?? 0)) },
+  { key: "registered", label: "Registered", type: "number", get: (e) => Number(e.registered ?? 0) },
+  { key: "status", label: "Status", get: (e) => EV_STATUS[e.status]?.label },
+];
+/** What an expert row is waiting for, most urgent first. */
+const urgency = (x: any) => (x.chat?.needs_reply ? 0 : x.status === "pending" ? 1 : 2);
+const EXPERT_SORT: SortCol<any>[] = [
+  { key: "todo", label: "Needs GRAAS", type: "number", only: "asc", get: urgency, asc: "Needs a reply first" },
+  { key: "message", label: "Last message", type: "date", get: (x) => x.chat?.at },
+  { key: "applied", label: "Applied", type: "date", get: (x) => x.created_at },
+  { key: "name", label: "Name", get: (x) => x.full_name },
+  { key: "status", label: "Status", get: (x) => x.status },
+  { key: "sessions", label: "Sessions", type: "number", get: (x) => Number(x.sessions ?? 0) },
+];
+const gross = (e: any) => Number(e.gross_paise ?? 0);
+const PAY_SORT: SortCol<any>[] = [
+  { key: "when", label: "Session date", type: "date", get: (e) => e.starts_at },
+  { key: "due", label: "Payout", type: "number", only: "asc", get: (e) => (e.payout ? 1 : 0), asc: "Not paid yet first" },
+  { key: "host", label: "Expert", get: (e) => e.host?.name },
+  { key: "title", label: "Session", get: (e) => e.title },
+  { key: "sales", label: "Ticket sales", type: "number", get: gross },
+];
 
 /** Events, experts and expert payouts. */
 export function Events({ session, role }: { session: Session; role: string }) {
@@ -22,7 +51,6 @@ export function Events({ session, role }: { session: Session; role: string }) {
   const [view, setView] = useState<"events" | "experts" | "payouts">(() => (navParams("events").view === "experts" ? "experts" : "events"));
   // A link from Follow-ups opens one expert application straight away.
   const [review, setReview] = useState<string | null>(() => (/^[0-9a-f-]{36}$/.test(navParams("events").open ?? "") ? navParams("events").open : null));
-  const [todo, setTodo] = useState<any>({});
   const [filter, setFilter] = useState("pending");
   const [open, setOpen] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
@@ -30,17 +58,28 @@ export function Events({ session, role }: { session: Session; role: string }) {
   const [note, setNote] = useState("");
   const [model, setModel] = useState<{ m: string; pct: string; fee: string }>({ m: "ticket_share", pct: "20", fee: "1000" });
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
+  const sortEvents = useSort("events", EVENT_SORT, "when:desc");
+  const sortExperts = useSort("experts", EXPERT_SORT, "todo:asc");
+  const sortPay = useSort("payouts", PAY_SORT, "when:desc");
   const isEvents = role === "super_admin" || role === "event_manager";
   const isFinance = role === "super_admin" || role === "finance";
   const load = useCallback(async () => {
-    const { data } = await sb().rpc("staff_events");
-    setD(data ?? { events: [], experts: [] });
-    const t = await sb().rpc("staff_todo");
-    setTodo(t.data ?? {});
+    const { data, error } = await sb().rpc("staff_events");
+    // A refresh that fails leaves the list as it was.
+    setD((old: any) => (error && old ? old : (data ?? { events: [], experts: [] })));
   }, []);
   useEffect(() => {
-    load();
+    Promise.resolve().then(load);
   }, [load]);
+  // New messages from experts show up while this page is open.
+  useRefresh(load, 60000);
+  // The open conversation is part of the address: a refresh stays on it, and the Back button returns to the list.
+  const show = useCallback((id: string | null) => {
+    window.history.pushState(null, "", `/admin?tab=events&view=experts${id ? `&open=${id}` : ""}`);
+    setView("experts");
+    setReview(id);
+    window.scrollTo({ top: 0 });
+  }, []);
   const events: any[] = useMemo(() => d?.events ?? [], [d]);
   const shown = events.filter((e) => filter === "all" || e.status === filter);
   const paid = (e: any) => e.host_type === "expert" && (e.price_member_paise > 0 || e.price_public_paise > 0 || e.money?.model === "listing_fee");
@@ -80,8 +119,9 @@ export function Events({ session, role }: { session: Session; role: string }) {
         }}
       />
     );
-  if (review) return <ExpertReview id={review} onBack={() => { setReview(null); load(); }} onChanged={load} />;
+  if (review) return <ExpertReview id={review} onBack={() => { show(null); load(); }} onChanged={load} />;
   const pendingExperts = (d?.experts ?? []).filter((x: any) => x.status === "pending").length;
+  const replies = (d?.experts ?? []).filter((x: any) => x.chat?.needs_reply).length;
   const share = events.filter((e) => e.host_type === "expert" && e.money?.model === "ticket_share" && ["approved", "completed", "paused"].includes(e.status));
   return (
     <div className="grid gap-5">
@@ -90,7 +130,7 @@ export function Events({ session, role }: { session: Session; role: string }) {
           {(
             [
               ["events", `Events (${events.length})`],
-              ["experts", `Experts${pendingExperts ? ` · ${pendingExperts} new` : ""}`],
+              ["experts", `Experts${replies ? ` · ${replies} to answer` : pendingExperts ? ` · ${pendingExperts} new` : ""}`],
               ["payouts", "Expert payouts"],
             ] as const
           ).map(([k, l]) => (
@@ -120,6 +160,7 @@ export function Events({ session, role }: { session: Session; role: string }) {
               );
             })}
           </div>
+          {shown.length > 1 && <SortBox s={sortEvents} className="justify-self-start" />}
           {shown.length === 0 ? (
             <p className="plate p-6 text-ink2">Nothing here.</p>
           ) : (
@@ -127,17 +168,16 @@ export function Events({ session, role }: { session: Session; role: string }) {
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="border-b border-line text-ink2">
                   <tr>
-                    <th className="p-3">Event</th>
-                    <th className="p-3">Host</th>
-                    <th className="p-3">When</th>
-                    <th className="p-3">Fee</th>
-                    <th className="p-3">Registered</th>
-                    <th className="p-3">Status</th>
+                    {[["title", "Event"], ["host", "Host"], ["when", "When"], ["fee", "Fee"], ["registered", "Registered"], ["status", "Status"]].map(([k, h]) => (
+                      <SortTh key={k} s={sortEvents} k={k} className="p-3">
+                        {h}
+                      </SortTh>
+                    ))}
                     <th className="p-3" />
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((e) => (
+                  {sortEvents.apply(shown).map((e) => (
                     <tr key={e.id} className="border-b border-line last:border-0">
                       <td className="p-3">
                         <p className="font-semibold">{e.title}</p>
@@ -179,14 +219,18 @@ export function Events({ session, role }: { session: Session; role: string }) {
           <p className="plate p-6 text-ink2">No expert applications yet. Experts apply at graas.org.in/studio.</p>
         ) : (
           <div className="grid gap-3">
-            <p className="text-ink2">Open an application to see the full profile, ask the applicant questions, tick your checks and then decide.</p>
-            {(d.experts as any[]).map((x) => (
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="max-w-3xl text-ink2">Open an application to see the full profile, read and answer the messages, tick your checks and then decide.</p>
+              {d.experts.length > 1 && <SortBox s={sortExperts} />}
+            </div>
+            {sortExperts.apply(d.experts as any[]).map((x) => (
               <div key={x.user_id} className="plate grid gap-2 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-lg font-semibold">
                       {x.full_name} <Badge tone={x.status === "approved" ? "good" : x.status === "pending" ? "warn" : "plain"}>{x.status}</Badge>{" "}
-                      {todo.expert_waiting?.[x.user_id] ? <Badge tone="ink">New message</Badge> : (todo.expert_asked ?? []).includes(x.user_id) && x.status === "pending" ? <Badge>Waiting for their answer</Badge> : null}
+                      {x.chat?.needs_reply && <Badge tone="ink">{x.chat.unread ? "New message" : "Reply needed"}</Badge>}
+                      {x.chat?.staff && x.status === "pending" && <Badge>Waiting for their answer</Badge>}
                     </p>
                     <p className="text-ink2">{[x.headline, x.organisation, x.designation].filter(Boolean).join(" · ")}</p>
                     <p className="text-sm text-ink2">
@@ -202,12 +246,18 @@ export function Events({ session, role }: { session: Session; role: string }) {
                     </p>
                   </div>
                   {isEvents && (
-                    <button type="button" className={`btn ${x.status === "pending" ? "btn-go" : "btn-quiet"} !min-h-10 !py-2`} onClick={() => { setReview(x.user_id); window.scrollTo({ top: 0 }); }}>
-                      {x.status === "pending" ? "Review and chat" : "Open"}
+                    <button type="button" className={`btn ${x.chat?.needs_reply || x.status === "pending" ? "btn-go" : "btn-quiet"} !min-h-10 !py-2`} onClick={() => show(x.user_id)}>
+                      {x.chat?.needs_reply ? "Read and answer" : x.status === "pending" ? "Review and chat" : "Open"}
                     </button>
                   )}
                 </div>
-                {x.bio && <p className="whitespace-pre-line text-sm">{x.bio}</p>}
+                {x.chat?.text && (
+                  <p className="rounded-xl bg-mist px-4 py-2.5 text-[0.95rem]">
+                    <span className="block text-xs text-ink2">{x.chat.staff ? "GRAAS wrote" : "They wrote"}, {chatTime(x.chat.at)}</span>
+                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{x.chat.text}</span>
+                  </p>
+                )}
+                {x.bio && <p className="line-clamp-4 whitespace-pre-line text-sm">{x.bio}</p>}
                 {(x.expertise ?? []).length > 0 && <p className="text-sm text-ink2">Topics: {x.expertise.join(", ")}</p>}
               </div>
             ))}
@@ -219,7 +269,8 @@ export function Events({ session, role }: { session: Session; role: string }) {
           {share.length === 0 ? (
             <p className="plate p-6 text-ink2">No ticket-share sessions yet.</p>
           ) : (
-            share.map((e) => <PayoutRow key={e.id} e={e} canPay={isFinance} onPay={payout} />)
+            <>{share.length > 1 && <SortBox s={sortPay} />}
+            {sortPay.apply(share).map((e) => <PayoutRow key={e.id} e={e} canPay={isFinance} onPay={payout} />)}</>
           )}
         </div>
       )}

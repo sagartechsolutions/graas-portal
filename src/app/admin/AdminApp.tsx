@@ -32,6 +32,8 @@ import { Demo } from "./Demo";
 import { Quizzes } from "./Quizzes";
 import { MyInvites, Rewards } from "./Rewards";
 import Loader from "@/components/site/Loader";
+import { useRefresh } from "@/components/engage/ExpertChat";
+import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 
 type PlanRow = {
   id: string;
@@ -121,6 +123,19 @@ function SignIn() {
   );
 }
 
+const LEAD_SORT: SortCol<Lead>[] = [
+  { key: "date", label: "Date", type: "date", get: (r) => r.created_at, asc: "Oldest first", desc: "Newest first" },
+  { key: "serial", label: "Number", type: "number", get: (r) => r.serial },
+  { key: "name", label: "Name", get: (r) => r.full_name },
+  { key: "kind", label: "Type", get: (r) => kindLabel(r.kind) },
+  { key: "phone", label: "Mobile", get: (r) => r.phone, asc: "Mobile, low to high", desc: "Mobile, high to low" },
+  { key: "email", label: "Email", get: (r) => r.email },
+  { key: "organisation", label: "College or company", get: (r) => r.organisation },
+  { key: "city", label: "City", get: (r) => r.city },
+  { key: "interests", label: "Interested in", get: (r) => r.interests.join(", ") },
+  { key: "status", label: "Status", type: "number", first: "asc", get: (r) => STATUSES.indexOf(r.status), asc: "Status, new first", desc: "Status, closed first" },
+];
+
 function Leads({ canEdit }: { canEdit: boolean }) {
   const [rows, setRows] = useState<Lead[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -129,6 +144,7 @@ function Leads({ canEdit }: { canEdit: boolean }) {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [one, setOne] = useState<Target | null>(null);
+  const sorter = useSort("leads", LEAD_SORT, "date:desc");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -144,12 +160,14 @@ function Leads({ canEdit }: { canEdit: boolean }) {
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return rows.filter(
-      (r) =>
-        (!kind || r.kind === kind) &&
-        (!s || [r.full_name, r.phone, r.email, r.organisation, r.city, r.my_code].some((v) => v?.toLowerCase().includes(s))),
+    return sorter.apply(
+      rows.filter(
+        (r) =>
+          (!kind || r.kind === kind) &&
+          (!s || [r.full_name, r.phone, r.email, r.organisation, r.city, r.my_code].some((v) => v?.toLowerCase().includes(s))),
+      ),
     );
-  }, [rows, q, kind]);
+  }, [rows, q, kind, sorter]);
 
   async function setStatus(id: string, status: string) {
     const { error } = await sb().from("leads").update({ status }).eq("id", id);
@@ -187,6 +205,7 @@ function Leads({ canEdit }: { canEdit: boolean }) {
             <option value="other">Messages</option>
           </select>
         </label>
+        <SortBox s={sorter} />
         <button type="button" className="btn btn-quiet !min-h-10 !py-2" onClick={exportCsv} disabled={!shown.length}>
           Download CSV
         </button>
@@ -199,14 +218,15 @@ function Leads({ canEdit }: { canEdit: boolean }) {
       </div>
       {err && <p role="alert" className="mt-3 font-semibold text-[#8f1a11]">{err}</p>}
       <div className="plate-soft mt-5 overflow-x-auto">
-        <table className="w-full min-w-[980px] text-left text-sm">
+        <table className="w-full min-w-[1180px] text-left text-sm">
           <thead className="border-b border-line bg-paper text-ink2">
             <tr>
-              {["No.", "Date", "Name", "Type", "Mobile", "Email", "College or company", "City", "Interested in", "Status", ""].map((h) => (
-                <th key={h} className="px-3 py-2.5 font-semibold">
+              {[["serial", "No."], ["date", "Date"], ["name", "Name"], ["kind", "Type"], ["phone", "Mobile"], ["email", "Email"], ["organisation", "College or company"], ["city", "City"], ["interests", "Interested in"], ["status", "Status"]].map(([k, h]) => (
+                <SortTh key={k} s={sorter} k={k} className="px-3 py-2.5">
                   {h}
-                </th>
+                </SortTh>
               ))}
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -229,7 +249,7 @@ function Leads({ canEdit }: { canEdit: boolean }) {
                 <td className="px-3 py-2.5">{r.city}</td>
                 <td className="px-3 py-2.5">{r.interests.join(", ")}</td>
                 <td className="px-3 py-2.5">
-                  <select className="field !min-h-9 !py-1" value={r.status} disabled={!canEdit} onChange={(e) => setStatus(r.id, e.target.value)} aria-label={`Status for ${r.full_name}`}>
+                  <select className="field !min-h-9 min-w-32 !py-1" value={r.status} disabled={!canEdit} onChange={(e) => setStatus(r.id, e.target.value)} aria-label={`Status for ${r.full_name}`}>
                     {STATUSES.map((s) => (
                       <option key={s}>{s}</option>
                     ))}
@@ -642,23 +662,36 @@ export default function AdminApp() {
     const { data } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
-  // Small counts beside the menu: what is waiting for a person at GRAAS.
-  useEffect(() => {
+  // Small counts beside the menu: what is waiting for a person at GRAAS. Every two minutes, and on every move.
+  const count = useCallback(() => {
     if (!role) return;
     sb().rpc("staff_todo").then(({ data }) => {
-      if (data) setTodo((x) => ({ ...x, events: Math.max(data.events ?? 0, data.expert_replies ?? 0), rewards: data.rewards ?? 0, chapters: data.chapters ?? 0, corrections: data.changes ?? 0 }));
+      if (data) setTodo((x) => ({ ...x, events: data.events ?? 0, rewards: data.rewards ?? 0, chapters: data.chapters ?? 0, corrections: data.changes ?? 0 }));
     });
     sb().rpc("staff_followup_todo").then(({ data, error }) => !error && typeof data === "number" && setTodo((x) => ({ ...x, followups: data })));
-  }, [role, navKey]);
+  }, [role]);
   useEffect(() => {
-    if (!session) return setRole(undefined);
-    sb()
-      .from("staff_members")
-      .select("role,is_active")
-      .eq("user_id", session.user.id)
-      .maybeSingle()
-      .then(({ data }) => setRole(data?.is_active ? data.role : null));
-  }, [session]);
+    count();
+  }, [count, navKey]);
+  useRefresh(count, 120000);
+  // The role is read once for each person who signs in, not each time the browser renews the sign-in. A connection
+  // that fails for a moment is tried again: it must not show "No staff access" and throw away open work.
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (!uid) return setRole(undefined);
+    let live = true, t = 0;
+    const read = async () => {
+      const { data, error } = await sb().from("staff_members").select("role,is_active").eq("user_id", uid).maybeSingle();
+      if (!live) return;
+      if (error) t = window.setTimeout(read, 3000);
+      else setRole(data?.is_active ? data.role : null);
+    };
+    read();
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [uid]);
 
   if (session === undefined) return <Loader label="Opening GRAAS admin" />;
   if (!session) return <SignIn />;
