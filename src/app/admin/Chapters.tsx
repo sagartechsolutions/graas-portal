@@ -189,6 +189,7 @@ function Chapter({ c, onBack, onChanged }: { c: any; onBack: () => void; onChang
             ["Sent to GRAAS", c.submitted_at ? shortDate(c.submitted_at) : "—"],
             ["Approved", c.approved_at ? shortDate(c.approved_at) : "—"],
             ["Valid until", c.valid_until ? shortDate(c.valid_until) : "—"],
+            ...(c.earlier_code ? [["Earlier number (still opens this record)", c.earlier_code]] : []),
             ["Free seats", c.kind === "school" ? "Every student" : free ? `${free.used} of ${free.seats} used, ${free.left} left${free.waiting ? `, ${free.waiting} waiting for approval` : ""}${c.approved_at && free.next_on ? `. New ones on ${shortDate(free.next_on)}, after renewal` : ""}` : "Counting"],
             ["Students", `${rows.length} on the list, ${rows.filter((r) => rowBadge(r)[0] === "Member").length} members`],
           ].map(([k, v]) => (
@@ -442,10 +443,11 @@ export function Chapters() {
     [counts],
   );
   const sorter = useSort("chapters", cols, "opened:desc");
-  const [tab, setTab] = useState("submitted");
+  const [tab, setTab] = useState(navParams("chapters").status ?? "submitted");
   const [open, setOpen] = useState<any | null>(null);
   const [want] = useState(() => (/^[0-9a-f-]{36}$/.test(navParams("chapters").open ?? "") ? navParams("chapters").open : null));
   const [q, setQ] = useState("");
+  const [kind, setKind] = useState(navParams("chapters").kind ?? "");
   const [adding, setAdding] = useState(false);
   const [addedMsg, setAddedMsg] = useState("");
   const load = useCallback(async () => {
@@ -489,7 +491,7 @@ export function Chapters() {
   ];
   const shown = list.filter((c) => {
     const inTab = tab === "removed" ? !!c.removed_at : c.removed_at ? false : tab === "students" ? c.status === "approved" && (counts[c.id]?.waiting ?? 0) > 0 : tab === "certificate" ? certToDo(c) : c.status === tab;
-    return inTab && (!q || `${c.institution} ${c.code ?? ""} ${c.city ?? ""} ${c.head_name ?? ""}`.toLowerCase().includes(q.toLowerCase()));
+    return inTab && (!kind || c.kind === kind) && (!q || `${c.institution} ${c.code ?? ""} ${c.earlier_code ?? ""} ${c.city ?? ""} ${c.head_name ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   });
   return (
     <div className="grid gap-5">
@@ -508,6 +510,14 @@ export function Chapters() {
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <input className="field !min-h-10 max-w-sm" placeholder="Search institution, number, city or coordinator" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className={lbl}>
+          Type
+          <select className="field !min-h-10" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">All chapters</option>
+            <option value="college">College chapters</option>
+            <option value="school">School chapters</option>
+          </select>
+        </label>
         <SortBox s={sorter} />
         <button type="button" className="btn btn-go !min-h-10 !py-2 ml-auto" onClick={() => setAdding(true)}>
           Open a chapter

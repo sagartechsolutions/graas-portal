@@ -6,7 +6,7 @@ import { LogoMark } from "@/components/site/Logo";
 import { browserClient } from "@/lib/browser";
 import { shortDate } from "@/lib/money";
 
-type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null; lab?: { no: string; on: string } | null };
+type Result = { found: boolean; limited?: boolean; masked?: boolean; kind?: "member" | "chapter"; member_no?: string; earlier_no?: string | null; name?: string; plan?: string; organisation?: string | null; chapter?: string | null; members?: number; state?: string; member_since?: string; valid_until?: string | null; lab?: { no: string; on: string } | null };
 type Cert = { found: boolean; limited?: boolean; kind?: "award" | "quiz" | "skill" | "event" | "coordinator" | "lab"; state?: string; until?: string | null; no?: string; title?: string; detail?: string; on?: string; valid?: boolean; name?: string };
 const CERT: Record<string, string> = { award: "GRAAS award", quiz: "GRAAS quiz certificate", event: "GRAAS event certificate", skill: "GRAAS Skill Series certificate", coordinator: "GRAAS chapter coordinator", lab: "GRAAS Robo Lab certificate" };
 /** A coordinator's certificate holds while the person is in office and the chapter is active. */
@@ -60,7 +60,7 @@ export default function VerifyApp() {
             check(no);
           }}
         >
-          <input className="field readout min-w-0 flex-1 uppercase" placeholder="GRAAS-STU-26-00001" value={no} onChange={(e) => setNo(e.target.value)} aria-label="Member, chapter or certificate number" />
+          <input className="field readout min-w-0 flex-1 uppercase" placeholder="GRAAS-STU-00000" value={no} onChange={(e) => setNo(e.target.value)} aria-label="Member, chapter or certificate number" />
           <button className="btn btn-primary" disabled={busy}>
             {busy ? "Checking…" : "Check"}
           </button>
@@ -115,6 +115,7 @@ export default function VerifyApp() {
                 <div>
                   <dt className="text-sm text-ink2">{res.kind === "chapter" ? "Chapter number" : "Member number"}</dt>
                   <dd className="readout font-medium">{res.member_no}</dd>
+                  {res.earlier_no && <dd className="text-sm text-ink2">Earlier number <span className="readout">{res.earlier_no}</span></dd>}
                 </div>
                 <div>
                   <dt className="text-sm text-ink2">Membership</dt>

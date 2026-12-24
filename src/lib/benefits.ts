@@ -36,7 +36,7 @@ export const MEMBER_TYPES: MemberType[] = [
     icon: "school",
     bar: 8,
     tone: "#d4d6da",
-    series: "SCH",
+    series: "STU",
     groups: [
       { title: "Learn the basics, properly", icon: "learn", items: ["Free live sessions and workshops made for school students: sensors, motors, simple circuits and first programs", "GRAAS Robo Lab: build your own robot and play five series, in English, Marathi or Hindi", "Talks by engineers and industry leaders who build things for a living", "Step-by-step learning paths, from a blinking light to a moving robot"] },
       { title: "Build and compete", icon: "trophy", items: ["Robotics club activity in school, run by a teacher coordinator", "Quizzes with a certificate for everyone who takes part", "Workshops and inter-school robot challenges", "Show a project at GRAAS events and get feedback from engineers"] },
@@ -106,7 +106,7 @@ export const MEMBER_TYPES: MemberType[] = [
     icon: "college",
     bar: 20,
     tone: "#5a616b",
-    series: "INS",
+    series: "ORG",
     groups: [
       { title: "A recognised partner", icon: "shield", items: ["A verified institution profile", "An institution membership certificate", "GRAAS awards for institutions, and points for members you bring", "A place in the GRAAS institution list"] },
       { title: "Chapters in every branch", icon: "grid", items: ["Run GRAAS chapters department by department, each with a faculty coordinator", "Bring a whole batch in at once from an Excel sheet", "Chapter workspace and activity reports"] },
@@ -128,7 +128,7 @@ export const MEMBER_TYPES: MemberType[] = [
     icon: "factory",
     bar: 24,
     tone: "#000e21",
-    series: "IND",
+    series: "ORG",
     groups: [
       { title: "Hire people who have built", icon: "briefcase", items: ["Post jobs, internships, projects, problem statements and challenges", "See applicants' profiles, resumes and verified certificates", "GRAAS suggests your top 5 matching members for every post"] },
       { title: "Solve real problems", icon: "build", items: ["Publish automation challenges for student teams", "Confidentiality agreed before any detail is shared", "Prototypes and demonstrations from shortlisted teams"] },

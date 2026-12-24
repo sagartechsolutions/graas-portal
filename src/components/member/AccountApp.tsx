@@ -1395,6 +1395,13 @@ function Certificates({ a, org, state, go, lab, skill, pro, level, first }: { a:
   const cur = items.find((x) => x.id === doc)!;
   return (
     <div className="grid gap-6">
+      {m?.earlier_no && (
+        <div className="print:hidden">
+          <Notice tone="good">
+            Your member number is now <span className="readout whitespace-nowrap">{m.member_no}</span>. Certificates and ID cards with your earlier number, <span className="readout whitespace-nowrap">{m.earlier_no}</span>, stay valid until the validity date printed on them.
+          </Notice>
+        </div>
+      )}
       <div className="grid gap-3 print:hidden sm:grid-cols-2 xl:grid-cols-4">
         <button type="button" onClick={() => go("events")} className="card card-lift flex items-start gap-3 p-4 text-left xl:order-last">
           <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-mist text-xs font-bold" aria-hidden="true">

@@ -4,6 +4,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { STATUS_LABEL } from "@/lib/money";
+import { numberText } from "@/lib/numbers";
 import { sb } from "./shared";
 import { BarList, CountUp, Delta, Funnel, Ring, SERIES, SegmentedBar, Sparkline, TrendChart, num, pct, rupees, rupeesShort, type Point, type Row } from "./viz";
 import Loader from "@/components/site/Loader";
@@ -25,12 +26,11 @@ const PERIODS: { days: number; label: string; since: string; before: string }[] 
   { days: 0, label: "All time", since: "since the start", before: "" },
 ];
 
-// Colour follows the member type, whatever is filtered or how many there are.
-const TYPES: { key: string; label: string; color: string; aud: string }[] = [
-  { key: "student", label: "Students", color: SERIES.blue, aud: "student" },
-  { key: "professional", label: "Professionals", color: SERIES.green, aud: "professional" },
-  { key: "institution", label: "Institutions", color: SERIES.violet, aud: "institution" },
-  { key: "industry", label: "Industry", color: SERIES.yellow, aud: "industry" },
+// Colour follows the category, whatever is filtered or how many there are.
+const TYPES: { key: string; label: string; color: string; from: string[] }[] = [
+  { key: "student", label: "Students", color: SERIES.blue, from: ["student"] },
+  { key: "professional", label: "Professionals", color: SERIES.green, from: ["professional"] },
+  { key: "organisation", label: "Organisations", color: SERIES.violet, from: ["institution", "industry"] },
 ];
 
 const METRICS: { key: string; label: string; field: string; kind: "bar" | "line"; money?: boolean; note: string }[] = [
@@ -239,7 +239,18 @@ export function Dashboard({ go, can, role }: { go: Go; can: (tab: string) => boo
   const t = x?.totals ?? {};
   const prev = x?.previous ?? null;
   const byType = x?.by_type ?? d?.by_audience ?? {};
-  const activeNow = TYPES.reduce((s, ty) => s + Number(byType[ty.key] ?? 0), 0);
+  const typeCount = (ty: (typeof TYPES)[number]) => ty.from.reduce((s, k) => s + Number(byType[k] ?? 0), 0);
+  const activeNow = TYPES.reduce((s, ty) => s + typeCount(ty), 0);
+  /* The office view of the four number categories: what each is made of, and the latest number given. */
+  const cat = x?.categories ?? null;
+  const inside: { label: string; code: string; parts: { l: string; n: number; go?: () => void }[] }[] = cat
+    ? [
+        { label: "Students", code: "STU", parts: [{ l: "College", n: cat.students?.college ?? 0, go: open("members", { status: "active", aud: "college" }) }, { l: "School", n: cat.students?.school ?? 0, go: open("members", { status: "active", aud: "school" }) }] },
+        { label: "Professionals", code: "PRO", parts: [{ l: "All", n: cat.professionals?.active ?? 0, go: open("members", { status: "active", aud: "professional" }) }] },
+        { label: "Organisations", code: "ORG", parts: [{ l: "Institutions", n: cat.organisations?.institutions ?? 0, go: open("members", { status: "active", aud: "institution" }) }, { l: "Industries", n: cat.organisations?.industries ?? 0, go: open("members", { status: "active", aud: "industry" }) }] },
+        { label: "Chapters", code: "CHAP", parts: [{ l: "College", n: cat.chapters?.college ?? 0, go: open("chapters", { status: "approved", kind: "college" }) }, { l: "School", n: cat.chapters?.school ?? 0, go: open("chapters", { status: "approved", kind: "school" }) }] },
+      ]
+    : [];
   const m = METRICS.find((q) => q.key === metric) ?? METRICS[0];
   const metricTotal = m.kind === "line" ? Number(series.at(-1)?.[m.field] ?? 0) : Number(t[m.field] ?? 0);
   const g = d?.gateway ?? {};
@@ -393,7 +404,29 @@ export function Dashboard({ go, can, role }: { go: Go; can: (tab: string) => boo
       {/* Who our members are */}
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <Card title="Members by type" sub={`${num(activeNow)} active now. Click a type to see them.`} busy={busy}>
-          <SegmentedBar name="Active members by type" parts={TYPES.map((ty) => ({ key: ty.key, label: ty.label, value: Number(byType[ty.key] ?? 0), color: ty.color, onPick: open("members", { status: "active", aud: ty.aud }) }))} />
+          <SegmentedBar name="Active members by type" parts={TYPES.map((ty) => ({ key: ty.key, label: ty.label, value: typeCount(ty), color: ty.color, onPick: open("members", { status: "active", aud: ty.key }) }))} />
+          {inside.length > 0 && (
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="text-sm font-semibold">Inside each category</p>
+              <ul className="mt-2 grid gap-2.5 text-[0.92rem]">
+                {inside.map((c) => (
+                  <li key={c.code} className="grid gap-1">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="font-medium">{c.label}</span>
+                      <span className="text-xs text-ink2">{cat.last?.[c.code] ? <>latest <span className="readout">{numberText(c.code, cat.last[c.code])}</span></> : "no number given yet"}</span>
+                    </span>
+                    <span className="flex flex-wrap gap-1.5">
+                      {c.parts.map((p) => (
+                        <button key={p.l} type="button" disabled={!p.go} onClick={p.go} className={`rounded-full border border-line px-2.5 py-0.5 text-sm ${p.go ? "hover:border-ink" : "cursor-default"}`}>
+                          {p.l} <b className="font-semibold tabular-nums">{num(p.n)}</b>
+                        </button>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
         <Card title="Membership status" sub="Every membership, by where it stands" busy={busy} action={<SeeAll onClick={open("members")} />}>
           <BarList rows={statusRows} empty="No memberships yet." />

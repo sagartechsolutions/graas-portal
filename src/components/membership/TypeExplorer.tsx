@@ -134,7 +134,7 @@ export default function TypeExplorer({ types, plans, terms, freeSeats, seatFee }
               <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-end justify-between gap-3 text-white">
                 <div>
                   <p className="text-sm text-white/75">{t.key === "chapter" ? "Chapter number" : "Member number"}</p>
-                  <p className="readout text-lg font-medium tracking-wide">GRAAS-{t.series}-26-{t.key === "chapter" ? "0001" : "00001"}</p>
+                  <p className="readout text-lg font-medium tracking-wide">GRAAS-{t.series}-{t.key === "chapter" ? "0000" : "00000"}</p>
                 </div>
                 <IconTile name={t.icon} tone="green" />
               </div>

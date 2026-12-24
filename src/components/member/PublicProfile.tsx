@@ -100,7 +100,7 @@ export default function PublicProfile({ no }: { no: string }) {
         </div>
       </section>
     );
-  const url = typeof window === "undefined" ? `https://graas.org.in/m/${no}` : window.location.href.split("?")[0];
+  const url = typeof window === "undefined" ? `https://graas.org.in/m/${no}` : `${window.location.origin}/m/${r.member_no ?? no}`;
   if (!r.found)
     return (
       <section className="bg-mist">
@@ -156,6 +156,7 @@ export default function PublicProfile({ no }: { no: string }) {
                 <div>
                   <dt className="text-xs text-white/60">{chapter ? "Chapter number" : "Member number"}</dt>
                   <dd className="readout mt-0.5 font-medium">{r.member_no}</dd>
+                  {r.earlier_no && <dd className="mt-0.5 text-xs text-white/70">Earlier number <span className="readout">{r.earlier_no}</span></dd>}
                 </div>
                 <div>
                   <dt className="text-xs text-white/60">{chapter ? "Type" : "Membership"}</dt>

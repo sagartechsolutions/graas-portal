@@ -9,8 +9,10 @@ import { AddMember } from "./Manage";
 import { FULL_RECORD_ROLES, MembershipPanel, UserRecord } from "./Record";
 import Loader from "@/components/site/Loader";
 import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
+import { categoryOf, inType } from "@/lib/numbers";
+import { TypeSelect } from "./TypeSelect";
 
-type Row = { id: string; user_id: string; status: string; member_no: string | null; organisation: string | null; applied_at: string; approved_at: string | null; activated_at: string | null; starts_on: string | null; ends_on: string | null; is_complimentary: boolean; staff_note: string | null; decision_reason: string | null; profile: any; plan: any };
+type Row = { id: string; user_id: string; status: string; member_no: string | null; earlier_no?: string | null; organisation: string | null; applied_at: string; approved_at: string | null; activated_at: string | null; starts_on: string | null; ends_on: string | null; is_complimentary: boolean; staff_note: string | null; decision_reason: string | null; profile: any; plan: any };
 
 const FILTERS = [
   ["all", "All"],
@@ -158,9 +160,10 @@ export function Members({ role }: { role: string }) {
   );
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const found = rows.filter((r) => match(r, filter) && (!aud || (aud === "school" ? r.plan?.code === "school-student" : r.plan?.audience === aud)) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.login_id, r.profile?.contact_email, r.profile?.phone, r.member_no, r.organisation, r.profile?.city, r.profile?.state, r.profile?.country].some((v) => String(v ?? "").toLowerCase().includes(s))));
+    const found = rows.filter((r) => match(r, filter) && inType(r.plan, aud) && (!course || r.profile?.course === course) && (!branch || r.profile?.branch === branch) && (!year || r.profile?.study_year === year) && (!gender || r.profile?.gender === gender) && (!s || [r.profile?.full_name, r.profile?.email, r.profile?.login_id, r.profile?.contact_email, r.profile?.phone, r.member_no, r.earlier_no, r.organisation, r.profile?.city, r.profile?.state, r.profile?.country].some((v) => String(v ?? "").toLowerCase().includes(s))));
     return sorter.apply(found);
   }, [rows, filter, aud, course, branch, year, gender, q, match, sorter]);
+  const inStatus = useMemo(() => rows.filter((r) => match(r, filter)).map((r) => r.plan), [rows, match, filter]);
   const values = (k: string) => [...new Set(rows.map((r) => r.profile?.[k]).filter(Boolean))].sort() as string[];
   const tally = (k: string) => {
     const m = new Map<string, number>();
@@ -213,17 +216,7 @@ export function Members({ role }: { role: string }) {
           Search
           <input className="field !min-h-10" placeholder="Name, email, mobile, member number, college or city" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <label className={lbl}>
-          Type
-          <select className="field !min-h-10" value={aud} onChange={(e) => setAud(e.target.value)}>
-            <option value="">All types</option>
-            <option value="student">Students (school and college)</option>
-            <option value="professional">Professional</option>
-            <option value="institution">Institution</option>
-            <option value="industry">Industry</option>
-            <option value="school">School students only</option>
-          </select>
-        </label>
+        <TypeSelect value={aud} onChange={setAud} plans={inStatus} />
         {[
           ["Course", course, setCourse, "course"],
           ["Branch", branch, setBranch, "branch"],
@@ -246,8 +239,8 @@ export function Members({ role }: { role: string }) {
           className="btn btn-quiet !min-h-10 !py-2"
           onClick={() =>
             downloadCsv("graas-members", [
-              ["Member number", "Name", "Email or user ID", "Mobile", "Plan", "Status", "Gender", "Organisation", "Designation", "Course", "Branch", "Year of study", "Date of birth", "Parent or guardian", "Guardian mobile", "City", "State", "Applied", "Active from", "Valid until"],
-              ...shown.map((r) => [r.member_no, r.profile?.full_name, r.profile?.login_id ?? r.profile?.email, r.profile?.phone, r.plan?.name, STATUS_LABEL[effectiveStatus(r, today)], r.profile?.gender, r.profile?.organisation ?? r.organisation, r.profile?.designation, r.profile?.course, r.profile?.branch, r.profile?.study_year, r.profile?.dob, r.profile?.guardian_name, r.profile?.guardian_phone, r.profile?.city, r.profile?.state, shortDate(r.applied_at), shortDate(r.starts_on), shortDate(r.ends_on)]),
+              ["Member number", "Earlier number", "Category", "Part", "Name", "Email or user ID", "Mobile", "Plan", "Status", "Gender", "Organisation", "Designation", "Course", "Branch", "Year of study", "Date of birth", "Parent or guardian", "Guardian mobile", "City", "State", "Applied", "Active from", "Valid until"],
+              ...shown.map((r) => [r.member_no, r.earlier_no, ...categoryOf(r.plan), r.profile?.full_name, r.profile?.login_id ?? r.profile?.email, r.profile?.phone, r.plan?.name, STATUS_LABEL[effectiveStatus(r, today)], r.profile?.gender, r.profile?.organisation ?? r.organisation, r.profile?.designation, r.profile?.course, r.profile?.branch, r.profile?.study_year, r.profile?.dob, r.profile?.guardian_name, r.profile?.guardian_phone, r.profile?.city, r.profile?.state, shortDate(r.applied_at), shortDate(r.starts_on), shortDate(r.ends_on)]),
             ])
           }
         >

@@ -1271,7 +1271,7 @@ export default function ChapterApp() {
                     </button>
                   ))}
                 </div>
-                {c.code && c.status === "approved" && <ChapterPage code={c.code} />}
+                {c.code && c.status === "approved" && <ChapterPage code={c.code} earlier={c.earlier_code} />}
                 {d.orders.length > 0 && (
                   <div className="card p-6">
                     <h3 className="h-card">Chapter payments</h3>
@@ -1382,7 +1382,7 @@ function ChapterReceipts({ orders }: { orders: any[] }) {
 
 /** Competitions, workshops, lectures, meetups and visits the chapter announces (GRAAS approves each one). */
 /* The chapter's public GRAAS page (the same page its certificate QR opens), to share with students and the college. */
-function ChapterPage({ code }: { code: string }) {
+function ChapterPage({ code, earlier }: { code: string; earlier?: string | null }) {
   const [copied, setCopied] = useState(false);
   const url = `https://graas.org.in/m/${code}`;
   return (
@@ -1392,6 +1392,11 @@ function ChapterPage({ code }: { code: string }) {
         <h3 className="h-card">Your chapter&apos;s GRAAS page</h3>
         <p className="mt-1 text-sm text-ink2">Shows that the chapter is approved and active, how many members it has, and its events. Put the QR on notice boards and posters, or share the link in student groups.</p>
         <p className="readout mt-2 break-all text-sm font-medium">graas.org.in/m/{code}</p>
+        {earlier && (
+          <p className="mt-2 text-sm text-ink2">
+            The chapter number is now <span className="readout whitespace-nowrap">{code}</span>. Certificates with the earlier number, <span className="readout whitespace-nowrap">{earlier}</span>, stay valid until the validity date printed on them.
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <button

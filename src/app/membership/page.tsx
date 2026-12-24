@@ -17,21 +17,12 @@ import Icon from "@/components/ui/Icon";
 import Reveal from "@/components/ui/Reveal";
 import { MEMBER_TYPES } from "@/lib/benefits";
 import { getChapterSettings, getPlans, getTerms } from "@/lib/data";
+import { NUMBER_KINDS } from "@/lib/numbers";
 
 export const metadata: Metadata = {
   title: "Membership and plans",
   description: "Every GRAAS membership in detail: school students (free), students, professionals, institutions, industry and college chapters. Benefits, fees, savings and how to join.",
 };
-
-const SERIES = [
-  { code: "SCH", who: "School student", eg: "GRAAS-SCH-26-00001" },
-  { code: "STU", who: "College student", eg: "GRAAS-STU-26-00001" },
-  { code: "PRO", who: "Professional", eg: "GRAAS-PRO-26-00001" },
-  { code: "INS", who: "Institution", eg: "GRAAS-INS-26-00001" },
-  { code: "IND", who: "Industry", eg: "GRAAS-IND-26-00001" },
-  { code: "CHAP", who: "College chapter", eg: "GRAAS-CHAP-26-0001" },
-  { code: "SCHL", who: "School chapter", eg: "GRAAS-SCHL-26-0001" },
-];
 
 export default async function Page() {
   const [plans, terms, chapters] = await Promise.all([getPlans(), getTerms(), getChapterSettings()]);
@@ -147,14 +138,15 @@ export default async function Page() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h3 className="h-card">Member numbers you can read</h3>
-                <p className="mt-1.5 text-ink2">Each kind of member has its own series, so a number tells you at a glance who it belongs to.</p>
+                <p className="mt-1.5 text-ink2">Four kinds of number, each in one continuous run. The letters tell you at a glance who a number belongs to.</p>
               </div>
             </div>
-            <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
-              {SERIES.map((s) => (
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {NUMBER_KINDS.map((s) => (
                 <li key={s.code} className="rounded-2xl bg-mist p-4">
                   <span className="inline-flex rounded-md bg-ink px-2 py-0.5 text-sm font-semibold text-white">{s.code}</span>
                   <span className="mt-2 block font-semibold">{s.who}</span>
+                  <span className="block text-sm text-ink2">{s.note}</span>
                   <span className="readout mt-0.5 block text-sm text-ink2">{s.eg}</span>
                 </li>
               ))}

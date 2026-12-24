@@ -23,6 +23,8 @@ import { EditMember } from "./Manage";
 import { Composer } from "./FollowUps";
 import { DocRow } from "./Documents";
 import { UserChanges } from "./Corrections";
+import { TypeSelect } from "./TypeSelect";
+import { inType } from "@/lib/numbers";
 import { SortBox, SortTh, useSort, type SortCol } from "@/components/ui/Sort";
 import Loader from "@/components/site/Loader";
 import PrintSave from "@/components/ui/PrintSave";
@@ -127,6 +129,7 @@ export function MembershipPanel({ row, role, onChanged }: { row: any; role: stri
               )
             }
           />
+          {row.earlier_no && <Item k="Earlier number (still opens this record)" v={<span className="readout">{row.earlier_no}</span>} />}
           <Item k="Applied" v={shortDate(row.applied_at)} />
           <Item k="Verified" v={row.approved_at ? `${shortDate(row.approved_at)}${row.approved_by_email ? `, ${row.approved_by_email}` : ""}` : ""} />
           <Item k="Active from" v={shortDate(row.starts_on)} />
@@ -1279,6 +1282,7 @@ export function People({ role }: { role: string }) {
   const [init] = useState(() => navParams("people"));
   const [q, setQ] = useState(init.q ?? "");
   const [kind, setKind] = useState(init.kind ?? "all");
+  const [type, setType] = useState(init.type ?? "");
   const [openId, setOpenId] = useState<string | null>(/^[0-9a-f-]{36}$/.test(init.open ?? "") ? init.open : null);
   const today = useMemo(() => istToday(), []);
   const sorter = useSort("people", PEOPLE_SORT, "joined:desc");
@@ -1318,8 +1322,8 @@ export function People({ role }: { role: string }) {
   );
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return sorter.apply((items ?? []).filter((x) => kindOf(x, kind) && (!s || [x.full_name, x.email, x.login_id, x.contact_email, x.phone, x.organisation, x.city, x.membership?.member_no].some((v) => String(v ?? "").toLowerCase().includes(s)))));
-  }, [items, q, kind, kindOf, sorter]);
+    return sorter.apply((items ?? []).filter((x) => kindOf(x, kind) && inType(x.membership, type) && (!s || [x.full_name, x.email, x.login_id, x.contact_email, x.phone, x.organisation, x.city, x.membership?.member_no, x.membership?.earlier_no].some((v) => String(v ?? "").toLowerCase().includes(s)))));
+  }, [items, q, kind, type, kindOf, sorter]);
 
   if (openId) return <UserRecord userId={openId} role={role} onBack={() => setOpenId(null)} onChanged={load} backLabel="Back to all users" />;
 
@@ -1338,6 +1342,7 @@ export function People({ role }: { role: string }) {
           Search
           <input className="field !min-h-10" placeholder="Name, email, mobile, member number, college or city" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
+        <TypeSelect value={type} onChange={setType} plans={(items ?? []).filter((x) => kindOf(x, kind)).map((x) => x.membership)} />
         <SortBox s={sorter} />
         <button
           type="button"
