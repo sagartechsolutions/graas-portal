@@ -8,6 +8,8 @@ import { browserClient } from "@/lib/browser";
 import { mix } from "@/lib/lab";
 import { QuizCertificate } from "./EngageDocs";
 import PrintSave from "@/components/ui/PrintSave";
+import { DIFFICULTY, DIFF_CLS } from "@/lib/quiz-levels";
+import { Difficulty, QuizArt } from "./QuizArt";
 
 const sb = () => browserClient();
 export const when = (d?: string | null) => (d ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(d)) : "");
@@ -137,7 +139,9 @@ export default function Quizzes({ a }: { a: any }) {
 
 function Player({ run, onDone }: { run: any; onDone: (r: any) => void }) {
   const qs: any[] = run.questions;
-  const [orders] = useState(() => qs.map((q) => mix(q.options.map((_: any, k: number) => k)) as number[]));
+  // "The same for everyone" keeps the answers in place too, so a class can do it together.
+  const [orders] = useState(() => qs.map((q) => { const k = q.options.map((_: any, i: number) => i) as number[]; return run.fixed ? k : mix(k); }));
+  const [hint, setHint] = useState<Record<string, boolean>>({});
   const [ans, setAns] = useState<Record<string, number>>({});
   const [i, setI] = useState(0);
   const [left, setLeft] = useState<number | null>(run.left);
@@ -174,31 +178,48 @@ function Player({ run, onDone }: { run: any; onDone: (r: any) => void }) {
     }, 500);
     return () => window.clearInterval(t);
   }, [run.left, send]);
+  const top = useRef<HTMLDivElement>(null), strip = useRef<HTMLDivElement>(null);
+  /** Another question: its number comes into view, and on a phone the page goes back up to the question. */
+  const go = (k: number) => {
+    setI(k);
+    setAsk(false);
+    requestAnimationFrame(() => {
+      const box = strip.current, b = box?.children[k] as HTMLElement | undefined;
+      if (box && b) box.scrollTo({ left: b.offsetLeft - box.offsetLeft - box.clientWidth / 2 + b.clientWidth / 2 });
+      if ((top.current?.getBoundingClientRect().top ?? 999) < 140) top.current?.scrollIntoView({ block: "start" });
+    });
+  };
   const q = qs[i], n = Object.keys(ans).length;
   return (
     <div className="card [overflow:clip]">
-      <div className="sticky top-[4.5rem] z-10 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white p-4 sm:px-7">
-        <p className="font-semibold">{run.title}</p>
-        <p className="flex items-center gap-3 text-sm text-ink2">
-          {n} of {qs.length} answered
+      <div className="sticky top-[4.5rem] z-10 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 sm:px-7 sm:py-4">
+        <p className="min-w-0 truncate font-semibold max-sm:text-sm">{run.title}</p>
+        <p className="flex shrink-0 items-center gap-3 text-sm text-ink2">
+          <span>{n} of {qs.length}<span className="max-sm:sr-only"> answered</span></span>
           {left != null && <span className={`readout rounded-full px-3 py-1 text-base font-semibold ${left <= 60 ? "bg-[#fff1ef] text-[#8f1a11]" : "bg-mist text-ink"}`} role="timer">{clock(left)}</span>}
         </p>
       </div>
       <div className="grid gap-6 p-5 sm:p-7">
-        <div className="flex flex-wrap gap-1.5" aria-label="Questions">
+        <div ref={strip} className="flex gap-1.5 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-wrap" aria-label="Questions">
           {qs.map((x, k) => (
-            <button key={x.id} type="button" aria-label={`Question ${k + 1}${ans[x.id] != null ? ", answered" : ""}`} aria-current={k === i ? "step" : undefined} onClick={() => setI(k)} className={`readout h-10 w-10 rounded-xl text-sm font-semibold ${k === i ? "bg-ink text-white" : ans[x.id] != null ? "bg-go-soft text-go-deep" : "bg-mist text-ink2"}`}>{k + 1}</button>
+            <button key={x.id} type="button" aria-label={`Question ${k + 1}${ans[x.id] != null ? ", answered" : ""}`} aria-current={k === i ? "step" : undefined} onClick={() => go(k)} className={`readout h-10 w-10 shrink-0 rounded-xl text-sm font-semibold ${k === i ? "bg-ink text-white" : ans[x.id] != null ? "bg-go-soft text-go-deep" : "bg-mist text-ink2"}`}>{k + 1}</button>
           ))}
         </div>
-        <div className="grid gap-4">
-          <h2 className="max-w-[46ch] text-[clamp(1.2rem,1.05rem+0.7vw,1.55rem)] font-semibold leading-snug tracking-tight">{q.question}</h2>
-          <div className="grid gap-2.5" role="radiogroup" aria-label="Answers">
-            {orders[i].map((k, p) => (
-              <button key={k} type="button" role="radio" aria-checked={ans[q.id] === k} onClick={() => setAns((x) => ({ ...x, [q.id]: k }))} className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-medium leading-snug transition-colors ${ans[q.id] === k ? "border-ink bg-mist" : "border-line bg-white hover:border-slate5"}`}>
-                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${ans[q.id] === k ? "bg-ink text-white" : "bg-mist"}`}>{"ABCDEF"[p]}</span>
-                {q.options[k]}
-              </button>
-            ))}
+        <div ref={top} className="grid scroll-mt-40 gap-4">
+          <Difficulty d={q.difficulty} topic={q.topic} />
+          <h2 className="max-w-[52ch] text-[clamp(1.2rem,1.05rem+0.7vw,1.55rem)] font-semibold leading-snug tracking-tight">{q.question}</h2>
+          <div className={q.art ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]" : ""}>
+            {q.art && <QuizArt art={q.art} alt={q.alt} className="w-full max-w-[34rem]" />}
+            <div className="grid gap-2.5" role="radiogroup" aria-label="Answers">
+              {orders[i].map((k, p) => (
+                <button key={k} type="button" role="radio" aria-checked={ans[q.id] === k} onClick={() => setAns((x) => ({ ...x, [q.id]: k }))} className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-medium leading-snug transition-colors ${ans[q.id] === k ? "border-ink bg-mist" : "border-line bg-white hover:border-slate5"}`}>
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${ans[q.id] === k ? "bg-ink text-white" : "bg-mist"}`}>{"ABCDEF"[p]}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{q.options[k]}</span>
+                </button>
+              ))}
+              {q.hint && (hint[q.id] ? <p role="status" className="rounded-2xl bg-[#fff6dc] px-4 py-3"><b className="font-semibold">Hint:</b> {q.hint}</p>
+                : <button type="button" className="btn btn-ghost !min-h-11 justify-self-start" onClick={() => setHint((x) => ({ ...x, [q.id]: true }))}>Show a hint</button>)}
+            </div>
           </div>
         </div>
         {err && <p role="alert" className="rounded-xl bg-[#fff1ef] px-4 py-3 font-medium text-[#8f1a11]">{err}</p>}
@@ -210,8 +231,8 @@ function Player({ run, onDone }: { run: any; onDone: (r: any) => void }) {
           </div>
         ) : (
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn btn-ghost" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
-            {i + 1 < qs.length && <button type="button" className="btn btn-primary" onClick={() => setI(i + 1)}>Next</button>}
+            <button type="button" className="btn btn-ghost" disabled={i === 0} onClick={() => go(i - 1)}>Back</button>
+            {i + 1 < qs.length && <button type="button" className="btn btn-primary" onClick={() => go(i + 1)}>Next</button>}
             <button type="button" className={`btn ${i + 1 < qs.length ? "btn-ghost" : "btn-primary"}`} onClick={() => setAsk(true)}>Finish</button>
           </div>
         )}
@@ -221,6 +242,7 @@ function Player({ run, onDone }: { run: any; onDone: (r: any) => void }) {
 }
 
 function Result({ q, r, onCert }: { q: any; r: any; onCert: () => void }) {
+  const parts = r.review ? [1, 2, 3, 4].map((d) => ({ d, all: r.review.filter((x: any) => x.difficulty === d) })).filter((x) => x.all.length) : [];
   return (
     <div className="grid gap-5">
       <div className="card grid gap-4 p-6 sm:p-8">
@@ -236,6 +258,11 @@ function Result({ q, r, onCert }: { q: any; r: any; onCert: () => void }) {
             </div>
           </div>
         )}
+        {parts.length > 1 && (
+          <ul className="flex flex-wrap gap-2 text-sm" aria-label="Right answers by difficulty">
+            {parts.map(({ d, all }) => <li key={d} className={`rounded-full px-3 py-1 font-semibold ${DIFF_CLS[d]}`}>{DIFFICULTY[d]}: {all.filter((x: any) => x.picked === x.answer).length} of {all.length}</li>)}
+          </ul>
+        )}
         {r.certificate_no && <p><button type="button" className="btn btn-primary" onClick={onCert}>Open my certificate</button></p>}
       </div>
       {r.review && (
@@ -243,11 +270,15 @@ function Result({ q, r, onCert }: { q: any; r: any; onCert: () => void }) {
           {r.review.map((x: any, k: number) => {
             const ok = x.picked === x.answer;
             return (
-              <li key={k} className="card p-5">
-                <p className="font-semibold">{k + 1}. {x.question}</p>
+              <li key={k} className={x.art ? "card grid items-start gap-4 p-5 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]" : "card p-5"}>
+                {x.art && <QuizArt art={x.art} alt={x.alt} solved className="max-w-[24rem]" />}
+                <div className="min-w-0">
+                <Difficulty d={x.difficulty} topic={x.topic} />
+                <p className={`font-semibold ${x.difficulty ? "mt-2" : ""}`}>{k + 1}. {x.question}</p>
                 <p className={`mt-2 ${ok ? "text-go-deep" : ""}`}>{ok ? "Right: " : "Answer: "}<b className="font-semibold">{x.options[x.answer]}</b></p>
                 {!ok && <p className="text-ink2">{x.picked == null ? "You did not answer this one." : `You chose: ${x.options[x.picked]}`}</p>}
-                {x.reason && <p className="mt-1 text-ink2">{x.reason}</p>}
+                {x.reason && <p className="mt-1 text-ink2">{x.art ? <b className="font-semibold text-ink">Solution: </b> : null}{x.reason}</p>}
+                </div>
               </li>
             );
           })}
