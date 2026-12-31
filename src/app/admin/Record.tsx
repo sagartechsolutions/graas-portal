@@ -931,7 +931,7 @@ function Messages({ r }: { r: any }) {
 }
 
 const ENTITY: Record<string, string> = { profiles: "Account", memberships: "Membership", member_documents: "Document", plan_change_requests: "Type change", chapters: "Chapter", orders: "Payment" };
-const ACTION: Record<string, string> = { insert: "Created", update: "Changed", delete: "Removed", record_viewed: "Opened this record", identity_changed: "Important details changed", change_asked: "GRAAS asked for a correction", change_approved: "Change approved", change_declined: "Change not approved", login_slip_made: "Login slip made", made_school_student: "Changed to School Student" };
+const ACTION: Record<string, string> = { insert: "Created", update: "Changed", delete: "Removed", record_viewed: "Opened this record", identity_changed: "Important details changed", change_asked: "GRAAS asked for a correction", change_approved: "Change approved", change_declined: "Change not approved", email_change_asked: "Asked for a new sign-in email", email_changed: "Sign-in email changed", login_slip_made: "Login slip made", made_school_student: "Changed to School Student" };
 
 const HIST_SORT: SortCol<any>[] = [
   { key: "when", label: "When", type: "date", get: (h) => h.created_at },

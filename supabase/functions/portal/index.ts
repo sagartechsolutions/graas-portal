@@ -819,6 +819,21 @@ Deno.serve(async (req) => {
       return out({ ok: true });
     }
 
+    case "admin_email_change": {
+      // Change requests, "Approve the change" for a new sign-in email. Safe to press again if it stopped half way.
+      if (!is("membership_desk")) return fail("Your role cannot decide this request.");
+      const id = String(b.id ?? "");
+      const go = await admin.rpc("svc_email_approve_begin", { p_id: id, p_actor: user.id });
+      if (go.error || !go.data?.ok) return out(go.data ?? { ok: false, error: "That did not work. Please try again." });
+      const u = await admin.auth.admin.updateUserById(go.data.user_id, { email: go.data.email, email_confirm: true });
+      if (u.error) {
+        await admin.rpc("svc_email_approve_stop", { p_id: id });
+        return fail("The new email could not be put in place. Please try again.");
+      }
+      const done = await admin.rpc("svc_email_approve_done", { p_id: id, p_actor: user.id, p_note: text(b.note, 600) || null });
+      return out(done.data ?? { ok: false, error: "The email is changed, but the request is still open. Press Approve again to finish it." });
+    }
+
     case "send_code": {
       const purpose = String(b.purpose ?? "");
       const m = await loadMessaging(admin);
@@ -849,11 +864,17 @@ Deno.serve(async (req) => {
         if (p?.login_id) return fail("You sign in with your user ID. Ask your school or GRAAS to change the contact email.");
         const email = normEmail(b.email);
         if (!isEmail(email)) return fail("Enter a valid email address.", { field: "email" });
-        if (email === normEmail(p?.email)) return fail("This is already your email.", { field: "email" });
+        // `already` lets a form that is still open after the change see that everything is done.
+        if (email === normEmail(p?.email)) return fail("This is already your email.", { field: "email", already: !!p?.email_verified_at });
+        const st = (await admin.rpc("svc_email_state", { p_user: user.id, p_email: email })).data;
+        if (!st) return fail("Could not send the code. Please try again.");
+        if (st.waiting?.email === email) return out({ ok: true, already: true, requested: true, ref: st.waiting.ref, email });
+        if (st.waiting) return fail(`Your request to change to ${st.waiting.email} is already with GRAAS. Cancel it first to send a different one.`, { waiting: true });
         if (!emailReady(m)) return fail("Email changes need email sending, which is not switched on yet. Write to us from Help instead.");
         if ((await admin.rpc("svc_email_taken", { p_email: email, p_user: user.id })).data) return fail("Another GRAAS account already uses this email.", { field: "email" });
+        if (st.approval && st.listed) return fail("A chapter has this email on its student list. Use a different one, or write to GRAAS from Help.", { field: "email" });
         const r = await sendCode(m, { purpose, channel: "email", target: email, user: user.id, ip, event: "code_change_email", name: firstName(p?.full_name) });
-        return out({ ...r, sent_to: email });
+        return out({ ...r, sent_to: email, approval: st.approval });
       }
 
       if (purpose === "reset_password" && b.login) {
@@ -908,6 +929,8 @@ Deno.serve(async (req) => {
       const p = await profileOf(user.id);
 
       if (purpose === "verify_email" || purpose === "verify_phone") {
+        // Pressed twice, or the first answer was lost on the way: it is confirmed, so say so.
+        if (purpose === "verify_email" ? p?.email_verified_at : p?.phone_verified_at) return out({ ok: true, already: true });
         const target = purpose === "verify_email" ? normEmail(p?.email) : waTo(p?.phone ?? "");
         const c = await admin.rpc("svc_check_code", { p_purpose: purpose, p_target: target, p_code: code });
         if (c.error || !c.data?.ok) return out(c.data ?? { ok: false, error: "Could not check the code. Please try again." });
@@ -919,13 +942,23 @@ Deno.serve(async (req) => {
         if (p?.login_id) return fail("You sign in with your user ID. Ask your school or GRAAS to change the contact email.");
         const email = normEmail(b.email);
         if (!isEmail(email)) return fail("Enter a valid email address.", { field: "email" });
+        const old = normEmail(p?.email);
+        // Pressed twice, or the first answer was lost on the way: the change is done, so say so instead of "expired".
+        if (email === old && p?.email_verified_at) return out({ ok: true, already: true, email });
+        const st = (await admin.rpc("svc_email_state", { p_user: user.id, p_email: email })).data;
+        if (!st) return fail("Could not check the code. Please try again.");
+        if (st.approval) {
+          // Approved members, coordinators and experts: the code proves the new mailbox is theirs, GRAAS makes the change
+          // (admin_email_change). The code is checked and the request stored in one step.
+          const r = await admin.rpc("svc_email_request", { p_user: user.id, p_email: email, p_code: code, p_reason: text(b.reason, 600) });
+          return out(r.data ?? { ok: false, error: "Could not send the request. Please try again." });
+        }
+        if ((await admin.rpc("svc_email_taken", { p_email: email, p_user: user.id })).data) return fail("Another GRAAS account already uses this email.");
         const c = await admin.rpc("svc_check_code", { p_purpose: purpose, p_target: email, p_code: code });
         if (c.error || !c.data?.ok) return out(c.data ?? { ok: false, error: "Could not check the code. Please try again." });
         if (c.data.user_id !== user.id) return fail("This code was not sent for your account.");
-        if ((await admin.rpc("svc_email_taken", { p_email: email, p_user: user.id })).data) return fail("Another GRAAS account already uses this email.");
-        const old = normEmail(p?.email);
         const u = await admin.auth.admin.updateUserById(user.id, { email, email_confirm: true });
-        if (u.error) return fail("Could not change the email. Please try again.");
+        if (u.error) return fail("Could not change the email. Ask for a new code and try again.");
         await admin.rpc("svc_set_email", { p_user: user.id, p_email: email });
         await audit("email_changed", "profiles", user.id, { from: old, to: email });
         if (old) {

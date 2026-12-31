@@ -40,7 +40,7 @@ import type { Lab } from "@/lib/lab";
 import MemberOpps from "@/components/opps/MemberOpps";
 import OrgOpps from "@/components/opps/OrgOpps";
 import MemberEvents from "@/components/events/MemberEvents";
-import { ChangeEmailBox, VerifyCard } from "./Verify";
+import { EmailChange, VerifyCard } from "./Verify";
 import { LockedPage, UnlockCard, UnpaidBar } from "./Unlock";
 import DeviceSetting from "./DeviceSetting";
 import Loader from "@/components/site/Loader";
@@ -791,21 +791,10 @@ function Verified({ on, label }: { on: boolean; label?: string }) {
   );
 }
 
-/* Change the sign-in email: a code goes to the new address, and the old address gets a notice. */
+/* A new sign-in email. After approval GRAAS decides (0044), before that a code to the new address is enough. */
 function ChangeEmail({ a, done }: { a: Account; done: (msg: string) => void }) {
-  const [open, setOpen] = useState(false);
   if (!a.channels?.email) return <span className="text-sm font-normal text-ink2">You sign in with this email. To change it, write to us from the Help tab.</span>;
-  if (!open)
-    return (
-      <button type="button" className="link justify-self-start text-sm" onClick={() => setOpen(true)}>
-        Change email
-      </button>
-    );
-  return (
-    <div className="mt-2">
-      <ChangeEmailBox onCancel={() => setOpen(false)} onDone={() => done("Your email is changed. Sign in with the new address from now on.")} />
-    </div>
-  );
+  return <EmailChange userId={a.profile.id} label="You sign in with this email, and codes and receipts come here. " onChanged={() => done("Your email is changed. Sign in with the new address from now on.")} />;
 }
 
 function Alerts({ a, reload }: { a: Account; reload: (msg?: string) => void }) {

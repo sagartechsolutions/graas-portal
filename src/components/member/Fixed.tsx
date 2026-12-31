@@ -41,7 +41,7 @@ export function ChangesProvider({ on = true, children }: { on?: boolean; childre
 }
 
 const NAMES: Record<string, string> = {
-  full_name: "Full name", dob: "Date of birth", gender: "Gender", organisation: "College, school or company", designation: "Designation", course: "Course", course_other: "Course name", branch: "Branch", branch_other: "Branch name", study_year: "Year",
+  email: "Sign-in email", full_name: "Full name", dob: "Date of birth", gender: "Gender", organisation: "College, school or company", designation: "Designation", course: "Course", course_other: "Course name", branch: "Branch", branch_other: "Branch name", study_year: "Year",
   guardian_name: "Parent or guardian", guardian_phone: "Parent's mobile", institution: "Institution", principal_name: "Principal", head_designation: "Coordinator's designation", head_department: "Department", address: "Address", city: "City", state: "State", pincode: "PIN code", logo: "Logo",
   headline: "Headline", bio: "About", expertise: "Expertise", linkedin: "LinkedIn", website: "Website", kind: "Type", title: "Title", summary: "Summary", description: "Description", speaker_name: "Speaker", speaker_title: "Speaker's title", speaker_bio: "About the speaker",
   starts_at: "Starts", ends_at: "Ends", mode: "Online or offline", audience: "Who can register", chapter_only: "Chapter members only", certificate: "Gives a certificate", topics: "Topics",
@@ -117,9 +117,10 @@ export function ChangeState({ kind, target, only }: { kind: string; target?: str
     return (
       <div className="grid gap-3 rounded-2xl bg-[#fff4e5] p-4 sm:p-5">
         <p>
-          <b className="font-semibold">{r.after.remove || r.after.logo === null ? "Your request to remove it" : r.after.logo ? "Your new logo" : kind === "photo" ? "Your new photo" : kind === "letter" ? "Your new letter" : "Your change"} is with GRAAS.</b>{" "}
+          <b className="font-semibold">{r.after.remove || r.after.logo === null ? "Your request to remove it" : r.after.logo ? "Your new logo" : kind === "photo" ? "Your new photo" : kind === "letter" ? "Your new letter" : kind === "email" ? "Your new sign-in email" : "Your change"} is with GRAAS.</b>{" "}
           <span className="text-ink2">
-            Sent {shortDate(r.created_at)}, <span className="readout">{r.ref}</span>. Until it is approved, everything stays as it is.
+            Sent {shortDate(r.created_at)}, <span className="readout">{r.ref}</span>.{" "}
+            {kind === "email" ? "Until it is approved, sign in with your present email. When it is approved, we send the details to the new one." : "Until it is approved, everything stays as it is."}
           </span>
         </p>
         {!("logo" in r.after) && <Diff before={r.before} after={r.after} />}

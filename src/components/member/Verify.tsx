@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import { browserClient, portal } from "@/lib/browser";
+import { ChangeState, useFixed } from "./Fixed";
 
 const RESEND_AFTER = 45;
 
@@ -47,6 +48,8 @@ export function Alert({ tone, children }: { tone: "bad" | "good" | "info"; child
 /**
  * Enter a code that was sent for `purpose`, with a button to send a new one.
  * `extra` goes with both calls (for example the new email address when changing email).
+ * Once the code is accepted the form is gone: a code works once, so a second press could only show an error for
+ * something that has in fact worked (31 Dec 2026: "expired", then "This is already your email").
  */
 export function CodeForm({
   purpose,
@@ -60,9 +63,10 @@ export function CodeForm({
   extra?: Record<string, unknown>;
   sent?: boolean;
   submitLabel?: string;
-  onDone: (r: any) => void;
+  onDone: (r: any) => void | Promise<void>;
   onCancel?: () => void;
 }) {
+  const [done, setDone] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -80,23 +84,29 @@ export function CodeForm({
     const r = await portal("verify_code", { purpose, code, ...extra });
     setBusy(false);
     if (!r.ok) return setErr(r.error ?? "Could not check the code. Please try again.");
-    onDone(r);
+    setDone(true);
+    await onDone(r);
   }
   async function resend() {
     setErr("");
     setNote("");
     setLeft(RESEND_AFTER);
     const r = await portal("send_code", { purpose, ...extra });
+    // It went through earlier, only the answer never arrived here.
+    if (r.already) {
+      setDone(true);
+      return onDone(r);
+    }
     if (!r.ok) {
       setErr(r.error ?? "Could not send a new code. Please try again.");
       if (!r.wait) setLeft(0);
       return;
     }
-    if (r.already) return onDone(r);
     setCode("");
     setNote("A new code is on its way. Codes sent earlier no longer work.");
   }
 
+  if (done) return <Alert tone="good">Code accepted.</Alert>;
   return (
     <form onSubmit={confirm} className="grid gap-3" noValidate>
       <label className="grid gap-1.5 text-[0.95rem] font-medium">
@@ -159,8 +169,10 @@ export function SignupCodeCard({
     setErr("");
     setNote("");
     const r = await create(code);
+    // The account exists and its page is opening: no second press with a code that is used up.
+    if (r.ok) return;
     setBusy(false);
-    if (!r.ok && r.error) setErr(r.error);
+    if (r.error) setErr(r.error);
   }
   async function again() {
     setErr("");
@@ -221,38 +233,88 @@ export function SignupCodeCard({
   );
 }
 
-/** Change the sign-in email: a code goes to the new address; once it is entered the email changes and counts as confirmed. */
-export function ChangeEmailBox({ onDone, onCancel, intro }: { onDone: (email: string) => void; onCancel: () => void; intro?: string }) {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+/* A code is read in another app, and phones often reload the page on the way back. The step that was reached is kept in
+   this tab for as long as the code works, under the person's own ID, and forgotten at sign-out. */
+const KEEP_MS = 10 * 60 * 1000;
+type Kept = { email: string; reason: string; at: number };
+const keptKey = (userId: string) => `graas-new-email:${userId}`;
+function readKept(userId?: string): Kept | null {
+  try {
+    const k = userId ? (JSON.parse(sessionStorage.getItem(keptKey(userId)) ?? "null") as Kept | null) : null;
+    return k?.email && Date.now() - k.at < KEEP_MS ? k : null;
+  } catch {
+    return null;
+  }
+}
+function keep(userId: string | undefined, k: Kept | null) {
+  try {
+    if (!userId) return;
+    if (k) sessionStorage.setItem(keptKey(userId), JSON.stringify(k));
+    else sessionStorage.removeItem(keptKey(userId));
+  } catch {}
+}
+
+/**
+ * The two steps to a new sign-in email: the address (with the reason, when GRAAS decides), then the code sent to it.
+ * Before approval the email changes with the code. After approval (`approval`) the code proves the mailbox is the
+ * person's own and the change goes to GRAAS as a request.
+ */
+export function ChangeEmailBox({ onDone, onCancel, intro, approval = false, userId }: { onDone: (r: any) => void | Promise<void>; onCancel: () => void; intro?: string; approval?: boolean; userId?: string }) {
+  const [start] = useState(() => readKept(userId));
+  const [email, setEmail] = useState(start?.email ?? "");
+  const [reason, setReason] = useState(start?.reason ?? "");
+  const [sent, setSent] = useState(!!start);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const typed = email.trim().toLowerCase();
+  async function finish(r: any) {
+    keep(userId, null);
+    await onDone(r);
+  }
   async function send(e: React.FormEvent) {
     e.preventDefault();
     // Shown inside the profile form in Account: keep this submit from also saving the profile.
     e.stopPropagation();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(typed)) return setErr("Enter a valid email address.");
+    if (approval && reason.trim().length < 5) return setErr("Tell GRAAS why, in a few words.");
     setBusy(true);
     setErr("");
-    const r = await portal("send_code", { purpose: "change_email", email: email.trim() });
+    const r = await portal("send_code", { purpose: "change_email", email: typed });
     setBusy(false);
+    if (r.ok && r.already) return finish(r);
     if (!r.ok && !r.wait) return setErr(r.error ?? "Could not send the code.");
+    keep(userId, { email: typed, reason: reason.trim(), at: Date.now() });
     setSent(true);
+  }
+  function close() {
+    keep(userId, null);
+    onCancel();
   }
   return (
     <div className="grid gap-3 rounded-2xl bg-mist p-4 font-normal">
       {!sent ? (
         <form onSubmit={send} className="grid gap-3" noValidate>
-          {intro && <p className="text-[0.95rem] text-ink2">{intro}</p>}
+          {(intro || approval) && (
+            <p className="text-[0.95rem] text-ink2">
+              {approval ? "Enter an email address you can open. We send a code there to check that it is yours, then GRAAS approves the change." : intro}
+            </p>
+          )}
           <label className="grid gap-1.5 text-[0.95rem] font-medium">
             New email address
-            <input className="field bg-white" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={160} autoFocus />
+            <input className="field bg-white" type="email" autoComplete="email" value={email} onChange={(e) => (setErr(""), setEmail(e.target.value))} maxLength={160} autoFocus />
           </label>
+          {approval && (
+            <label className="grid gap-1.5 text-[0.95rem] font-medium">
+              Why should it change?
+              <textarea className="field !min-h-20 bg-white" value={reason} onChange={(e) => (setErr(""), setReason(e.target.value))} maxLength={600} placeholder="For example: I no longer use the old email" />
+            </label>
+          )}
           {err && <Alert tone="bad">{err}</Alert>}
           <div className="flex flex-wrap items-center gap-3">
             <button className="btn btn-primary !min-h-10" disabled={busy}>
               {busy ? "Sending…" : "Send code to new email"}
             </button>
-            <button type="button" className="link text-sm" onClick={onCancel}>
+            <button type="button" className="link text-sm" onClick={close}>
               Cancel
             </button>
           </div>
@@ -260,20 +322,79 @@ export function ChangeEmailBox({ onDone, onCancel, intro }: { onDone: (email: st
       ) : (
         <>
           <p className="text-[0.95rem]">
-            We sent a code to <strong className="break-all">{email.trim().toLowerCase()}</strong>. Your email changes once you enter it.
+            We sent a 6-digit code to <strong className="break-all">{typed}</strong>. It works for 10 minutes. If it is not in your inbox, look in Spam or Promotions.{" "}
+            {approval ? "After you enter it, your request goes to GRAAS." : "Your email changes once you enter it."}
           </p>
-          <CodeForm
-            purpose="change_email"
-            extra={{ email: email.trim() }}
-            submitLabel="Confirm code"
-            onCancel={onCancel}
-            onDone={async () => {
-              await browserClient().auth.refreshSession();
-              onDone(email.trim().toLowerCase());
-            }}
-          />
+          <CodeForm purpose="change_email" extra={{ email: typed, reason: reason.trim() }} submitLabel={approval ? "Send request to GRAAS" : "Confirm code"} onCancel={close} onDone={finish} />
+          <p className="text-sm text-ink2">
+            Wrong address?{" "}
+            <button
+              type="button"
+              className="link font-semibold text-ink"
+              onClick={() => {
+                keep(userId, null);
+                setSent(false);
+              }}
+            >
+              Use a different email
+            </button>
+          </p>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Everything about changing the sign-in email in one place: the button, the two steps, the request that waits with GRAAS,
+ * and the result, shown where the form was (on a phone the message at the top of the page is out of sight).
+ */
+export function EmailChange({ userId, label, intro, onChanged }: { userId?: string; label?: React.ReactNode; intro?: string; onChanged: (email: string) => void }) {
+  const { c, reload } = useFixed();
+  const approval = (c?.level ?? 0) > 0;
+  const waiting = c?.requests.some((r) => r.kind === "email" && r.status === "pending");
+  const [open, setOpen] = useState(() => !!readKept(userId));
+  const [changed, setChanged] = useState("");
+  const [asked, setAsked] = useState("");
+  if (waiting) return <ChangeState kind="email" />;
+  if (open)
+    return (
+      <ChangeEmailBox
+        userId={userId}
+        approval={approval}
+        intro={intro}
+        onCancel={() => setOpen(false)}
+        onDone={async (r) => {
+          if (r.requested) {
+            setAsked(String(r.ref ?? ""));
+            await reload();
+          } else {
+            await browserClient().auth.refreshSession();
+            setChanged(String(r.email ?? ""));
+            onChanged(String(r.email ?? ""));
+          }
+          setOpen(false);
+        }}
+      />
+    );
+  return (
+    <div className="grid justify-items-start gap-3">
+      {changed ? (
+        <Alert tone="good">
+          Your email is changed{changed && <> to <span className="break-all">{changed}</span></>}. Sign in with it from now on; your password stays the same.
+        </Alert>
+      ) : asked && !c?.requests.some((r) => r.ref === asked) ? (
+        // The list could not be refreshed just now, but the request is stored.
+        <Alert tone="good">Your request {asked} is with GRAAS. Until it is approved, sign in with your present email.</Alert>
+      ) : (
+        <ChangeState kind="email" />
+      )}
+      <p className="text-[0.95rem] text-ink2">
+        {label}
+        <button type="button" className="link font-semibold text-ink" onClick={() => setOpen(true)}>
+          {approval ? "Ask GRAAS to change it" : "Change the email"}
+        </button>
+      </p>
     </div>
   );
 }
@@ -283,7 +404,6 @@ export function VerifyCard({ kind, target, required, onDone }: { kind: "email" |
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [changing, setChanging] = useState(false);
   const purpose = kind === "email" ? "verify_email" : "verify_phone";
 
   async function send() {
@@ -317,17 +437,13 @@ export function VerifyCard({ kind, target, required, onDone }: { kind: "email" |
           {err && <Alert tone="bad">{err}</Alert>}
         </div>
       )}
-      {kind === "email" &&
-        (changing ? (
-          <ChangeEmailBox intro="Enter an email address you can open. We send a code there; once you type it, this becomes your sign-in email." onDone={() => onDone()} onCancel={() => setChanging(false)} />
-        ) : (
-          <p className="text-[0.95rem] text-ink2">
-            Wrong email, or cannot open it?{" "}
-            <button type="button" className="link font-semibold text-ink" onClick={() => setChanging(true)}>
-              Change the email
-            </button>
-          </p>
-        ))}
+      {kind === "email" && (
+        <EmailChange
+          label="Wrong email, or cannot open it? "
+          intro="Enter an email address you can open. We send a code there; once you type it, this becomes your sign-in email."
+          onChanged={() => onDone()}
+        />
+      )}
     </div>
   );
 }

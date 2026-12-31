@@ -6,6 +6,7 @@ import Loader from "@/components/site/Loader";
 import { SortBox, useSort, type SortCol } from "@/components/ui/Sort";
 import { Diff, type Change } from "@/components/member/Fixed";
 import { photoPath, useLogo, usePhoto } from "@/components/member/Details";
+import { portal } from "@/lib/browser";
 import { phoneText } from "@/lib/format";
 import { shortDate } from "@/lib/money";
 import { Badge, Msg, lbl, sb, small, type Tone } from "./shared";
@@ -17,7 +18,7 @@ import { Badge, Msg, lbl, sb, small, type Tone } from "./shared";
  */
 type Row = Change & { who: any; chapter: any; event: any; decided_by: string | null };
 type Ask = { id: string; kind: string; target: string; user_id: string; label: string; note: string; created_at: string; who: string; chapter: string | null };
-const KIND: Record<string, string> = { details: "Profile details", photo: "Photo", letter: "Principal's letter", chapter: "Chapter details", expert: "Expert profile", event: "Published event" };
+const KIND: Record<string, string> = { details: "Profile details", photo: "Photo", letter: "Principal's letter", chapter: "Chapter details", expert: "Expert profile", event: "Published event", email: "Sign-in email" };
 const STATUS: Record<string, [string, Tone]> = { pending: ["Waiting", "warn"], approved: ["Approved", "good"], declined: ["Not approved", "bad"] };
 
 async function openFile(bucket: string, path: string) {
@@ -102,14 +103,18 @@ export function RequestCard({ r, onDone, onOpen }: { r: Row; onDone: (text: stri
         return setMsg("The new photo could not be put in place. Refresh the page and try again.");
       }
     }
-    const { data, error } = await sb().rpc("staff_change_decide", { p_id: r.id, p_approve: approve, p_note: note.trim() || null });
+    // A new sign-in email also changes the login itself, which only the server can do.
+    const { data, error } =
+      approve && r.kind === "email"
+        ? { data: (await portal("admin_email_change", { id: r.id, note: note.trim() })) as any, error: null }
+        : await sb().rpc("staff_change_decide", { p_id: r.id, p_approve: approve, p_note: note.trim() || null });
     if (error || !data?.ok) {
       setBusy(false);
       return setMsg(data?.error ?? "That did not work. Please try again.");
     }
     for (const f of data.files ?? []) await sb().storage.from(f.bucket).remove([f.path]);
     setBusy(false);
-    onDone(approve ? `Approved. ${r.who?.full_name ?? "The person"} has been told.` : `Not approved. ${r.who?.full_name ?? "The person"} sees your reason.`);
+    onDone(approve && r.kind === "email" ? `Approved. ${r.who?.full_name ?? "The person"} now signs in with ${r.after.email}. The details were emailed there, and the earlier email gets a notice.` : approve ? `Approved. ${r.who?.full_name ?? "The person"} has been told.` : `Not approved. ${r.who?.full_name ?? "The person"} sees your reason.`);
   }
   return (
     <article className="plate grid content-start gap-4 p-5">
@@ -154,6 +159,7 @@ export function RequestCard({ r, onDone, onOpen }: { r: Row; onDone: (text: stri
       ) : (
         <Diff before={r.before} after={r.after} />
       )}
+      {r.kind === "email" && waiting && <p className="text-[0.95rem] text-ink2">The person has typed the code sent to the new email, so it is their own mailbox. Approving changes their login; the password stays the same.</p>}
       {r.reason && (
         <p className="rounded-xl bg-mist px-4 py-3 text-[0.95rem]">
           <span className="text-ink2">Reason: </span>
@@ -267,7 +273,7 @@ export function Corrections({ onOpen, onCount }: { onOpen?: (id: string) => void
   return (
     <div>
       <p className="max-w-3xl text-ink2">
-        After approval nobody can change their own name, photo, college, principal&apos;s letter, expert profile or published event, because certificates are made from them. They send the change here. It goes on their records only when you approve it. To ask someone for a correction yourself, open their record in All users, or the chapter.
+        After approval nobody can change their own name, photo, college, sign-in email, principal&apos;s letter, expert profile or published event. They send the change here. It goes on their records only when you approve it. To ask someone for a correction yourself, open their record in All users, or the chapter.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {TABS.map(([id, label]) => (

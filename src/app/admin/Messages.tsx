@@ -54,6 +54,8 @@ const SAMPLE: Record<string, string> = {
   applicant_email: "asha@example.com",
   applicant_phone: "98XXXXXX10",
   new_email: "asha.new@example.com",
+  old_email: "asha@example.com",
+  ref: "GRAAS-CR-00000",
   when: "24 Nov 2026, 9:40 pm",
   subject: "Robotics workshop in Nashik",
   headline: "Why is an emergency stop contact wired normally closed?",

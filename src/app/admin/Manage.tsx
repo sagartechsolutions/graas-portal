@@ -208,7 +208,7 @@ export function EditMember({ userId, p, school = false, onDone }: { userId: stri
         <Field label="Parent or guardian" name="guardian_name" f={f} set={set} bad={bad} />
         <Field label="Guardian's mobile" name="guardian_phone" type="tel" f={f} set={set} bad={bad} />
       </div>
-      <p className="text-sm text-ink2">{p.login_id ? `This student signs in with the user ID ${p.login_id}. It does not change.` : "Email is the login ID; the member changes it from their account with a code. Changing the mobile number asks them to confirm it again."}</p>
+      <p className="text-sm text-ink2">{p.login_id ? `This student signs in with the user ID ${p.login_id}. It does not change.` : "Email is the login ID. The person asks for a new one from their account, and GRAAS approves it under Change requests. Changing the mobile number asks them to confirm it again."}</p>
       <div className="flex gap-2">
         <button type="button" className="btn btn-go !min-h-10 !py-2" onClick={save}>
           Save details
